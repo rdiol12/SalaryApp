@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, Switch, TouchableOpacity } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { darkTheme as T } from "../../constants/theme.js";
 import { getWorkAlertSettings } from "../../utils/workAlert.js";
+import { ensureNotificationPermission } from "../../utils/notifications.js";
 
 const THRESHOLDS = [7, 8, 8.5, 9, 10, 12];
 const LEADS = [
@@ -60,7 +61,11 @@ export default function SettingsWorkAlert({ config, onChange }) {
         <View style={styles.row}>
           <Switch
             value={s.enabled}
-            onValueChange={(v) => set("enabled", v)}
+            onValueChange={(v) => {
+              set("enabled", v);
+              // Ask right away, not only when a shift reaches the alert.
+              if (v) ensureNotificationPermission();
+            }}
             trackColor={{ false: T.border, true: T.green }}
             thumbColor="#fff"
           />

@@ -7,6 +7,7 @@ import {
   Switch,
   TouchableOpacity,
 } from "react-native";
+import { ensureNotificationPermission } from "../../utils/notifications.js";
 import { darkTheme as T } from "../../constants/theme.js";
 import { Ionicons } from "@expo/vector-icons";
 import {
@@ -217,7 +218,10 @@ export default function SettingsSalary({ config, onChange, errors }) {
             </View>
             <Switch
               value={isDailyTargetReminderOn(config)}
-              onValueChange={(v) => onChange("dailyTargetReminder", v)}
+              onValueChange={(v) => {
+                onChange("dailyTargetReminder", v);
+                if (v) ensureNotificationPermission();
+              }}
               trackColor={{ false: T.border, true: T.green }}
               thumbColor="#fff"
             />

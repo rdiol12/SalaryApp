@@ -44,6 +44,7 @@ import {
   jobsMissingFromBackup,
 } from "./src/utils/backup.js";
 import useBackupReminder from "./src/hooks/useBackupReminder.js";
+import useNotificationPermissionAtLaunch from "./src/hooks/useNotificationPermissionAtLaunch.js";
 import useWidgetSync from "./src/hooks/useWidgetSync.js";
 import OnboardingScreen from "./src/screens/OnboardingScreen.js";
 import JobSwitcher from "./src/components/JobSwitcher.js";
@@ -157,6 +158,8 @@ export default function App() {
     backupData(backupPayload()).catch(() =>
       Alert.alert("שגיאה", "הגיבוי נכשל"),
     );
+
+  useNotificationPermissionAtLaunch({ ready: onboardingDone === true });
 
   useBackupReminder({
     ready: onboardingDone === true,

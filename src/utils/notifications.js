@@ -2,7 +2,7 @@
  * Local notifications (expo-notifications), shared by the app's features.
  * Each feature uses its own identifiers, e.g. "work-alert-0".
  */
-import { Platform } from "react-native";
+import { Platform, Linking } from "react-native";
 import * as Notifications from "expo-notifications";
 
 let handlerSet = false;
@@ -37,6 +37,45 @@ export async function ensureNotificationPermission() {
     console.warn("Notification permission failed", e);
     return false;
   }
+}
+
+/**
+ * The current permission, without asking:
+ * "granted", "denied", "undetermined" (never asked) or "unavailable".
+ */
+export async function getNotificationStatus() {
+  try {
+    const p = await Notifications.getPermissionsAsync();
+    if (p.granted) return "granted";
+    // iOS "provisional" (3) and "ephemeral" (4) also deliver notifications.
+    const ios = p.ios?.status;
+    if (ios === 3 || ios === 4) return "granted";
+    return p.status === "undetermined" ? "undetermined" : "denied";
+  } catch (e) {
+    return "unavailable";
+  }
+}
+
+/**
+ * Asks for permission while the system can still show its prompt. Once the
+ * person said no, iOS will not ask again, so this opens the app's page in
+ * Settings instead. Returns the status after asking.
+ */
+export async function requestNotificationPermission() {
+  const before = await getNotificationStatus();
+  if (before === "granted" || before === "unavailable") return before;
+  let canAsk = before === "undetermined";
+  if (!canAsk) {
+    try {
+      canAsk = !!(await Notifications.getPermissionsAsync()).canAskAgain;
+    } catch {}
+  }
+  if (canAsk) {
+    await ensureNotificationPermission();
+    return getNotificationStatus();
+  }
+  Linking.openSettings().catch(() => {});
+  return before;
 }
 
 /** Schedules a notification at `date`, replacing any earlier one with this id. */

@@ -11,12 +11,26 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { darkTheme as T } from "../constants/theme.js";
 import useShiftClock from "../hooks/useShiftClock.js";
+import useWorkAlert from "../hooks/useWorkAlert.js";
+import { timeLabel } from "../utils/workAlert.js";
 import useDailyTargetReminder from "../hooks/useDailyTargetReminder.js";
 import { formatClock, formatHoursMinutes } from "../utils/dailyTarget.js";
 
 export default function ShiftClockBar({ onShiftEnd, config, shifts }) {
-  const { clockedIn, startTime, formatElapsed, clockIn, clockOut, cancel } =
-    useShiftClock();
+  const {
+    clockedIn,
+    startTime,
+    elapsed,
+    formatElapsed,
+    clockIn,
+    clockOut,
+    cancel,
+  } = useShiftClock();
+  const { settings, approved, toggleApproved, reachTime } = useWorkAlert({
+    clockedIn,
+    startTime,
+    config,
+  });
   const { target, reachedAt } = useDailyTargetReminder({
     config,
     shifts,
@@ -49,7 +63,7 @@ export default function ShiftClockBar({ onShiftEnd, config, shifts }) {
             duration: 900,
             useNativeDriver: true,
           }),
-        ])
+        ]),
       ).start();
     } else {
       pulse.stopAnimation();
@@ -85,7 +99,7 @@ export default function ShiftClockBar({ onShiftEnd, config, shifts }) {
 
   const startLabel = startTime
     ? `${String(startTime.getHours()).padStart(2, "0")}:${String(
-        startTime.getMinutes()
+        startTime.getMinutes(),
       ).padStart(2, "0")}`
     : "";
 
@@ -104,36 +118,75 @@ export default function ShiftClockBar({ onShiftEnd, config, shifts }) {
     );
   }
 
-  return (
-    <Animated.View style={[styles.activeBar, { transform: [{ scale: pulse }] }]}>
-      {/* Live timer display */}
-      <View style={styles.timerSection}>
-        <Text style={styles.elapsed}>{formatElapsed()}</Text>
-        <Text style={styles.since}>
-          מ-{startLabel}
-          {targetLabel ? ` · ${targetLabel}` : ""}
+  const passed = reachTime && elapsed >= settings.thresholdHours * 3600;
+  const alertRow = reachTime ? (
+    <View style={styles.alertRow}>
+      <View style={styles.alertInfo}>
+        <Ionicons
+          name={passed ? "alert-circle" : "notifications-outline"}
+          size={14}
+          color={passed && !approved ? T.red : T.textSecondary}
+        />
+        <Text
+          style={[styles.alertText, passed && !approved && { color: T.red }]}
+        >
+          {passed
+            ? `עברת ${settings.thresholdHours} שעות`
+            : `${settings.thresholdHours} שעות ב-${timeLabel(reachTime)}`}
         </Text>
       </View>
-
-      {/* Stop button */}
       <TouchableOpacity
-        style={styles.stopBtn}
-        onPress={handlePress}
+        style={[styles.approveChip, approved && styles.approveChipOn]}
+        onPress={toggleApproved}
         activeOpacity={0.7}
       >
-        <Ionicons name="stop-circle" size={20} color="#fff" />
-        <Text style={styles.stopText}>סיום</Text>
+        <Ionicons
+          name={approved ? "checkmark-circle" : "ellipse-outline"}
+          size={15}
+          color={approved ? "#fff" : T.textSecondary}
+        />
+        <Text style={[styles.approveText, approved && { color: "#fff" }]}>
+          שעות נוספות אושרו היום
+        </Text>
       </TouchableOpacity>
+    </View>
+  ) : null;
 
-      {/* Cancel (trash) */}
-      <TouchableOpacity
-        style={styles.cancelBtn}
-        onPress={handleCancel}
-        activeOpacity={0.7}
+  return (
+    <View>
+      <Animated.View
+        style={[styles.activeBar, { transform: [{ scale: pulse }] }]}
       >
-        <Ionicons name="close-circle-outline" size={20} color={T.red} />
-      </TouchableOpacity>
-    </Animated.View>
+        {/* Live timer display */}
+        <View style={styles.timerSection}>
+          <Text style={styles.elapsed}>{formatElapsed()}</Text>
+          <Text style={styles.since}>
+            מ-{startLabel}
+            {targetLabel ? ` · ${targetLabel}` : ""}
+          </Text>
+        </View>
+
+        {/* Stop button */}
+        <TouchableOpacity
+          style={styles.stopBtn}
+          onPress={handlePress}
+          activeOpacity={0.7}
+        >
+          <Ionicons name="stop-circle" size={20} color="#fff" />
+          <Text style={styles.stopText}>סיום</Text>
+        </TouchableOpacity>
+
+        {/* Cancel (trash) */}
+        <TouchableOpacity
+          style={styles.cancelBtn}
+          onPress={handleCancel}
+          activeOpacity={0.7}
+        >
+          <Ionicons name="close-circle-outline" size={20} color={T.red} />
+        </TouchableOpacity>
+      </Animated.View>
+      {alertRow}
+    </View>
   );
 }
 
@@ -208,5 +261,43 @@ const styles = StyleSheet.create({
   },
   cancelBtn: {
     padding: 4,
+  },
+
+  alertRow: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginHorizontal: 20,
+    marginBottom: 4,
+    gap: 8,
+  },
+  alertInfo: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 4,
+  },
+  alertText: {
+    color: T.textSecondary,
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  approveChip: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: T.textMuted,
+  },
+  approveChipOn: {
+    backgroundColor: T.green,
+    borderColor: T.green,
+  },
+  approveText: {
+    color: T.textSecondary,
+    fontSize: 12,
+    fontWeight: "600",
   },
 });

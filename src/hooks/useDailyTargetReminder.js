@@ -50,7 +50,7 @@ export default function useDailyTargetReminder({ config, shifts, clockedIn, star
         "הגעת ליעד השעות של היום ✅",
         `עבדת ${formatHoursMinutes(target.hours)} שעות היום, מספיק כדי לעמוד ב${basisLabel(
           target,
-      )} (${part.daysLeft} ימי עבודה כולל היום).`,
+        )} (${part.daysLeft} ימי עבודה כולל היום).`,
       );
     });
   }, [clockedIn, reachedMs, enabled]);

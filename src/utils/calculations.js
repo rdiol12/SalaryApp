@@ -8,7 +8,7 @@ import {
 } from "./employment.js";
 import { computeTieredBreakdown } from "./overtimeUtils.js";
 import { getExtraFunds } from "./funds.js";
-import { getMonthBonuses } from "./bonuses.js";
+import { getMonthBonuses, monthKeyOf } from "./bonuses.js";
 import {
   summarizeNightHours,
   getContractMinimums,
@@ -99,8 +99,13 @@ const computeGlobalGross = (sortedShifts, config) => {
 /**
  * @param monthKey salary month ("YYYY-MM") the shifts belong to; selects the
  *   one-month bonuses. Without it only every-month bonuses are counted.
+ * @param projection optional forecast of the rest of the month (hourly jobs):
+ *   { extraWorkGross, extraWorkShifts } work pay (without travel) and work
+ *   days with daily travel, not yet logged.
+ *   They are added before tax, so brackets, credit points and fixed monthly
+ *   items (bonuses, fixed travel) are computed once on the whole month.
  */
-export const calculateNetSalary = (monthlyShifts, config, monthKey = null) => {
+export const calculateNetSalary = (monthlyShifts, config, monthKey = null, projection = null) => {
   const hourlyRate = getHourlyRate(config);
   const isGlobal = isGlobalWorker(config);
   const creditPoints = Number(config.creditPoints || 2.25);
@@ -142,6 +147,11 @@ export const calculateNetSalary = (monthlyShifts, config, monthKey = null) => {
       travelMonthly += shiftTravel;
     }
   });
+
+  if (projection) {
+    workGross += Math.max(0, Number(projection.extraWorkGross || 0));
+    travelMonthly += Math.max(0, Number(projection.extraWorkShifts || 0)) * travelDaily;
+  }
 
   // A fixed monthly travel allowance (e.g. bus pass) replaces the daily one.
   const travelFixed = Number(config.travelMonthlyFixed || 0);
@@ -299,10 +309,23 @@ export const calculateNetSalary = (monthlyShifts, config, monthKey = null) => {
 };
 
 /**
- * Predicts EOM net salary based on current pacing.
- * targetDate is the salary period being viewed (used to check if it's the current month).
- * For past periods, returns the actual net (no forecasting needed).
- * For the current period, uses today's real date for pacing.
+ * Forecast of the net salary at the end of the current salary month.
+ *
+ * Past salary months, and global salaries (fixed), return the actual net.
+ * For the current month of an hourly job:
+ *  - the pace is the work pay (without travel) of the work and Shabbat shifts
+ *    up to today, divided by the days elapsed in the cycle;
+ *  - days after today that already have an entry are taken as entered;
+ *  - only the remaining days without an entry are filled at that pace;
+ *  - the net is then computed again on the whole month, so tax brackets,
+ *    credit points, bonuses and a fixed travel allowance are not multiplied.
+ * Sick and vacation days are counted as entered, never extrapolated.
+ *
+ * @param currentStats calculateNetSalary() of the month's shifts.
+ * @param targetDate the salary month being viewed.
+ * @param allShifts the month's shifts (with .earned). Without them the old
+ *   linear estimate (net × cycle days ÷ days elapsed) is used.
+ * @param config the job's config.
  */
 export const predictEOM = (currentStats, targetDate = new Date(), allShifts = null, config = {}, now = new Date()) => {
   // A global salary is fixed, so there is nothing to extrapolate.
@@ -331,23 +354,41 @@ export const predictEOM = (currentStats, targetDate = new Date(), allShifts = nu
   const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const daysElapsed = Math.round((todayMidnight - cycleStart) / MS_PER_DAY) + 1;
   const cycleDays = Math.round((cycleEnd - cycleStart) / MS_PER_DAY) + 1;
+  const remainingDays = Math.max(cycleDays - daysElapsed, 0);
 
-  if (daysElapsed <= 0) return currentStats.net;
+  if (daysElapsed <= 0 || remainingDays === 0) return currentStats.net;
 
-  // If actual shifts are provided, check if future days already have entries
-  if (allShifts && allShifts.length > 0) {
-    const futureShifts = allShifts.filter((s) => {
-      if (!s.date) return false;
-      const d = parseDateLocal(s.date);
-      return d > todayMidnight && d <= cycleEnd;
-    });
-    const remainingDays = Math.max(cycleDays - daysElapsed, 0);
-    // If user has already entered shifts for most remaining days, no extrapolation needed
-    if (remainingDays === 0 || futureShifts.length >= Math.max(remainingDays * 0.5, 1)) {
-      return currentStats.net;
-    }
+  if (!allShifts || allShifts.length === 0) {
+    return Math.round(currentStats.net * (cycleDays / daysElapsed));
   }
 
-  const pace = cycleDays / daysElapsed;
-  return Math.round(currentStats.net * pace);
+  const travelDaily = Number(cycleConfig.travelDaily || 0);
+  let pastWorkPay = 0;
+  let pastWorkShifts = 0;
+  let pastTravelDays = 0;
+  const enteredFutureDays = new Set();
+  allShifts.forEach((s) => {
+    if (!s.date) return;
+    const d = parseDateLocal(s.date);
+    if (d > todayMidnight) {
+      if (d <= cycleEnd) enteredFutureDays.add(s.date);
+      return;
+    }
+    if (d < cycleStart) return;
+    if (s.type === "עבודה" || s.type === "שבת") {
+      const travel = s.type === "עבודה" ? travelDaily : 0;
+      pastWorkPay += Number(s.earned || 0) - travel;
+      pastWorkShifts += 1;
+      if (s.type === "עבודה") pastTravelDays += 1;
+    }
+  });
+
+  const openDays = Math.max(remainingDays - enteredFutureDays.size, 0);
+  if (openDays === 0 || pastWorkShifts === 0) return currentStats.net;
+
+  const projected = calculateNetSalary(allShifts, cycleConfig, monthKeyOf(targetDate), {
+    extraWorkGross: (pastWorkPay / daysElapsed) * openDays,
+    extraWorkShifts: (pastTravelDays / daysElapsed) * openDays,
+  });
+  return Math.max(projected.net, currentStats.net);
 };

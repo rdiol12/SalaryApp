@@ -144,6 +144,8 @@ export default function useShifts(config, fullConfig = config) {
     setShiftsByJob((prev) => {
       const next = { ...prev };
       Object.entries(byJob || {}).forEach(([jobId, data]) => {
+        // Restored data wins over whatever is still in storage.
+        loadedRef.current.add(jobId);
         next[jobId] = data || {};
         saveShifts(jobId, next[jobId]);
       });

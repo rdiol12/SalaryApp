@@ -16,7 +16,7 @@ import { timeLabel } from "../utils/workAlert.js";
 import useDailyTargetReminder from "../hooks/useDailyTargetReminder.js";
 import { formatClock, formatHoursMinutes } from "../utils/dailyTarget.js";
 
-export default function ShiftClockBar({ onShiftEnd, config, shifts }) {
+export default function ShiftClockBar({ onShiftEnd, config, shifts, onClockChange }) {
   const {
     clockedIn,
     startTime,
@@ -26,6 +26,12 @@ export default function ShiftClockBar({ onShiftEnd, config, shifts }) {
     clockOut,
     cancel,
   } = useShiftClock();
+  // Tells the app when a shift starts or ends (the home screen widget shows it).
+  const startMs = clockedIn && startTime ? startTime.getTime() : null;
+  useEffect(() => {
+    onClockChange?.(startMs ? new Date(startMs) : null);
+  }, [startMs]);
+
   const { settings, approved, toggleApproved, reachTime, plannedEnd } =
     useWorkAlert({ clockedIn, startTime, config, shifts });
   const { target, reachedAt } = useDailyTargetReminder({

@@ -42,6 +42,7 @@ import {
   jobsMissingFromBackup,
 } from "./src/utils/backup.js";
 import useBackupReminder from "./src/hooks/useBackupReminder.js";
+import useWidgetSync from "./src/hooks/useWidgetSync.js";
 import OnboardingScreen from "./src/screens/OnboardingScreen.js";
 import JobSwitcher from "./src/components/JobSwitcher.js";
 import { MAIN_JOB_ID, getJobs } from "./src/utils/jobs.js";
@@ -159,6 +160,15 @@ export default function App() {
     onBackup: runBackup,
   });
 
+  // Running shift start, for the home screen widget.
+  const [clockStart, setClockStart] = useState(null);
+  useWidgetSync({
+    ready: onboardingDone === true,
+    fullConfig,
+    shiftsByJob,
+    clockStart,
+  });
+
   const handleSaveFullConfig = (newFull) => {
     const kept = new Set(getJobs(newFull).map((j) => j.id));
     const removed = getJobs(fullConfig)
@@ -230,6 +240,7 @@ export default function App() {
               onShiftEnd={handleClockShiftEnd}
               config={config}
               shifts={shifts}
+              onClockChange={setClockStart}
             />
 
             <PanGestureHandler

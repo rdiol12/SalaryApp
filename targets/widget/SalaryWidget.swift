@@ -1,0 +1,385 @@
+// Home screen widget: today's hours and this month's pay so far.
+//
+// The app writes a JSON snapshot to the shared App Group every time shifts,
+// settings or the shift clock change (src/utils/widgetData.js). The widget
+// only formats it; a running shift is counted live by the system timer.
+import SwiftUI
+import WidgetKit
+
+// MARK: - Data
+
+struct WidgetSnapshot: Decodable {
+  struct Job: Decodable {
+    let name: String
+    let net: Double
+    let hours: Double
+    let global: Bool
+  }
+  struct Target: Decodable {
+    let hours: Double
+    let reachAt: Date?
+    let met: Bool
+  }
+  struct Alert: Decodable {
+    let hours: Double
+    let at: Date
+  }
+
+  let date: String
+  let todayHours: Double
+  let clockStart: Date?
+  let monthLabel: String
+  let monthNet: Double
+  let monthHours: Double
+  let jobs: [Job]
+  let target: Target?
+  let alert: Alert?
+
+  static func load() -> WidgetSnapshot? {
+    guard
+      let json = SalarySharedGroup.defaults()?.string(forKey: SalarySharedGroup.snapshotKey),
+      let data = json.data(using: .utf8)
+    else { return nil }
+    let decoder = JSONDecoder()
+    decoder.dateDecodingStrategy = .custom { d in
+      let s = try d.singleValueContainer().decode(String.self)
+      let f = ISO8601DateFormatter()
+      f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+      if let date = f.date(from: s) { return date }
+      f.formatOptions = [.withInternetDateTime]
+      if let date = f.date(from: s) { return date }
+      throw DecodingError.dataCorrupted(.init(codingPath: d.codingPath, debugDescription: s))
+    }
+    return try? decoder.decode(WidgetSnapshot.self, from: data)
+  }
+
+  /// The snapshot was made today (local time).
+  func isFor(_ day: Date) -> Bool {
+    let f = DateFormatter()
+    f.calendar = Calendar(identifier: .gregorian)
+    f.locale = Locale(identifier: "en_US_POSIX")
+    f.dateFormat = "yyyy-MM-dd"
+    return f.string(from: day) == date
+  }
+}
+
+enum WidgetState {
+  case ready(WidgetSnapshot)
+  case noData      // the app has not written yet
+  case noGroup     // signing gave no shared App Group
+}
+
+struct SalaryEntry: TimelineEntry {
+  let date: Date
+  let state: WidgetState
+}
+
+// MARK: - Timeline
+
+struct SalaryProvider: TimelineProvider {
+  func placeholder(in context: Context) -> SalaryEntry {
+    SalaryEntry(date: Date(), state: .ready(.preview))
+  }
+
+  func getSnapshot(in context: Context, completion: @escaping (SalaryEntry) -> Void) {
+    if context.isPreview, WidgetSnapshot.load() == nil {
+      completion(placeholder(in: context))
+    } else {
+      completion(SalaryEntry(date: Date(), state: currentState()))
+    }
+  }
+
+  func getTimeline(in context: Context, completion: @escaping (Timeline<SalaryEntry>) -> Void) {
+    let now = Date()
+    let state = currentState()
+    var dates = [now]
+    // Redraw when the target or the alert hour is reached on a running shift.
+    if case .ready(let s) = state, s.clockStart != nil {
+      if let t = s.target?.reachAt, t > now { dates.append(t) }
+      if let a = s.alert?.at, a > now { dates.append(a) }
+    }
+    let midnight = Calendar.current.startOfDay(for: now.addingTimeInterval(86_400))
+    dates = dates.filter { $0 < midnight }.sorted()
+    let entries = dates.map { SalaryEntry(date: $0, state: state) }
+    // At midnight "today" starts over.
+    completion(Timeline(entries: entries, policy: .after(midnight)))
+  }
+
+  private func currentState() -> WidgetState {
+    if SalarySharedGroup.resolve() == nil { return .noGroup }
+    guard let s = WidgetSnapshot.load() else { return .noData }
+    return .ready(s)
+  }
+}
+
+// MARK: - Formatting
+
+enum Fmt {
+  static func hours(_ h: Double) -> String {
+    let total = Int((h * 60).rounded())
+    return String(format: "%d:%02d", total / 60, total % 60)
+  }
+
+  /// 8 -> "8", 8.5 -> "8.5"
+  static func number(_ h: Double) -> String {
+    h == h.rounded() ? String(Int(h)) : String(format: "%.1f", h)
+  }
+
+  static func clock(_ d: Date) -> String {
+    let f = DateFormatter()
+    f.dateFormat = "HH:mm"
+    return f.string(from: d)
+  }
+
+  static func money(_ v: Double) -> String {
+    let f = NumberFormatter()
+    f.numberStyle = .decimal
+    f.maximumFractionDigits = 0
+    f.locale = Locale(identifier: "he_IL")
+    return "₪" + (f.string(from: NSNumber(value: v.rounded())) ?? String(Int(v)))
+  }
+}
+
+enum Palette {
+  static let accent = Color(red: 0x3E / 255, green: 0x8E / 255, blue: 0xD0 / 255)
+  static let green = Color(red: 0x2F / 255, green: 0xA8 / 255, blue: 0x4F / 255)
+  static let orange = Color(red: 0xF0 / 255, green: 0xAD / 255, blue: 0x4E / 255)
+  static let muted = Color(red: 0x6B / 255, green: 0x72 / 255, blue: 0x80 / 255)
+  static let text = Color(red: 0x2B / 255, green: 0x2F / 255, blue: 0x33 / 255)
+  static let bg = Color.white
+}
+
+// MARK: - Views
+
+struct TodayHoursView: View {
+  let snapshot: WidgetSnapshot
+  let now: Date
+  let size: CGFloat
+
+  var body: some View {
+    let logged = snapshot.isFor(now) ? snapshot.todayHours : 0
+    if let start = snapshot.clockStart {
+      // Counts up from the shift start, plus hours already logged today.
+      Text(start.addingTimeInterval(-logged * 3600), style: .timer)
+        .font(.system(size: size, weight: .bold, design: .rounded).monospacedDigit())
+        .foregroundColor(Palette.green)
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+        .environment(\.layoutDirection, .leftToRight)
+    } else {
+      Text(Fmt.hours(logged))
+        .font(.system(size: size, weight: .bold, design: .rounded))
+        .foregroundColor(Palette.text)
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+        .environment(\.layoutDirection, .leftToRight)
+    }
+  }
+}
+
+struct StatusLine: View {
+  let snapshot: WidgetSnapshot
+  let now: Date
+
+  var body: some View {
+    if let line = text {
+      Text(line.0)
+        .font(.system(size: 12, weight: .semibold))
+        .foregroundColor(line.1)
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+    }
+  }
+
+  private var text: (String, Color)? {
+    let today = snapshot.isFor(now)
+    if let alert = snapshot.alert, snapshot.clockStart != nil {
+      if alert.at <= now { return ("עברת \(Fmt.number(alert.hours)) שעות", Palette.orange) }
+      if let t = snapshot.target, let reach = t.reachAt, reach > now, reach < alert.at {
+        return ("יעד ב-\(Fmt.clock(reach))", Palette.accent)
+      }
+      return ("\(Fmt.number(alert.hours)) שעות ב-\(Fmt.clock(alert.at))", Palette.muted)
+    }
+    guard let t = snapshot.target, today || snapshot.clockStart != nil else { return nil }
+    if t.met { return ("עמדת במינימום ✓", Palette.green) }
+    if let reach = t.reachAt {
+      return reach <= now ? ("הגעת ליעד ✓", Palette.green) : ("יעד ב-\(Fmt.clock(reach))", Palette.accent)
+    }
+    return ("יעד היום \(Fmt.hours(t.hours))", Palette.accent)
+  }
+}
+
+struct SmallView: View {
+  let snapshot: WidgetSnapshot
+  let now: Date
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 4) {
+      HStack(spacing: 4) {
+        if snapshot.clockStart != nil {
+          Circle().fill(Palette.green).frame(width: 7, height: 7)
+        }
+        Text(snapshot.clockStart != nil ? "במשמרת" : "היום")
+          .font(.system(size: 13, weight: .semibold))
+          .foregroundColor(Palette.muted)
+      }
+      TodayHoursView(snapshot: snapshot, now: now, size: 30)
+      StatusLine(snapshot: snapshot, now: now)
+      Spacer(minLength: 0)
+      Text("נטו \(snapshot.monthLabel)")
+        .font(.system(size: 12))
+        .foregroundColor(Palette.muted)
+      Text(Fmt.money(snapshot.monthNet))
+        .font(.system(size: 20, weight: .bold, design: .rounded))
+        .foregroundColor(Palette.accent)
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+  }
+}
+
+struct MediumView: View {
+  let snapshot: WidgetSnapshot
+  let now: Date
+
+  var body: some View {
+    HStack(alignment: .top, spacing: 12) {
+      VStack(alignment: .leading, spacing: 4) {
+        HStack(spacing: 4) {
+          if snapshot.clockStart != nil {
+            Circle().fill(Palette.green).frame(width: 7, height: 7)
+          }
+          Text(snapshot.clockStart != nil ? "במשמרת" : "שעות היום")
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundColor(Palette.muted)
+        }
+        TodayHoursView(snapshot: snapshot, now: now, size: 34)
+        StatusLine(snapshot: snapshot, now: now)
+        Spacer(minLength: 0)
+        Text("\(Fmt.hours(snapshot.monthHours)) שעות ב\(snapshot.monthLabel)")
+          .font(.system(size: 12))
+          .foregroundColor(Palette.muted)
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+
+      Rectangle().fill(Palette.muted.opacity(0.2)).frame(width: 1)
+
+      VStack(alignment: .leading, spacing: 4) {
+        Text("נטו \(snapshot.monthLabel) עד עכשיו")
+          .font(.system(size: 13, weight: .semibold))
+          .foregroundColor(Palette.muted)
+          .lineLimit(1)
+          .minimumScaleFactor(0.8)
+        Text(Fmt.money(snapshot.monthNet))
+          .font(.system(size: 26, weight: .bold, design: .rounded))
+          .foregroundColor(Palette.accent)
+          .lineLimit(1)
+          .minimumScaleFactor(0.6)
+        Spacer(minLength: 0)
+        ForEach(Array(snapshot.jobs.prefix(3).enumerated()), id: \.offset) { _, job in
+          HStack {
+            Text(job.name).lineLimit(1)
+            Spacer(minLength: 4)
+            // Global jobs: hours only (pay is fixed).
+            Text(job.global ? "\(Fmt.hours(job.hours)) ש׳" : Fmt.money(job.net))
+              .environment(\.layoutDirection, .leftToRight)
+          }
+          .font(.system(size: 12))
+          .foregroundColor(Palette.text)
+        }
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+    }
+  }
+}
+
+struct MessageView: View {
+  let title: String
+  let detail: String
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      Text("SalaryPro")
+        .font(.system(size: 13, weight: .semibold))
+        .foregroundColor(Palette.accent)
+      Text(title)
+        .font(.system(size: 15, weight: .bold))
+        .foregroundColor(Palette.text)
+      Text(detail)
+        .font(.system(size: 12))
+        .foregroundColor(Palette.muted)
+      Spacer(minLength: 0)
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+  }
+}
+
+struct SalaryWidgetView: View {
+  @Environment(\.widgetFamily) var family
+  let entry: SalaryEntry
+
+  var body: some View {
+    content
+      .environment(\.layoutDirection, .rightToLeft)
+      .widgetBackground(Palette.bg)
+  }
+
+  @ViewBuilder private var content: some View {
+    switch entry.state {
+    case .ready(let s):
+      if family == .systemMedium {
+        MediumView(snapshot: s, now: entry.date).padding(family.padding)
+      } else {
+        SmallView(snapshot: s, now: entry.date).padding(family.padding)
+      }
+    case .noData:
+      MessageView(title: "פתח את האפליקציה", detail: "הנתונים יופיעו כאן אחרי הפתיחה הראשונה.")
+        .padding(family.padding)
+    case .noGroup:
+      MessageView(title: "אין גישה לנתונים", detail: "ההתקנה לא אפשרה שיתוף נתונים (App Group) בין האפליקציה לווידג׳ט.")
+        .padding(family.padding)
+    }
+  }
+}
+
+extension WidgetFamily {
+  // iOS 17 adds its own margins around the content.
+  var padding: CGFloat {
+    if #available(iOSApplicationExtension 17.0, *) { return 0 }
+    return 14
+  }
+}
+
+extension View {
+  @ViewBuilder func widgetBackground(_ color: Color) -> some View {
+    if #available(iOSApplicationExtension 17.0, *) {
+      containerBackground(for: .widget) { color }
+    } else {
+      background(color)
+    }
+  }
+}
+
+extension WidgetSnapshot {
+  static let preview = WidgetSnapshot(
+    date: "", todayHours: 6.5, clockStart: nil, monthLabel: "דצמבר",
+    monthNet: 8240, monthHours: 92.5, jobs: [],
+    target: Target(hours: 8.4, reachAt: nil, met: false), alert: nil)
+}
+
+// MARK: - Widget
+
+@main
+struct SalaryWidget: Widget {
+  let kind = "SalaryWidget"
+
+  var body: some WidgetConfiguration {
+    StaticConfiguration(kind: kind, provider: SalaryProvider()) { entry in
+      SalaryWidgetView(entry: entry)
+    }
+    .configurationDisplayName("שעות ושכר")
+    .description("שעות היום והנטו של החודש עד עכשיו.")
+    .supportedFamilies([.systemSmall, .systemMedium])
+  }
+}

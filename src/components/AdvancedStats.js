@@ -22,7 +22,8 @@ import GoalProgressBar from "./GoalProgressBar.js";
 import { darkTheme as T } from "../constants/theme.js";
 import StatCharts from "./stats/StatCharts.js";
 import { getFilteredShiftsForMonth } from "../utils/shiftFilters.js";
-import { getSalaryCycleRange } from "../utils/salaryCycle.js";
+import { getSalaryCycleRange, getSalaryMonthOf } from "../utils/salaryCycle.js";
+import { computeDailyTarget, formatHoursMinutes } from "../utils/dailyTarget.js";
 
 // New Insight Components
 import SalaryPredictor from "./insights/SalaryPredictor.js";
@@ -51,6 +52,15 @@ export default function AdvancedStats({
     () => calculateNetSalary(monthlyShifts, config, monthKeyOf(displayDate)),
     [monthlyShifts, config],
   );
+
+  // Hours per remaining work day to reach the minimum (current salary month only).
+  const hoursTarget = React.useMemo(() => {
+    if (!displayDate) return null;
+    const now = getSalaryMonthOf(config, new Date());
+    const shown = new Date(displayDate);
+    if (now.month !== shown.getMonth() || now.year !== shown.getFullYear()) return null;
+    return computeDailyTarget(config, shifts);
+  }, [config, shifts, displayDate]);
 
   const prevMonthStats = React.useMemo(() => {
     if (!shifts || !displayDate) return null;
@@ -204,6 +214,16 @@ export default function AdvancedStats({
                     : `${formatHours(stats.monthlyMinimum.missing)} שע׳`}
                 </Text>
               </View>
+              {hoursTarget?.monthly && hoursTarget.hours > 0 && (
+                <View style={styles.goalRow}>
+                  <Text style={styles.goalText}>
+                    {`נדרש ליום עבודה · ${hoursTarget.monthly.daysLeft} ימי עבודה נותרו`}
+                  </Text>
+                  <Text style={styles.goalValue}>
+                    {formatHoursMinutes(hoursTarget.hours)} שע׳
+                  </Text>
+                </View>
+              )}
             </>
           )}
           {isNightHoursCounted(config) && (

@@ -28,6 +28,8 @@ import FloatingButton from "./src/components/FloatingButton.js";
 import SideDrawer from "./src/components/SideDrawer.js";
 import BottomTabs from "./src/components/BottomTabs.js";
 import ShiftClockBar from "./src/components/ShiftClockBar.js";
+import useShiftClock from "./src/hooks/useShiftClock.js";
+import useShiftShortcuts from "./src/hooks/useShiftShortcuts.js";
 
 import useShifts from "./src/hooks/useShifts.js";
 import useSettings from "./src/hooks/useSettings.js";
@@ -36,6 +38,14 @@ import { parseDateLocal, formatDateLocal } from "./src/utils/shiftFilters.js";
 import { darkTheme as T } from "./src/constants/theme.js";
 import { calculateNetSalary } from "./src/utils/calculations.js";
 import { backupData } from "./src/utils/exportUtils.js";
+import {
+  buildBackup,
+  parseBackup,
+  jobsMissingFromBackup,
+} from "./src/utils/backup.js";
+import useBackupReminder from "./src/hooks/useBackupReminder.js";
+import useNotificationPermissionAtLaunch from "./src/hooks/useNotificationPermissionAtLaunch.js";
+import useWidgetSync from "./src/hooks/useWidgetSync.js";
 import OnboardingScreen from "./src/screens/OnboardingScreen.js";
 import JobSwitcher from "./src/components/JobSwitcher.js";
 import { MAIN_JOB_ID, getJobs } from "./src/utils/jobs.js";
@@ -45,6 +55,7 @@ const VIEW_ORDER = ["yearly", "stats", "list", "calendar"];
 
 export default function App() {
   const {
+    loaded: settingsLoaded,
     config,
     fullConfig,
     saveConfig,
@@ -58,6 +69,7 @@ export default function App() {
     calculateEarned,
     getFilteredShifts,
     handleSaveShift,
+    saveShiftForJob,
     handleDeleteShift,
     handleDuplicateShift,
     restoreShifts,
@@ -130,19 +142,29 @@ export default function App() {
     });
   };
 
-  const handleRestore = async (data) => {
-    if (data.config) restoreConfig(data.config);
-    // New backups hold every job's shifts; old ones only the single job's.
-    if (data.jobShifts) restoreAllShifts(data.jobShifts);
-    else if (data.shifts) restoreAllShifts({ [MAIN_JOB_ID]: data.shifts });
+  // Replaces everything on the phone with the backup: config, every job's
+  // shifts, and drops jobs that are not in the backup.
+  const handleRestore = (data) => {
+    const backup = parseBackup(data);
+    const removed = jobsMissingFromBackup(fullConfig, backup.config);
+    if (removed.length) removeJobShifts(removed);
+    restoreConfig(backup.config);
+    restoreAllShifts(backup.jobShifts);
   };
 
-  const backupPayload = () => ({
-    config: fullConfig,
-    shifts: shiftsByJob[MAIN_JOB_ID] || {},
-    jobShifts: shiftsByJob,
-    timestamp: Date.now(),
-    version: 2,
+  const backupPayload = () => buildBackup(fullConfig, shiftsByJob);
+
+  const runBackup = () =>
+    backupData(backupPayload()).catch(() =>
+      Alert.alert("שגיאה", "הגיבוי נכשל"),
+    );
+
+  useNotificationPermissionAtLaunch({ ready: onboardingDone === true });
+
+  useBackupReminder({
+    ready: onboardingDone === true,
+    shiftsByJob,
+    onBackup: runBackup,
   });
 
   const handleSaveFullConfig = (newFull) => {
@@ -157,9 +179,19 @@ export default function App() {
   const showMonthNav = viewMode === "list" || viewMode === "stats";
   const showListFab = viewMode === "list";
 
-  const handleClockShiftEnd = (clockData) => {
-    // Auto-save the shift directly — no modal needed
-    handleSaveShift(clockData.date, {
+  // The live shift clock, shared by the clock bar and the app icon's
+  // long-press quick actions.
+  const clock = useShiftClock();
+
+  // Auto-saves a clocked shift, no modal needed. It goes to the job the
+  // clock was started for, even if another job is on screen now; `show`
+  // switches to that job so the new shift is visible.
+  const handleClockShiftEnd = (clockData, { show = false } = {}) => {
+    const jobs = getJobs(fullConfig);
+    const jobId = jobs.some((j) => j.id === clockData.jobId)
+      ? clockData.jobId
+      : config.jobId;
+    saveShiftForJob(jobId, clockData.date, {
       type: "עבודה",
       startTime: clockData.startTime,
       endTime: clockData.endTime,
@@ -168,7 +200,34 @@ export default function App() {
       hourlyPercent: "100",
       notes: "",
     });
+    if (show && jobId !== config.jobId) setActiveJob(jobId);
   };
+
+  useShiftShortcuts({
+    ready: settingsLoaded && clock.loaded && onboardingDone === true,
+    clock,
+    jobs: getJobs(fullConfig),
+    activeJobId: config.jobId,
+    onStart: async (jobId) => {
+      const id = jobId || config.jobId;
+      if (id !== config.jobId) setActiveJob(id);
+      await clock.clockIn(id);
+    },
+    onEnd: async () => {
+      const result = await clock.clockOut();
+      if (result) handleClockShiftEnd(result, { show: true });
+    },
+  });
+
+  // Home screen widget: today's hours, month pay, and start/end shift
+  // buttons that open the app through the same path as the quick actions.
+  useWidgetSync({
+    ready: settingsLoaded && clock.loaded && onboardingDone === true,
+    fullConfig,
+    shiftsByJob,
+    clockStart: clock.clockedIn ? clock.startTime : null,
+    clockJobId: clock.jobId,
+  });
 
   // Show loading spinner while checking AsyncStorage
   if (onboardingDone === null) {
@@ -212,7 +271,12 @@ export default function App() {
               onSelect={setActiveJob}
             />
 
-            <ShiftClockBar onShiftEnd={handleClockShiftEnd} />
+            <ShiftClockBar
+              clock={clock}
+              onShiftEnd={handleClockShiftEnd}
+              config={config}
+              shifts={shifts}
+            />
 
             <PanGestureHandler
               onGestureEvent={handleGestureEvent}
@@ -298,6 +362,8 @@ export default function App() {
                   <YearlyStats
                     shifts={shifts}
                     config={config}
+                    fullConfig={fullConfig}
+                    shiftsByJob={shiftsByJob}
                     calculateEarned={calculateEarned}
                   />
                 )}
@@ -375,9 +441,7 @@ export default function App() {
                     `whatsapp://send?text=${encodeURIComponent(msg)}`,
                   ).catch(() => Alert.alert("שגיאה", "ודא ש-WhatsApp מותקן"));
                 } else if (type === "backup") {
-                  backupData(backupPayload()).catch(() =>
-                    Alert.alert("שגיאה", "הגיבוי נכשל"),
-                  );
+                  runBackup();
                 } else if (type === "reset") {
                   Alert.alert(
                     "איפוס נתונים",

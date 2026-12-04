@@ -3,6 +3,8 @@ import * as Sharing from "expo-sharing";
 import { Share, Platform } from "react-native";
 import { buildXlsx, toBase64 } from "./xlsxWriter.js";
 import { buildMonthSheets } from "./shiftWorkbook.js";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { backupFileName, LAST_BACKUP_KEY } from "./backup.js";
 
 /**
  * Generates a text report for the given monthly summary.
@@ -46,17 +48,23 @@ export const backupData = async (data) => {
   }
 
   const json = JSON.stringify(data, null, 2);
-  const path = `${FileSystem.documentDirectory}salary_backup_${Date.now()}.json`;
+  // The cache folder is enough: the file only has to live until it is
+  // shared (saved to Files / iCloud Drive, sent on WhatsApp, ...).
+  const path = `${FileSystem.cacheDirectory}${backupFileName(new Date())}`;
 
   try {
     await FileSystem.writeAsStringAsync(path, json);
     if (await Sharing.isAvailableAsync()) {
       await Sharing.shareAsync(path, {
         mimeType: "application/json",
+        UTI: "public.json",
         dialogTitle: "שמור גיבוי",
       });
+      await AsyncStorage.setItem(LAST_BACKUP_KEY, String(Date.now()));
+      return true;
     } else {
       alert("Sharing is not available on this device");
+      return false;
     }
   } catch (error) {
     console.error("Backup failed:", error);

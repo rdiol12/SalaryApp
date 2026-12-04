@@ -101,6 +101,19 @@ export default function useShifts(config, fullConfig = config) {
     );
   }, [updateActive]);
 
+  /** Saves a shift to a given job, active or not (used by the shift clock). */
+  const saveShiftForJob = useCallback((jobId, date, data) => {
+    const id = jobId || activeRef.current;
+    setShiftsByJob((prev) => {
+      const next = { ...(prev[id] || {}), [date]: data };
+      saveShifts(id, next);
+      return { ...prev, [id]: next };
+    });
+    triggerHaptic(() =>
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium),
+    );
+  }, []);
+
   const handleDeleteShift = useCallback((date) => {
     updateActive((prev) => {
       const next = { ...prev };
@@ -144,6 +157,8 @@ export default function useShifts(config, fullConfig = config) {
     setShiftsByJob((prev) => {
       const next = { ...prev };
       Object.entries(byJob || {}).forEach(([jobId, data]) => {
+        // Restored data wins over whatever is still in storage.
+        loadedRef.current.add(jobId);
         next[jobId] = data || {};
         saveShifts(jobId, next[jobId]);
       });
@@ -170,6 +185,7 @@ export default function useShifts(config, fullConfig = config) {
     calculateEarned,
     getFilteredShifts,
     handleSaveShift,
+    saveShiftForJob,
     handleDeleteShift,
     handleDuplicateShift,
     restoreShifts,

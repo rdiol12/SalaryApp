@@ -1,0 +1,9 @@
+{
+  "name": "salary-widget",
+  "version": "1.0.0",
+  "description": "Hands the home screen widget its data through the App Group",
+  "private": true,
+  "license": "MIT",
+  "author": "SalaryPro",
+  "homepage": "https://github.com/rdiol12/SalaryApp"
+}

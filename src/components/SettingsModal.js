@@ -24,6 +24,8 @@ import SettingsModules from "./settings/SettingsModules.js";
 import SettingsFunds from "./settings/SettingsFunds.js";
 import SettingsBonuses from "./settings/SettingsBonuses.js";
 import SettingsJobs from "./settings/SettingsJobs.js";
+import SettingsWorkAlert from "./settings/SettingsWorkAlert.js";
+import SettingsNotificationPermission from "./settings/SettingsNotificationPermission.js";
 import { monthKeyOf } from "../utils/bonuses.js";
 import {
   isEndOfMonthCycle,
@@ -400,6 +402,13 @@ export default function SettingsModal({
                 </Text>
               )}
             </Section>
+
+            <GroupLabel title="התראות" />
+            <SettingsNotificationPermission />
+            <SettingsWorkAlert
+              config={localConfig}
+              onChange={handleConfigChange}
+            />
 
             <GroupLabel title="תצוגה" />
             <SettingsModules

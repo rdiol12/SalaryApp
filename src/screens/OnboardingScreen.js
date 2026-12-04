@@ -14,6 +14,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as DocumentPicker from "expo-document-picker";
+import { parseBackup, BackupError } from "../utils/backup.js";
 import { darkTheme as T } from "../constants/theme.js";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
@@ -74,24 +75,22 @@ export default function OnboardingScreen({ onComplete, onRestore }) {
     setRestoring(true);
     try {
       const result = await DocumentPicker.getDocumentAsync({
-        type: "application/json",
+        type: ["application/json", "public.json", "text/plain", "*/*"],
         copyToCacheDirectory: true,
       });
       if (!result.canceled && result.assets && result.assets.length > 0) {
         const file = result.assets[0];
         const response = await fetch(file.uri);
         const text = await response.text();
-        const data = JSON.parse(text);
-        if (data.config && data.shifts) {
-          setRestoredData(data);
-          if (onRestore) onRestore(data);
-          goNext();
-        } else {
-          alert("הקובץ אינו תקין — חסרים config או shifts");
-        }
+        const data = parseBackup(text);
+        setRestoredData(data);
+        if (onRestore) onRestore(data);
+        goNext();
       }
     } catch (e) {
-      alert("שגיאה בקריאת הקובץ: " + e.message);
+      alert(
+        e instanceof BackupError ? e.message : "שגיאה בקריאת הקובץ: " + e.message,
+      );
     } finally {
       setRestoring(false);
     }

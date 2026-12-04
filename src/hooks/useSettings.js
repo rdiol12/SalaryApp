@@ -25,6 +25,7 @@ const DEFAULT_CONFIG = migrateConfig({
  */
 export default function useSettings() {
   const [fullConfig, setFullConfig] = useState(DEFAULT_CONFIG);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     loadConfig();
@@ -47,6 +48,8 @@ export default function useSettings() {
         "לא הצלחנו לטעון את ההגדרות השמורות.",
         [{ text: "אישור", style: "default" }],
       );
+    } finally {
+      setLoaded(true);
     }
   };
 
@@ -74,6 +77,7 @@ export default function useSettings() {
   );
 
   return {
+    loaded,
     config,
     fullConfig,
     saveConfig,

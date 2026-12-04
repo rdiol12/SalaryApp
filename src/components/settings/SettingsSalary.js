@@ -17,6 +17,11 @@ import {
   isGlobalOvertimeIncluded,
   getHourlyRate,
 } from "../../utils/employment.js";
+import {
+  WEEKDAY_LABELS,
+  getWorkDays,
+  isDailyTargetReminderOn,
+} from "../../utils/dailyTarget.js";
 
 const Section = ({ title, icon, helper, children }) => (
   <View style={styles.section}>
@@ -172,6 +177,51 @@ export default function SettingsSalary({ config, onChange, errors }) {
             helper="לפי החוזה. ריק = ללא מינימום"
             error={errors.minMonthlyHours}
           />
+          <View style={styles.cardDivider} />
+          <View style={styles.workDaysBlock}>
+            <Text style={styles.label}>ימי עבודה בשבוע</Text>
+            <Text style={styles.helperText}>
+              לפי הימים האלה האפליקציה מחשבת כמה שעות צריך לעבוד כל יום כדי להגיע למינימום
+            </Text>
+            <View style={styles.workDaysRow}>
+              {WEEKDAY_LABELS.map((label, day) => {
+                const selected = getWorkDays(config).includes(day);
+                return (
+                  <TouchableOpacity
+                    key={day}
+                    style={[styles.dayChip, selected && styles.dayChipOn]}
+                    onPress={() => {
+                      const current = getWorkDays(config);
+                      const next = selected
+                        ? current.filter((d) => d !== day)
+                        : [...current, day].sort();
+                      onChange("workDays", next);
+                    }}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={[styles.dayChipText, selected && styles.dayChipTextOn]}>
+                      {label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+          <View style={styles.cardDivider} />
+          <View style={styles.settingRow}>
+            <View style={styles.settingText}>
+              <Text style={styles.label}>התראה כשמגיעים ליעד היומי</Text>
+              <Text style={styles.helperText}>
+                כשמתחילים משמרת בשעון, תגיע התראה בשעה שבה השלמת את השעות הנדרשות להיום
+              </Text>
+            </View>
+            <Switch
+              value={isDailyTargetReminderOn(config)}
+              onValueChange={(v) => onChange("dailyTargetReminder", v)}
+              trackColor={{ false: T.border, true: T.green }}
+              thumbColor="#fff"
+            />
+          </View>
         </>
       ) : (
         <SettingRow
@@ -213,6 +263,38 @@ export default function SettingsSalary({ config, onChange, errors }) {
 }
 
 const styles = StyleSheet.create({
+  workDaysBlock: {
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    alignItems: "flex-end",
+  },
+  workDaysRow: {
+    flexDirection: "row-reverse",
+    gap: 6,
+    marginTop: 10,
+    alignSelf: "stretch",
+    justifyContent: "space-between",
+  },
+  dayChip: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: T.border,
+    alignItems: "center",
+  },
+  dayChipOn: {
+    backgroundColor: T.accent,
+    borderColor: T.accent,
+  },
+  dayChipText: {
+    color: T.textSecondary,
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  dayChipTextOn: {
+    color: "#fff",
+  },
   section: { marginBottom: 16 },
   sectionHeader: {
     flexDirection: "row-reverse",

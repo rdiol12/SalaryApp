@@ -13,6 +13,8 @@ import { darkTheme as T } from "../constants/theme.js";
 import useShiftClock from "../hooks/useShiftClock.js";
 import useWorkAlert from "../hooks/useWorkAlert.js";
 import { timeLabel } from "../utils/workAlert.js";
+import useDailyTargetReminder from "../hooks/useDailyTargetReminder.js";
+import { formatClock, formatHoursMinutes } from "../utils/dailyTarget.js";
 
 export default function ShiftClockBar({ onShiftEnd, config, shifts }) {
   const {
@@ -26,6 +28,20 @@ export default function ShiftClockBar({ onShiftEnd, config, shifts }) {
   } = useShiftClock();
   const { settings, approved, toggleApproved, reachTime, plannedEnd } =
     useWorkAlert({ clockedIn, startTime, config, shifts });
+  const { target, reachedAt } = useDailyTargetReminder({
+    config,
+    shifts,
+    clockedIn,
+    startTime,
+  });
+
+  // "יעד היום 8:24" when idle, "יעד ב-16:54" while on shift.
+  let targetLabel = null;
+  if (target) {
+    if (target.hours <= 0) targetLabel = "עמדת במינימום ✓";
+    else if (clockedIn && reachedAt) targetLabel = `יעד ב-${formatClock(reachedAt)}`;
+    else if (target.isWorkDay) targetLabel = `יעד היום ${formatHoursMinutes(target.hours)}`;
+  }
 
   // Pulse animation when clocked in
   const pulse = useRef(new Animated.Value(1)).current;
@@ -130,6 +146,7 @@ export default function ShiftClockBar({ onShiftEnd, config, shifts }) {
         >
           <Ionicons name="play-circle" size={22} color={T.accent} />
           <Text style={styles.idleText}>התחל משמרת</Text>
+          {targetLabel ? <Text style={styles.idleTarget}>· {targetLabel}</Text> : null}
           <Ionicons name="time-outline" size={16} color={T.textSecondary} />
         </TouchableOpacity>
         {alertRow}
@@ -145,7 +162,10 @@ export default function ShiftClockBar({ onShiftEnd, config, shifts }) {
         {/* Live timer display */}
         <View style={styles.timerSection}>
           <Text style={styles.elapsed}>{formatElapsed()}</Text>
-          <Text style={styles.since}>מ-{startLabel}</Text>
+          <Text style={styles.since}>
+            מ-{startLabel}
+            {targetLabel ? ` · ${targetLabel}` : ""}
+          </Text>
         </View>
 
         {/* Stop button */}
@@ -191,6 +211,11 @@ const styles = StyleSheet.create({
     color: T.accent,
     fontSize: 14,
     fontWeight: "700",
+  },
+  idleTarget: {
+    color: T.textSecondary,
+    fontSize: 12,
+    fontWeight: "600",
   },
 
   activeBar: {

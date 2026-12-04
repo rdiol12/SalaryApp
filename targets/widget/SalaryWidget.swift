@@ -367,7 +367,7 @@ struct MessageView: View {
         Text(note)
           .font(.system(size: 10, design: .monospaced))
           .foregroundColor(Palette.muted)
-          .lineLimit(2)
+          .lineLimit(3)
           .minimumScaleFactor(0.7)
           .environment(\.layoutDirection, .leftToRight)
       }

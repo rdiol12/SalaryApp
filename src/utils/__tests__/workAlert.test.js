@@ -54,3 +54,30 @@ describe("buildWorkAlerts", () => {
 test("dateKey uses local date", () => {
   expect(dateKey(start)).toBe("2026-12-04");
 });
+
+describe("findOngoingManualShift", () => {
+  const { findOngoingManualShift } = require("../workAlert.js");
+  const now = new Date(2026, 11, 4, 12, 0, 0);
+
+  test("today's shift running now", () => {
+    const r = findOngoingManualShift({ "2026-12-04": { type: "עבודה", startTime: "08:00", endTime: "17:30" } }, now);
+    expect(r.start.getTime()).toBe(at(8));
+    expect(r.end.getTime()).toBe(at(17, 30));
+  });
+
+  test("ended or not started yet: null", () => {
+    expect(findOngoingManualShift({ "2026-12-04": { type: "עבודה", startTime: "06:00", endTime: "11:00" } }, now)).toBeNull();
+    expect(findOngoingManualShift({ "2026-12-04": { type: "עבודה", startTime: "13:00", endTime: "20:00" } }, now)).toBeNull();
+  });
+
+  test("overnight shift from yesterday", () => {
+    const early = new Date(2026, 11, 4, 2, 0, 0);
+    const r = findOngoingManualShift({ "2026-12-03": { type: "עבודה", startTime: "20:00", endTime: "06:00" } }, early);
+    expect(r.start.getDate()).toBe(3);
+    expect(r.end.getTime()).toBe(at(6));
+  });
+
+  test("sick day ignored", () => {
+    expect(findOngoingManualShift({ "2026-12-04": { type: "מחלה", startTime: "08:00", endTime: "17:00" } }, now)).toBeNull();
+  });
+});

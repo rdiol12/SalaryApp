@@ -26,11 +26,8 @@ export default function ShiftClockBar({ onShiftEnd, config, shifts }) {
     clockOut,
     cancel,
   } = useShiftClock();
-  const { settings, approved, toggleApproved, reachTime } = useWorkAlert({
-    clockedIn,
-    startTime,
-    config,
-  });
+  const { settings, approved, toggleApproved, reachTime, plannedEnd } =
+    useWorkAlert({ clockedIn, startTime, config, shifts });
   const { target, reachedAt } = useDailyTargetReminder({
     config,
     shifts,
@@ -103,22 +100,7 @@ export default function ShiftClockBar({ onShiftEnd, config, shifts }) {
       ).padStart(2, "0")}`
     : "";
 
-  if (!clockedIn) {
-    return (
-      <TouchableOpacity
-        style={styles.idleBar}
-        onPress={handlePress}
-        activeOpacity={0.75}
-      >
-        <Ionicons name="play-circle" size={22} color={T.accent} />
-        <Text style={styles.idleText}>התחל משמרת</Text>
-        {targetLabel ? <Text style={styles.idleTarget}>· {targetLabel}</Text> : null}
-        <Ionicons name="time-outline" size={16} color={T.textSecondary} />
-      </TouchableOpacity>
-    );
-  }
-
-  const passed = reachTime && elapsed >= settings.thresholdHours * 3600;
+  const passed = !!reachTime && Date.now() >= reachTime.getTime();
   const alertRow = reachTime ? (
     <View style={styles.alertRow}>
       <View style={styles.alertInfo}>
@@ -130,9 +112,11 @@ export default function ShiftClockBar({ onShiftEnd, config, shifts }) {
         <Text
           style={[styles.alertText, passed && !approved && { color: T.red }]}
         >
+          {!clockedIn ? "משמרת ידנית: " : ""}
           {passed
             ? `עברת ${settings.thresholdHours} שעות`
             : `${settings.thresholdHours} שעות ב-${timeLabel(reachTime)}`}
+          {!clockedIn && plannedEnd ? ` · סיום ${timeLabel(plannedEnd)}` : ""}
         </Text>
       </View>
       <TouchableOpacity
@@ -151,6 +135,24 @@ export default function ShiftClockBar({ onShiftEnd, config, shifts }) {
       </TouchableOpacity>
     </View>
   ) : null;
+
+  if (!clockedIn) {
+    return (
+      <View>
+        <TouchableOpacity
+          style={styles.idleBar}
+          onPress={handlePress}
+          activeOpacity={0.75}
+        >
+          <Ionicons name="play-circle" size={22} color={T.accent} />
+          <Text style={styles.idleText}>התחל משמרת</Text>
+          {targetLabel ? <Text style={styles.idleTarget}>· {targetLabel}</Text> : null}
+          <Ionicons name="time-outline" size={16} color={T.textSecondary} />
+        </TouchableOpacity>
+        {alertRow}
+      </View>
+    );
+  }
 
   return (
     <View>

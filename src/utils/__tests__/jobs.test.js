@@ -181,7 +181,8 @@ describe("overtime tiers with a missing first tier", () => {
     const shifts = {};
     for (let d = 1; d <= 7; d++) shifts[`2026-03-0${d}`] = workShift(`2026-03-0${d}`, 6);
     const s = calculateAllJobsSummary(full, { [MAIN_JOB_ID]: shifts }, new Date(2026, 2, 15));
-    expect(s.jobs[0].stats.gross).toBe(7 * 6 * 42);
+    // March 7 is a Saturday, paid 150%.
+    expect(s.jobs[0].stats.gross).toBe(6 * 6 * 42 + 6 * 42 * 1.5);
   });
 });
 

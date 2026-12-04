@@ -1,4 +1,5 @@
 import { parseDateLocal } from "./shiftFilters.js";
+import { isRestDay } from "./holidays.js";
 
 // Hebrew Type Constants
 export const TYPE_WORK = "עבודה";
@@ -91,3 +92,50 @@ export const formatTime = (d) => {
   const mm = String(d.getMinutes()).padStart(2, "0");
   return `${hh}:${mm}`;
 };
+
+/** Pay percent for work on Shabbat or a holiday (שעות מנוחה שבועית). */
+export const REST_DAY_PERCENT = 150;
+
+/**
+ * Share of the hourly rate a shift is paid at (1 = 100%).
+ * A work shift on Saturday or an Israeli holiday, and any shift marked שבת,
+ * is paid at least 150%. A higher percent set on the shift (e.g. from a
+ * template) wins.
+ */
+export const shiftPayPercent = (shift, dateStr = shift?.date) => {
+  const set = Number(shift?.hourlyPercent || 100);
+  const restDay =
+    shift?.type === TYPE_SABBATH ||
+    (shift?.type === TYPE_WORK && isRestDay(dateStr));
+  return (restDay ? Math.max(set, REST_DAY_PERCENT) : set) / 100;
+};
+
+/**
+ * Joins a second shift into a day that already has one (shifts are kept one
+ * per day per job). Hours are added up; the day runs from the earlier start
+ * to the later end; the added shift's times go into the notes so nothing is
+ * lost. Bonuses are added up too.
+ */
+export const mergeShifts = (existing, added) => {
+  const hours =
+    Number(existing?.totalHours || 0) + Number(added?.totalHours || 0);
+  const span = `${added.startTime || "?"}-${added.endTime || "?"}`;
+  const note = `משמרת נוספת ${span} (${Number(added.totalHours || 0).toFixed(2)} ש')`;
+  const notes = [existing?.notes, added?.notes, note]
+    .filter((n) => n && String(n).trim())
+    .join("\n");
+  const bonus = Number(existing?.bonus || 0) + Number(added?.bonus || 0);
+  const earlier = (a, b) => (!a ? b : !b ? a : a <= b ? a : b);
+  return {
+    ...existing,
+    type: isTimedShift(existing?.type) ? existing.type : added.type,
+    startTime: earlier(existing?.startTime, added.startTime),
+    endTime: added.endTime || existing?.endTime,
+    totalHours: hours.toFixed(2),
+    bonus: String(bonus),
+    notes,
+  };
+};
+
+/** Hours above which a clocked shift was probably not ended in time. */
+export const LONG_SHIFT_HOURS = 16;

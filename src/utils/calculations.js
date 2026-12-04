@@ -1,4 +1,4 @@
-import { parseDateLocal } from "./shiftFilters.js";
+import { parseDateLocal, formatDateLocal, sickPayFraction } from "./shiftFilters.js";
 import { getSalaryMonthOf, getSalaryCycleRange } from "./salaryCycle.js";
 import {
   isGlobalWorker,
@@ -45,10 +45,24 @@ export const getTaxMode = (config) => {
   return { mode: "secondary", rate: SECONDARY_JOB_TAX_RATE };
 };
 
-const sickPayFraction = (sequence) => {
-  if (sequence === 1) return 0; // יום ראשון: 0%
-  if (sequence <= 3) return 0.5; // ימים 2-3: 50%
-  return 1; // יום רביעי והלאה: 100%
+/**
+ * Returns a function giving each sick shift its day number in the sick
+ * streak. Uses shift.sickDay when the caller worked it out over all shifts
+ * (a streak can start in the previous month); otherwise counts sick days on
+ * consecutive calendar dates among the shifts given. Call it on shifts in
+ * date order.
+ */
+const sickDayCounter = () => {
+  let prevSickDate = null;
+  let count = 0;
+  return (shift) => {
+    const prev = parseDateLocal(shift.date);
+    prev.setDate(prev.getDate() - 1);
+    count = prevSickDate === formatDateLocal(prev) ? count + 1 : 1;
+    prevSickDate = shift.date;
+    if (Number(shift.sickDay) > 0) count = Number(shift.sickDay);
+    return count;
+  };
 };
 
 /**
@@ -59,7 +73,7 @@ const sickPayFraction = (sequence) => {
 const computeGlobalGross = (sortedShifts, config) => {
   const rate = getHourlyRate(config);
   const includeOvertime = !isGlobalOvertimeIncluded(config);
-  let sequence = 0;
+  const nextSickDay = sickDayCounter();
   let sickDeduction = 0;
   let sicknessPay = 0;
   let overtimePay = 0;
@@ -68,14 +82,12 @@ const computeGlobalGross = (sortedShifts, config) => {
   sortedShifts.forEach((shift) => {
     const hours = Number(shift.totalHours || 0);
     if (shift.type === "מחלה") {
-      sequence++;
       const dayValue = hours * rate;
-      const paid = dayValue * sickPayFraction(sequence);
+      const paid = dayValue * sickPayFraction(nextSickDay(shift));
       sicknessPay += paid;
       sickDeduction += dayValue - paid;
       return;
     }
-    sequence = 0;
     bonuses += Number(shift.bonus || 0);
     if (includeOvertime && (shift.type === "עבודה" || shift.type === "שבת")) {
       let workHours = hours;
@@ -119,27 +131,15 @@ export const calculateNetSalary = (monthlyShifts, config, monthKey = null, proje
   );
 
   let sicknessPay = 0;
-  let sequence = 0;
+  const nextSickDay = sickDayCounter();
   let workGross = 0;
   let travelMonthly = 0;
 
   sortedShifts.forEach((shift) => {
     if (shift.type === "מחלה") {
-      sequence++;
       const hours = Number(shift.totalHours || 0);
-      const dayValue = hours * hourlyRate;
-
-      // תיקון לוגיקת ימי מחלה:
-      if (sequence === 2) {
-        sicknessPay += dayValue * 0.5; // יום שני: 50%
-      } else if (sequence === 3) {
-        sicknessPay += dayValue * 0.5; // יום שלישי: 50% (לפי החוק)
-      } else if (sequence >= 4) {
-        sicknessPay += dayValue; // יום רביעי והלאה: 100%
-      }
-      // יום ראשון נשאר 0 (לא נכנס לאף תנאי)
+      sicknessPay += hours * hourlyRate * sickPayFraction(nextSickDay(shift));
     } else {
-      sequence = 0;
       // shift.earned already contains the daily travel; travel is counted
       // separately below, so take it out of the work pay.
       const shiftTravel = shift.type === workType ? travelDaily : 0;

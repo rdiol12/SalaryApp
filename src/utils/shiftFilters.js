@@ -10,6 +10,33 @@ export const formatDateLocal = (dateObj) => {
 };
 
 /**
+ * Day number of a sick day in its sick streak: 1 on the first day, 2 when
+ * the day before was also a sick day, and so on (calendar days in a row,
+ * across months).
+ */
+export const sickDayNumber = (shiftsMap, dateStr) => {
+  let count = 1;
+  const curr = parseDateLocal(dateStr);
+  while (true) {
+    curr.setDate(curr.getDate() - 1);
+    const prev = shiftsMap?.[formatDateLocal(curr)];
+    if (prev && prev.type === "מחלה") count++;
+    else break;
+  }
+  return count;
+};
+
+/**
+ * Share of a day's pay paid for a sick day by Israeli law
+ * (דמי מחלה): day 1 nothing, days 2-3 half, day 4 on in full.
+ */
+export const sickPayFraction = (dayNumber) => {
+  if (dayNumber <= 1) return 0;
+  if (dayNumber <= 3) return 0.5;
+  return 1;
+};
+
+/**
  * Get shifts filtered to a specific month's salary cycle.
  * @param {Object} shifts - all shifts keyed by date string
  * @param {Object} config - job config (salary cycle, see salaryCycle.js)
@@ -31,6 +58,9 @@ export const getFilteredShiftsForMonth = (
       date,
       ...shifts[date],
       earned: calculateEarned(date, shifts[date]),
+      ...(shifts[date]?.type === "מחלה"
+        ? { sickDay: sickDayNumber(shifts, date) }
+        : {}),
     }))
     .sort((a, b) => parseDateLocal(a.date) - parseDateLocal(b.date));
 };

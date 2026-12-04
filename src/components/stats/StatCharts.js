@@ -1,4 +1,5 @@
 import React from "react";
+import { shiftPayPercent } from "../../utils/shiftUtils.js";
 import { View, Text, StyleSheet, Dimensions } from "react-native";
 import { LineChart, BarChart, PieChart } from "react-native-chart-kit";
 import { darkTheme as T } from "../../constants/theme.js";
@@ -35,7 +36,7 @@ export default function StatCharts({ monthlyShifts, config, chartWidth }) {
       // Compute overtime for this shift using shared utility
       if (shift.type === "עבודה") {
         const rate = getHourlyRate(config);
-        const percent = Number(shift.hourlyPercent || 100) / 100;
+        const percent = shiftPayPercent(shift);
         const hours = Number(shift.totalHours || 0);
         const breakdown = computeTieredBreakdown(hours, rate, percent, config);
         const overtimeHours = breakdown.reduce(

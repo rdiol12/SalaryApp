@@ -1,4 +1,5 @@
 import React from "react";
+import { shiftPayPercent } from "../../utils/shiftUtils.js";
 import { View, Text, StyleSheet } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
@@ -199,7 +200,7 @@ function getWeekSummary(selectedDate, shifts, config, calculateEarned) {
           breakDeducted += deduction;
         }
         const rate = getHourlyRate(config);
-        const percent = Number(shift.hourlyPercent || 100) / 100;
+        const percent = shiftPayPercent(shift, key);
         const breakdown = computeTieredBreakdown(hours, rate, percent, config);
         breakdown.forEach((b) => {
           if (b.multiplier > 1) {

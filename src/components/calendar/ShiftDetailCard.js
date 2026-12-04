@@ -1,4 +1,5 @@
 import React from "react";
+import { shiftPayPercent } from "../../utils/shiftUtils.js";
 import { View, Text, StyleSheet, TouchableOpacity, Alert } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { Swipeable } from "react-native-gesture-handler";
@@ -22,7 +23,7 @@ export default function ShiftDetailCard({
 }) {
   const rate = getHourlyRate(config);
   const hoursOnly = isGlobalWorker(config);
-  const percent = Number(shift?.hourlyPercent || 100) / 100;
+  const percent = shiftPayPercent(shift, selectedDate);
   const hours = Number(shift?.totalHours || 0);
   const overtimeBreakdown =
     shift && shift.type === "עבודה"
@@ -142,7 +143,7 @@ export default function ShiftDetailCard({
             />
             <DetailItem
               label="תעריף"
-              value={`${shift.hourlyPercent || "100"}%`}
+              value={`${Math.round(shiftPayPercent(shift, selectedDate) * 100)}%`}
               icon="flash-outline"
               color={T.orange}
             />

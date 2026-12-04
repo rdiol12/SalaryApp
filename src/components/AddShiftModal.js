@@ -317,7 +317,7 @@ export default function AddShiftModal({
               <Text style={styles.infoText}>
                 {shift.type === TYPE_VACATION
                   ? "חופשה מחושבת כברירת מחדל כ-8 שעות."
-                  : "מחלה מחושבת לפי חוק (יום 1: 0%, יום 2: 50%, יום 3 ומעלה: 100%)."}
+                  : "מחלה מחושבת לפי חוק (יום 1: 0%, ימים 2-3: 50%, מיום 4: 100%)."}
               </Text>
             </View>
           )}

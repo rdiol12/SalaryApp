@@ -46,6 +46,7 @@ export default function AdvancedStats({
   calculateEarned,
   onOpenPayslip,
 }) {
+  const insets = useSafeAreaInsets();
   const stats = React.useMemo(
     () => calculateNetSalary(monthlyShifts, config, monthKeyOf(displayDate)),
     [monthlyShifts, config],
@@ -99,9 +100,18 @@ export default function AdvancedStats({
   const safeLocale = (n) =>
     n && isFinite(n) ? Math.round(n).toLocaleString() : "0";
 
+  // Room for the bottom tab bar, so the last card isn't hidden behind it.
+  const bottomPad = (Platform.OS === "ios" ? insets.bottom || 20 : 20) + 68;
+
   if (monthlyShifts.length === 0) {
+    // Scrolls like the full screen: the all-jobs summary below is taller than
+    // the screen, and a centred, non-scrolling view drew it over the header.
     return (
-      <View style={styles.emptyContainer}>
+      <ScrollView
+        style={styles.container}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[styles.emptyContainer, { paddingBottom: bottomPad }]}
+      >
         <Ionicons
           name="analytics-outline"
           size={48}
@@ -118,12 +128,9 @@ export default function AdvancedStats({
             displayDate={displayDate}
           />
         </View>
-      </View>
+      </ScrollView>
     );
   }
-
-  const insets = useSafeAreaInsets();
-  const bottomPad = (Platform.OS === "ios" ? insets.bottom || 20 : 20) + 68;
 
   return (
     <ScrollView style={styles.container} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: bottomPad }}>
@@ -553,8 +560,10 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "700",
   },
+  // flexGrow (not flex) lets the content grow past the screen and scroll,
+  // while a short empty state still sits in the middle.
   emptyContainer: {
-    flex: 1,
+    flexGrow: 1,
     justifyContent: "center",
     alignItems: "center",
     gap: 8,

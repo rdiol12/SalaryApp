@@ -118,7 +118,16 @@ export const createJob = ({ name, isPrimary = false, settings = {} } = {}) => ({
   isPrimary,
   taxCoordination: false,
   coordinatedTaxRate: "",
-  settings: { ...DEFAULT_JOB_SETTINGS, ...settings },
+  // A new job counts the calendar month (1st to last day) until the worker
+  // picks other dates in settings. The 25–24 default pulled the previous
+  // month's last days into a job's month without the worker noticing.
+  settings: {
+    ...DEFAULT_JOB_SETTINGS,
+    salaryCycleEndOfMonth: true,
+    salaryStartDay: "1",
+    salaryEndDay: "31",
+    ...settings,
+  },
 });
 
 // The old single fixed "monthly bonus" becomes a named every-month bonus.

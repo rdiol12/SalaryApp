@@ -34,9 +34,17 @@ export default function SettingsJobs({
   const add = () => {
     const editing = jobs.find((j) => j.id === editingJobId) || jobs[0];
     // Start from the current job's settings, so only what differs needs editing.
+    // The salary cycle is the new employer's own: it starts as the calendar
+    // month instead of copying the other job's dates (e.g. 25–24).
+    const {
+      salaryCycleEndOfMonth,
+      salaryStartDay,
+      salaryEndDay,
+      ...copied
+    } = editing?.settings || {};
     const job = createJob({
       name: `עבודה ${jobs.length + 1}`,
-      settings: { ...(editing?.settings || {}), extraFunds: [], shiftTemplates: [] },
+      settings: { ...copied, extraFunds: [], shiftTemplates: [] },
     });
     onChangeJobs([...jobs, job]);
     onSelectEdit(job.id);

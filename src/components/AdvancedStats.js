@@ -22,7 +22,7 @@ import GoalProgressBar from "./GoalProgressBar.js";
 import { darkTheme as T } from "../constants/theme.js";
 import StatCharts from "./stats/StatCharts.js";
 import { getFilteredShiftsForMonth } from "../utils/shiftFilters.js";
-import { getSalaryCycleRange, getSalaryMonthOf } from "../utils/salaryCycle.js";
+import { getSalaryCycleRange, getSalaryMonthOf, formatSalaryCycleRange } from "../utils/salaryCycle.js";
 import { computeDailyTarget, formatHoursMinutes } from "../utils/dailyTarget.js";
 
 // New Insight Components
@@ -50,7 +50,7 @@ export default function AdvancedStats({
   const insets = useSafeAreaInsets();
   const stats = React.useMemo(
     () => calculateNetSalary(monthlyShifts, config, monthKeyOf(displayDate)),
-    [monthlyShifts, config],
+    [monthlyShifts, config, displayDate],
   );
 
   // Hours per remaining work day to reach the minimum (current salary month only).
@@ -163,6 +163,13 @@ export default function AdvancedStats({
           >
             <Text style={styles.netLabelPremium}>נטו משוער לבנק</Text>
             <Text style={styles.netValuePremium}>₪{safeLocale(stats.net)}</Text>
+            {displayDate && (
+              // The salary month can start in the previous month (e.g. 25–24):
+              // show which days are counted.
+              <Text style={styles.cyclePremium}>
+                {`משמרות מ-${formatSalaryCycleRange(config, new Date(displayDate).getMonth(), new Date(displayDate).getFullYear())}`}
+              </Text>
+            )}
 
             <View style={styles.quickStatsPremium}>
               <View style={styles.quickItem}>
@@ -469,6 +476,11 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     marginBottom: 4,
   },
+  cyclePremium: {
+    color: "rgba(255,255,255,0.8)",
+    fontSize: 12,
+    marginTop: 4,
+  },
   netValuePremium: {
     color: "#fff",
     fontSize: 40,
@@ -484,6 +496,7 @@ const styles = StyleSheet.create({
     paddingTop: 16,
     alignItems: "center",
   },
+  quickItem: { flex: 1, alignItems: "center" },
   quickValPremium: {
     color: "#fff",
     fontSize: 20,

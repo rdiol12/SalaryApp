@@ -13,8 +13,9 @@ import { BlurView } from "expo-blur";
 import useYearlyStats from "../hooks/useYearlyStats.js";
 import { generateMonthlyReport, shareText } from "../utils/exportUtils.js";
 import { darkTheme as T } from "../constants/theme.js";
+import TaxRefundEstimate from "./insights/TaxRefundEstimate.js";
 
-export default function YearlyStats({ shifts, config, calculateEarned }) {
+export default function YearlyStats({ shifts, config, calculateEarned, fullConfig, shiftsByJob }) {
   const insets = useSafeAreaInsets();
   const bottomPad = (Platform.OS === "ios" ? insets.bottom || 20 : 20) + 68;
   const now = new Date();
@@ -99,6 +100,8 @@ export default function YearlyStats({ shifts, config, calculateEarned }) {
           )}
         </View>
       </BlurView>
+
+      <TaxRefundEstimate fullConfig={fullConfig} shiftsByJob={shiftsByJob} year={selectedYear} />
 
       <View style={styles.section}>
         <View style={styles.sectionHeader}>

@@ -302,6 +302,8 @@ export default function App() {
                   <YearlyStats
                     shifts={shifts}
                     config={config}
+                    fullConfig={fullConfig}
+                    shiftsByJob={shiftsByJob}
                     calculateEarned={calculateEarned}
                   />
                 )}

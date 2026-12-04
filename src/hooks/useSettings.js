@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Alert } from "react-native";
 import { PRESETS } from "../utils/shiftUtils.js";
+import { warnSaveFailed } from "./useShifts.js";
 import {
   migrateConfig,
   getJobConfig,
@@ -60,6 +61,7 @@ export default function useSettings() {
       await AsyncStorage.setItem("config", JSON.stringify(migrated));
     } catch (e) {
       console.error("Error saving config", e);
+      warnSaveFailed();
     }
   }, []);
 

@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { shiftPayPercent } from "../../utils/shiftUtils.js";
 import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { darkTheme as T } from "../../constants/theme.js";
@@ -8,12 +9,12 @@ import { getHourlyRate, isGlobalWorker } from "../../utils/employment.js";
 /**
  * Earnings breakdown section showing overtime and total tiers.
  */
-export default function EarningsBreakdown({ shift, config }) {
+export default function EarningsBreakdown({ shift, config, date }) {
   const [expanded, setExpanded] = useState(true);
 
   const rate = getHourlyRate(config);
   const hoursOnly = isGlobalWorker(config);
-  const percent = Number(shift.hourlyPercent || 100) / 100;
+  const percent = shiftPayPercent(shift, date || shift.date);
   const hours = Number(shift.totalHours || 0);
   const breakdown = computeTieredBreakdown(hours, rate, percent, config);
 

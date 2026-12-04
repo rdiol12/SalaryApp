@@ -1,4 +1,5 @@
 import { estimateAnnualTaxRefund, bracketTax } from "../taxRefund.js";
+import { isRestDay } from "../holidays.js";
 import { migrateConfig, createJob, MAIN_JOB_ID } from "../jobs.js";
 
 const base = {
@@ -42,9 +43,16 @@ const setup = (months = 12) => {
   const extra = {};
   for (let m = 1; m <= months; m++) {
     const mm = String(m).padStart(2, "0");
-    main[`2025-${mm}-05`] = shift(`2025-${mm}-05`);
+    const day = isRestDay(`2025-${mm}-05`) ? "06" : "05";
+    main[`2025-${mm}-${day}`] = shift(`2025-${mm}-${day}`);
     // 48 hours * 50 = 2,400 a month
-    for (let d = 10; d < 16; d++) extra[`2025-${mm}-${d}`] = shift(`2025-${mm}-${d}`, 8);
+    // Six regular days (work on Saturday or a holiday is paid 150%).
+    let added = 0;
+    for (let d = 10; added < 6; d++) {
+      if (isRestDay(`2025-${mm}-${d}`)) continue;
+      extra[`2025-${mm}-${d}`] = shift(`2025-${mm}-${d}`, 8);
+      added++;
+    }
   }
   return { full, shiftsByJob: { [MAIN_JOB_ID]: main, [second.id]: extra } };
 };

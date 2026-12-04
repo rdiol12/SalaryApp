@@ -24,6 +24,7 @@ import SettingsModules from "./settings/SettingsModules.js";
 import SettingsFunds from "./settings/SettingsFunds.js";
 import SettingsBonuses from "./settings/SettingsBonuses.js";
 import SettingsJobs from "./settings/SettingsJobs.js";
+import SettingsAppLock from "./settings/SettingsAppLock.js";
 import SettingsWorkAlert from "./settings/SettingsWorkAlert.js";
 import SettingsNotificationPermission from "./settings/SettingsNotificationPermission.js";
 import { monthKeyOf } from "../utils/bonuses.js";
@@ -417,6 +418,10 @@ export default function SettingsModal({
             />
 
             <GroupLabel title="נתונים" />
+            <SettingsAppLock
+              config={localConfig}
+              onChange={handleConfigChange}
+            />
             <DataManagement
               backupPayload={backupPayload}
               onRestore={onRestore}

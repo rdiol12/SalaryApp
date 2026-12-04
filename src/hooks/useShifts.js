@@ -5,6 +5,19 @@ import * as Haptics from "expo-haptics";
 import { getFilteredShiftsForMonth } from "../utils/shiftFilters.js";
 import { getJobs, shiftsStorageKey, calculateShiftEarned } from "../utils/jobs.js";
 
+// One warning at a time: several saves can fail together.
+let saveWarningOpen = false;
+export const warnSaveFailed = () => {
+  if (saveWarningOpen) return;
+  saveWarningOpen = true;
+  Alert.alert(
+    "השמירה נכשלה",
+    "השינוי מוצג במסך אבל לא נשמר בטלפון, ויאבד כשהאפליקציה תיסגר. ייתכן שהאחסון בטלפון מלא. נסה שוב, ושמור גיבוי.",
+    [{ text: "אישור", onPress: () => { saveWarningOpen = false; } }],
+    { onDismiss: () => { saveWarningOpen = false; } },
+  );
+};
+
 const triggerHaptic = (fn) => {
   try {
     fn?.();
@@ -61,6 +74,7 @@ export default function useShifts(config, fullConfig = config) {
       await AsyncStorage.setItem(shiftsStorageKey(jobId), JSON.stringify(data));
     } catch (e) {
       console.error("Error saving shifts", e);
+      warnSaveFailed();
     }
   };
 
@@ -146,6 +160,16 @@ export default function useShifts(config, fullConfig = config) {
     [shifts, updateActive],
   );
 
+  /** Deletes the active job's shifts on the given dates. */
+  const deleteShifts = useCallback((dates) => {
+    updateActive((prev) => {
+      const next = { ...prev };
+      (dates || []).forEach((d) => delete next[d]);
+      return next;
+    });
+    triggerHaptic(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy));
+  }, [updateActive]);
+
   /** Replaces the active job's shifts. */
   const restoreShifts = useCallback(
     (data) => updateActive(() => data || {}),
@@ -187,6 +211,7 @@ export default function useShifts(config, fullConfig = config) {
     handleSaveShift,
     saveShiftForJob,
     handleDeleteShift,
+    deleteShifts,
     handleDuplicateShift,
     restoreShifts,
     restoreAllShifts,

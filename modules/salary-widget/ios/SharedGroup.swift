@@ -69,14 +69,39 @@ enum SalarySharedGroup {
     } else {
       profile = "none"
     }
-    return "ALT: \(alt.isEmpty ? "–" : alt.joined(separator: ", ")) · profile: \(profile)"
+    let appId = profileAppId().map { " · id: \($0)" } ?? ""
+    return "ALT: \(alt.isEmpty ? "–" : alt.joined(separator: ", ")) · profile: \(profile)\(appId)"
   }
 
-  /// App Groups listed in this bundle's provisioning profile; nil when the
-  /// bundle has no readable profile.
+  /// App Groups listed in the provisioning profile of this bundle, or of the
+  /// main app when the widget has none of its own (on-device signers such as
+  /// zsign may embed the profile only in the app); nil when neither has one.
   private static func provisionedGroups() -> [String]? {
+    for bundle in [Bundle.main, containingAppBundle()].compactMap({ $0 }) {
+      if let groups = profileGroups(in: bundle) { return groups }
+    }
+    return nil
+  }
+
+  private static func profileGroups(in bundle: Bundle) -> [String]? {
+    guard let ent = profileEntitlements(in: bundle) else { return nil }
+    return (ent["com.apple.security.application-groups"] as? [String]) ?? []
+  }
+
+  /// The App ID the profile is for, e.g. "ABCDE12345.*" (a wildcard ID can't
+  /// have App Groups).
+  static func profileAppId() -> String? {
+    for bundle in [Bundle.main, containingAppBundle()].compactMap({ $0 }) {
+      if let id = profileEntitlements(in: bundle)?["application-identifier"] as? String {
+        return id
+      }
+    }
+    return nil
+  }
+
+  private static func profileEntitlements(in bundle: Bundle) -> [String: Any]? {
     guard
-      let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
+      let url = bundle.url(forResource: "embedded", withExtension: "mobileprovision"),
       let data = try? Data(contentsOf: url),
       let start = data.range(of: Data("<?xml".utf8)),
       let end = data.range(of: Data("</plist>".utf8), in: start.lowerBound..<data.endIndex)
@@ -86,7 +111,6 @@ enum SalarySharedGroup {
       let plist = try? PropertyListSerialization.propertyList(from: plistData, format: nil)
         as? [String: Any]
     else { return nil }
-    let ent = plist["Entitlements"] as? [String: Any]
-    return (ent?["com.apple.security.application-groups"] as? [String]) ?? []
+    return (plist["Entitlements"] as? [String: Any]) ?? [:]
   }
 }

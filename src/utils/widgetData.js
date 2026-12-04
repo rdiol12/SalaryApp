@@ -14,8 +14,13 @@
  *   monthNet    estimated net pay of the current salary month, all jobs
  *   monthGross  same, gross
  *   monthHours  hours worked this salary month, all jobs
+ *   forecastNet expected net at the end of the salary month, all jobs
+ *               (hourly jobs projected, global jobs as they are)
+ *   weekHours   hours worked this week (Sunday to today), all jobs
  *   jobs        [{ name, net, hours, global }] when there is more than one job
- *   target      { hours, reachAt, met } today's hours target, or null
+ *   target      { hours, reachAt, met, basis, minimum, worked } today's hours
+ *               target (basis "weekly"/"monthly": the contract minimum and the
+ *               hours worked toward it before today), or null
  *   alert       { hours, at } when the shift reaches the alert hours, or null
  *   actions     [{ title, url }] start/end shift buttons: "סיים משמרת" on a
  *               running shift, else "התחל משמרת" per job (active job first).
@@ -25,7 +30,7 @@
 import { getJobs, getJobConfig, calculateShiftEarned } from "./jobs.js";
 import { getFilteredShiftsForMonth, formatDateLocal, HEBREW_MONTHS } from "./shiftFilters.js";
 import { getSalaryMonthOf } from "./salaryCycle.js";
-import { calculateNetSalary } from "./calculations.js";
+import { calculateNetSalary, predictEOM } from "./calculations.js";
 import { monthKeyOf } from "./bonuses.js";
 import { isWorkShift } from "./workHours.js";
 import { computeDailyTarget, targetReachedAt } from "./dailyTarget.js";
@@ -49,7 +54,23 @@ const jobMonth = (jobConfig, shiftsMap, today) => {
   const hours = monthly
     .filter(isWorkShift)
     .reduce((sum, s) => sum + Number(s.totalHours || 0), 0);
-  return { month, net: stats.net, gross: stats.gross, hours };
+  let forecast = stats.net;
+  try {
+    forecast = predictEOM(stats, new Date(year, month, 1), monthly, jobConfig, today);
+  } catch {
+    // keep the month so far
+  }
+  return { month, net: stats.net, gross: stats.gross, hours, forecast: Math.max(forecast, stats.net) };
+};
+
+/** Work hours from Sunday of this week to today. */
+const weekHoursOf = (shiftsMap, today) => {
+  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - today.getDay());
+  const from = formatDateLocal(start);
+  const to = formatDateLocal(today);
+  return Object.entries(shiftsMap || {})
+    .filter(([d, s]) => d >= from && d <= to && isWorkShift(s))
+    .reduce((sum, [, s]) => sum + Number(s.totalHours || 0), 0);
 };
 
 /**
@@ -74,6 +95,8 @@ export function buildWidgetSnapshot(
   let monthNet = 0;
   let monthGross = 0;
   let monthHours = 0;
+  let forecastNet = 0;
+  let weekHours = 0;
   let monthLabel = HEBREW_MONTHS[now.getMonth()];
   const perJob = [];
 
@@ -87,6 +110,8 @@ export function buildWidgetSnapshot(
     monthNet += m.net;
     monthGross += m.gross;
     monthHours += m.hours;
+    forecastNet += m.forecast;
+    weekHours += weekHoursOf(shiftsMap, now);
     if (job.id === activeId) monthLabel = HEBREW_MONTHS[m.month];
     perJob.push({
       name: job.name || "",
@@ -107,13 +132,16 @@ export function buildWidgetSnapshot(
       { working: !!clockStart },
     );
     if (!t) continue;
+    const p = t[t.basis];
+    const period = { basis: t.basis, minimum: round2(p.minimum), worked: round2(p.workedBefore) };
     if (t.hours <= 0) {
-      target = { hours: 0, reachAt: null, met: true };
+      target = { hours: 0, reachAt: null, met: true, ...period };
     } else if (t.isWorkDay || clockStart) {
       target = {
         hours: round2(t.hours),
         reachAt: clockStart ? targetReachedAt(clockStart, t.hours).toISOString() : null,
         met: false,
+        ...period,
       };
     }
     break;
@@ -150,6 +178,8 @@ export function buildWidgetSnapshot(
     monthNet: Math.round(monthNet),
     monthGross: Math.round(monthGross),
     monthHours: round2(monthHours),
+    forecastNet: Math.round(forecastNet),
+    weekHours: round2(weekHours),
     jobs: perJob.length > 1 ? perJob : [],
     target,
     alert,

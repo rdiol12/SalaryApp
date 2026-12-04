@@ -14,7 +14,7 @@ import useShiftClock from "../hooks/useShiftClock.js";
 import useWorkAlert from "../hooks/useWorkAlert.js";
 import { timeLabel } from "../utils/workAlert.js";
 
-export default function ShiftClockBar({ onShiftEnd, config }) {
+export default function ShiftClockBar({ onShiftEnd, config, shifts }) {
   const {
     clockedIn,
     startTime,
@@ -24,11 +24,8 @@ export default function ShiftClockBar({ onShiftEnd, config }) {
     clockOut,
     cancel,
   } = useShiftClock();
-  const { settings, approved, toggleApproved, reachTime } = useWorkAlert({
-    clockedIn,
-    startTime,
-    config,
-  });
+  const { settings, approved, toggleApproved, reachTime, plannedEnd } =
+    useWorkAlert({ clockedIn, startTime, config, shifts });
 
   // Pulse animation when clocked in
   const pulse = useRef(new Animated.Value(1)).current;
@@ -87,21 +84,7 @@ export default function ShiftClockBar({ onShiftEnd, config }) {
       ).padStart(2, "0")}`
     : "";
 
-  if (!clockedIn) {
-    return (
-      <TouchableOpacity
-        style={styles.idleBar}
-        onPress={handlePress}
-        activeOpacity={0.75}
-      >
-        <Ionicons name="play-circle" size={22} color={T.accent} />
-        <Text style={styles.idleText}>התחל משמרת</Text>
-        <Ionicons name="time-outline" size={16} color={T.textSecondary} />
-      </TouchableOpacity>
-    );
-  }
-
-  const passed = reachTime && elapsed >= settings.thresholdHours * 3600;
+  const passed = !!reachTime && Date.now() >= reachTime.getTime();
   const alertRow = reachTime ? (
     <View style={styles.alertRow}>
       <View style={styles.alertInfo}>
@@ -113,9 +96,11 @@ export default function ShiftClockBar({ onShiftEnd, config }) {
         <Text
           style={[styles.alertText, passed && !approved && { color: T.red }]}
         >
+          {!clockedIn ? "משמרת ידנית: " : ""}
           {passed
             ? `עברת ${settings.thresholdHours} שעות`
             : `${settings.thresholdHours} שעות ב-${timeLabel(reachTime)}`}
+          {!clockedIn && plannedEnd ? ` · סיום ${timeLabel(plannedEnd)}` : ""}
         </Text>
       </View>
       <TouchableOpacity
@@ -134,6 +119,23 @@ export default function ShiftClockBar({ onShiftEnd, config }) {
       </TouchableOpacity>
     </View>
   ) : null;
+
+  if (!clockedIn) {
+    return (
+      <View>
+        <TouchableOpacity
+          style={styles.idleBar}
+          onPress={handlePress}
+          activeOpacity={0.75}
+        >
+          <Ionicons name="play-circle" size={22} color={T.accent} />
+          <Text style={styles.idleText}>התחל משמרת</Text>
+          <Ionicons name="time-outline" size={16} color={T.textSecondary} />
+        </TouchableOpacity>
+        {alertRow}
+      </View>
+    );
+  }
 
   return (
     <View>

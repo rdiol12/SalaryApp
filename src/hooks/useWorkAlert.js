@@ -5,6 +5,7 @@ import {
   buildWorkAlerts,
   thresholdTime,
   dateKey,
+  findOngoingManualShift,
   OVERTIME_APPROVALS_KEY,
   WORK_ALERT_ID_PREFIX,
   MAX_WORK_ALERTS,
@@ -24,14 +25,40 @@ const cancelAll = () =>
 
 /**
  * Schedules the "reached N hours" alerts for the running shift and keeps the
- * per-day "boss approved overtime" marks.
+ * per-day "boss approved overtime" marks. The running shift is the shift
+ * clock, or else a shift entered by hand for today that is going on now.
  */
-export default function useWorkAlert({ clockedIn, startTime, config }) {
+export default function useWorkAlert({
+  clockedIn,
+  startTime: clockStart,
+  config,
+  shifts,
+}) {
   const settings = useMemo(
     () => getWorkAlertSettings(config),
     [config?.workAlert],
   );
   const [approvals, setApprovals] = useState({});
+
+  // Re-check hand-entered shifts every minute (one may start or end).
+  const [minute, setMinute] = useState(() => Math.floor(Date.now() / 60000));
+  useEffect(() => {
+    const t = setInterval(
+      () => setMinute(Math.floor(Date.now() / 60000)),
+      30000,
+    );
+    return () => clearInterval(t);
+  }, []);
+  const manual = useMemo(
+    () =>
+      clockedIn || !settings.enabled
+        ? null
+        : findOngoingManualShift(shifts, new Date(minute * 60000)),
+    [clockedIn, settings.enabled, shifts, minute],
+  );
+  const running = clockedIn || !!manual;
+  const startTime = clockedIn ? clockStart : manual?.start || null;
+  const plannedEndMs = manual ? manual.end.getTime() : null;
 
   useEffect(() => {
     AsyncStorage.getItem(OVERTIME_APPROVALS_KEY)
@@ -60,8 +87,15 @@ export default function useWorkAlert({ clockedIn, startTime, config }) {
     let stale = false;
     (async () => {
       await cancelAll();
-      if (!clockedIn || !startMs || !settings.enabled) return;
-      const alerts = buildWorkAlerts(new Date(startMs), settings, approved);
+      if (!running || !startMs || !settings.enabled) return;
+      const start = new Date(startMs);
+      // A hand-entered shift planned to end before the threshold needs no alert.
+      if (
+        plannedEndMs &&
+        plannedEndMs <= thresholdTime(start, settings).getTime()
+      )
+        return;
+      const alerts = buildWorkAlerts(start, settings, approved);
       if (!alerts.length) return;
       if (!(await ensureNotificationPermission()) || stale) return;
       for (const a of alerts) {
@@ -72,12 +106,23 @@ export default function useWorkAlert({ clockedIn, startTime, config }) {
     return () => {
       stale = true;
     };
-  }, [clockedIn, startMs, settings, approved]);
+  }, [running, startMs, plannedEndMs, settings, approved]);
 
-  const reachTime =
-    clockedIn && startTime && settings.enabled
+  let reachTime =
+    running && startTime && settings.enabled
       ? thresholdTime(startTime, settings)
       : null;
+  // A hand-entered shift planned to end before the threshold: nothing to show.
+  if (reachTime && plannedEndMs && plannedEndMs <= reachTime.getTime())
+    reachTime = null;
+  const plannedEnd = manual ? manual.end : null;
 
-  return { settings, approved, toggleApproved, reachTime };
+  return {
+    settings,
+    approved,
+    toggleApproved,
+    reachTime,
+    startTime,
+    plannedEnd,
+  };
 }

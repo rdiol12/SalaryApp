@@ -104,3 +104,31 @@ export function buildWorkAlerts(
     .map((n, i) => ({ ...n, id: `${WORK_ALERT_ID_PREFIX}${i}` }))
     .filter((n) => n.date.getTime() > now.getTime());
 }
+
+const atTime = (base, hhmm) => {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || "").trim());
+  if (!m) return null;
+  const d = new Date(base);
+  d.setHours(Number(m[1]), Number(m[2]), 0, 0);
+  return d;
+};
+
+/**
+ * A work shift entered by hand (keyed "YYYY-MM-DD") that is running now:
+ * started today (or last night, for an overnight shift) and its end time
+ * has not come yet. Returns { start, end } or null.
+ */
+export function findOngoingManualShift(shifts, now = new Date()) {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const yesterday = new Date(today.getTime() - 86400000);
+  for (const day of [today, yesterday]) {
+    const s = shifts?.[dateKey(day)];
+    if (!s || (s.type && s.type !== "עבודה" && s.type !== "שבת")) continue;
+    const start = atTime(day, s.startTime);
+    let end = atTime(day, s.endTime);
+    if (!start || !end) continue;
+    if (end <= start) end = new Date(end.getTime() + 86400000);
+    if (start <= now && now < end) return { start, end };
+  }
+  return null;
+}

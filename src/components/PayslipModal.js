@@ -10,6 +10,8 @@ import {
   Alert,
   Platform,
   TextInput,
+  LayoutAnimation,
+  UIManager,
 } from "react-native";
 import { WebView } from "react-native-webview";
 import { Ionicons } from "@expo/vector-icons";
@@ -27,6 +29,10 @@ import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import { getHourlyRate } from "../utils/employment.js";
 import { formatSalaryCycleRange } from "../utils/salaryCycle.js";
+
+if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
 
 const fmt = (n) => (n && isFinite(n) ? Math.round(n).toLocaleString() : "0");
 
@@ -126,6 +132,11 @@ export default function PayslipModal({
   const pct = (rate) => +(rate * 100).toFixed(2);
   const totalDeductions =
     stats.tax + stats.social + stats.pensionEmployee + (stats.extraEmployeeTotal || 0);
+
+  const employerTotal =
+    (stats.pensionEmployer || 0) +
+    (stats.severanceEmployer || 0) +
+    extraFunds.reduce((sum, f) => sum + (f.employer || 0), 0);
 
   // Display gross (including bonus)
   const displayGross = stats.gross + monthlyBonus;
@@ -345,7 +356,7 @@ export default function PayslipModal({
   return (
     <Modal
       visible={visible}
-      animationType={Platform.OS === "ios" ? "none" : "slide"}
+      animationType="slide"
       onRequestClose={onClose}
       presentationStyle={Platform.OS === "ios" ? "pageSheet" : "overFullScreen"}
     >
@@ -374,203 +385,191 @@ export default function PayslipModal({
           contentContainerStyle={styles.scroll}
           showsVerticalScrollIndicator={false}
         >
-          {/* Paper document — tap to view in-app, long press to share */}
+          {/* === SUMMARY: the numbers that matter, tap to view the full payslip === */}
           <TouchableOpacity
             activeOpacity={0.95}
             onPress={handleOpenPdf}
             onLongPress={handleSharePdf}
             delayLongPress={600}
           >
-          <View style={styles.paper}>
-
-            {/* === PAYSLIP HEADER === */}
-            <View style={styles.docHeader}>
-              <Text style={styles.docTitle}>תלוש משכורת לחודש {month}/{year}</Text>
-              <View style={styles.docMeta}>
-                <View style={styles.metaCol}>
-                  <MetaRow label="שם העובד" value={config.userName || "—"} />
-                  <MetaRow
-                    label="תקופת שכר"
-                    value={`${formatSalaryCycleRange(config, date.getMonth(), date.getFullYear())}`}
-                  />
-                </View>
-                <View style={styles.metaCol}>
-                  {isGlobal ? (
-                    <MetaRow label="שכר גלובלי" value={`₪${fmt(stats.baseSalary)}`} />
-                  ) : (
-                    <MetaRow label="שכר שעתי" value={`₪${fmt(hourlyRate)}`} />
-                  )}
-                  {travelDaily > 0 && (
-                    <MetaRow label="נסיעות יומי" value={`₪${fmt(travelDaily)}`} />
-                  )}
-                </View>
-              </View>
-            </View>
-
-            <View style={styles.dividerBold} />
-
-            {/* === WORK SUMMARY === */}
-            <View style={styles.summaryRow}>
-              <SummaryBadge icon="briefcase-outline" label="משמרות" value={stats.shiftCount} color={T.accent} />
-              <SummaryBadge icon="time-outline" label="שעות" value={stats.totalHours} color={T.green} />
-              {vacationDays > 0 && (
-                <SummaryBadge icon="sunny-outline" label="חופשה" value={vacationDays} color={T.orange} />
-              )}
-              {sickDays > 0 && (
-                <SummaryBadge icon="medical-outline" label="מחלה" value={sickDays} color={T.red} />
-              )}
-            </View>
-
-            <View style={styles.divider} />
-
-            {/* === EARNINGS TABLE === */}
-            <SectionTitle>הכנסות (זכות)</SectionTitle>
-            <View style={styles.table}>
-              <TableHeader />
-              {isGlobal ? (
-                globalRows.map((r, i) => (
-                  <TableRow
-                    key={`g${i}`}
-                    label={r.label}
-                    qty={r.qty}
-                    rate={r.rate}
-                    amount={r.amount}
-                  />
-                ))
-              ) : overtimeTierBreakdown.length > 0 ? (
-                overtimeTierBreakdown.map((tier, i) => (
-                  <TableRow
-                    key={i}
-                    label={
-                      tier.multiplier === 1
-                        ? "שכר יסוד"
-                        : `שעות נוספות ${Math.round(tier.multiplier * 100)}%`
-                    }
-                    qty={`${tier.hours.toFixed(2)} שע׳`}
-                    rate={`₪${fmt(hourlyRate * tier.multiplier)}`}
-                    amount={tier.amount}
-                  />
-                ))
-              ) : (
-                <TableRow
-                  label="שכר יסוד"
-                  qty={`${stats.totalHours} שע׳`}
-                  rate={`₪${fmt(hourlyRate)}`}
-                  amount={workGross}
-                />
-              )}
-              {stats.travel > 0 && (
-                <TableRow
-                  label="נסיעות"
-                  qty={travelDays > 0 ? `${travelDays} ימים` : "—"}
-                  rate={travelDaily > 0 ? `₪${fmt(travelDaily)}` : "—"}
-                  amount={stats.travel}
-                />
-              )}
-              {vacationDays > 0 && !isGlobal && (
-                <TableRow
-                  label="ימי חופשה"
-                  qty={`${vacationDays} ימים`}
-                  rate={`₪${fmt(hourlyRate * 8)}`}
-                  amount={vacationPay}
-                />
-              )}
-              {sickDays > 0 && !isGlobal && (
-                <TableRow
-                  label="ימי מחלה"
-                  qty={`${sickDays} ימים`}
-                  rate={stats.sicknessPay > 0 ? `₪${fmt(Math.round(stats.sicknessPay / sickDays))}` : "—"}
-                  amount={stats.sicknessPay}
-                />
-              )}
-              {monthBonuses.map((b) => (
-                <TableRow
-                  key={b.id}
-                  label={b.name}
-                  qty="—"
-                  rate="—"
-                  amount={b.amount}
-                />
-              ))}
-            </View>
-            <View style={styles.totalRow}>
-              <Text style={styles.totalLabel}>סה״כ ברוטו</Text>
-              <Text style={styles.totalValue}>₪{fmt(displayGross)}</Text>
-            </View>
-
-            <View style={styles.divider} />
-
-            {/* === DEDUCTIONS TABLE === */}
-            <SectionTitle>ניכויים (חובה)</SectionTitle>
-            <View style={styles.table}>
-              <DeductionRow label="מס הכנסה" amount={stats.tax} />
-              <DeductionRow label="ביטוח לאומי" amount={stats.nationalInsurance} />
-              <DeductionRow label="מס בריאות" amount={stats.healthTax} />
-              <DeductionRow
-                label={`פנסיה עובד (${pensionPct}%)`}
-                amount={stats.pensionEmployee}
-              />
-              {extraFunds
-                .filter((f) => f.employee > 0)
-                .map((f) => (
-                  <DeductionRow
-                    key={f.id}
-                    label={`${f.name} עובד (${pct(f.employeeRate)}%)`}
-                    amount={f.employee}
-                  />
-                ))}
-            </View>
-            <View style={[styles.totalRow, { backgroundColor: "#FBE4E3" }]}>
-              <Text style={[styles.totalLabel, { color: T.red }]}>סה״כ ניכויים</Text>
-              <Text style={[styles.totalValue, { color: T.red }]}>
-                −₪{fmt(totalDeductions)}
+            <View style={styles.heroCard}>
+              <Text style={styles.heroMonth}>תלוש משכורת לחודש {month}/{year}</Text>
+              <Text style={styles.heroPeriod}>
+                {formatSalaryCycleRange(config, date.getMonth(), date.getFullYear())}
               </Text>
-            </View>
 
-            <View style={styles.divider} />
-
-            {/* === EMPLOYER CONTRIBUTIONS === */}
-            <SectionTitle muted>הפרשות מעסיק (למידע)</SectionTitle>
-            <View style={styles.employerSection}>
-              <EmployerRow label="תגמולי מעסיק (6.5%)" amount={stats.pensionEmployer} />
-              <EmployerRow label="פיצויים (6%)" amount={stats.severanceEmployer} />
-              {extraFunds
-                .filter((f) => f.employer > 0)
-                .map((f) => (
-                  <EmployerRow
-                    key={f.id}
-                    label={`${f.name} מעסיק (${pct(f.employerRate)}%)`}
-                    amount={f.employer}
-                  />
-                ))}
-            </View>
-            <Text style={styles.employerNote}>
-              * הפרשות מעסיק אינן מנוכות מהנטו
-            </Text>
-
-            <View style={styles.dividerBold} />
-
-            {/* === NET PAY === */}
-            <View style={styles.netBox}>
               <Text style={styles.netLabel}>נטו לתשלום</Text>
               <Text style={styles.netValue}>₪{fmt(stats.net)}</Text>
-              <Text style={styles.netSub}>
-                ברוטו ₪{fmt(displayGross)} − ניכויים ₪{fmt(totalDeductions)}
-              </Text>
+
+              <View style={styles.heroSplit}>
+                <View style={styles.heroSplitItem}>
+                  <Text style={styles.heroSplitLabel}>ברוטו</Text>
+                  <Text style={styles.heroSplitValue}>₪{fmt(displayGross)}</Text>
+                </View>
+                <View style={styles.heroSplitDivider} />
+                <View style={styles.heroSplitItem}>
+                  <Text style={styles.heroSplitLabel}>ניכויים</Text>
+                  <Text style={[styles.heroSplitValue, { color: T.red }]}>
+                    −₪{fmt(totalDeductions)}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.summaryRow}>
+                <SummaryBadge icon="briefcase-outline" label="משמרות" value={stats.shiftCount} color={T.accent} />
+                <SummaryBadge icon="time-outline" label="שעות" value={stats.totalHours} color={T.green} />
+                {vacationDays > 0 && (
+                  <SummaryBadge icon="sunny-outline" label="חופשה" value={vacationDays} color={T.orange} />
+                )}
+                {sickDays > 0 && (
+                  <SummaryBadge icon="medical-outline" label="מחלה" value={sickDays} color={T.red} />
+                )}
+              </View>
             </View>
+          </TouchableOpacity>
 
+          {/* === BREAKDOWN: collapsed by default, total always visible === */}
+          <Section icon="trending-up-outline" title="הכנסות" total={`₪${fmt(displayGross)}`}>
+            <TableHeader />
+            {isGlobal ? (
+              globalRows.map((r, i) => (
+                <TableRow
+                  key={`g${i}`}
+                  label={r.label}
+                  qty={r.qty}
+                  rate={r.rate}
+                  amount={r.amount}
+                />
+              ))
+            ) : overtimeTierBreakdown.length > 0 ? (
+              overtimeTierBreakdown.map((tier, i) => (
+                <TableRow
+                  key={i}
+                  label={
+                    tier.multiplier === 1
+                      ? "שכר יסוד"
+                      : `שעות נוספות ${Math.round(tier.multiplier * 100)}%`
+                  }
+                  qty={`${tier.hours.toFixed(2)} שע׳`}
+                  rate={`₪${fmt(hourlyRate * tier.multiplier)}`}
+                  amount={tier.amount}
+                />
+              ))
+            ) : (
+              <TableRow
+                label="שכר יסוד"
+                qty={`${stats.totalHours} שע׳`}
+                rate={`₪${fmt(hourlyRate)}`}
+                amount={workGross}
+              />
+            )}
+            {stats.travel > 0 && (
+              <TableRow
+                label="נסיעות"
+                qty={travelDays > 0 ? `${travelDays} ימים` : "—"}
+                rate={travelDaily > 0 ? `₪${fmt(travelDaily)}` : "—"}
+                amount={stats.travel}
+              />
+            )}
+            {vacationDays > 0 && !isGlobal && (
+              <TableRow
+                label="ימי חופשה"
+                qty={`${vacationDays} ימים`}
+                rate={`₪${fmt(hourlyRate * 8)}`}
+                amount={vacationPay}
+              />
+            )}
+            {sickDays > 0 && !isGlobal && (
+              <TableRow
+                label="ימי מחלה"
+                qty={`${sickDays} ימים`}
+                rate={stats.sicknessPay > 0 ? `₪${fmt(Math.round(stats.sicknessPay / sickDays))}` : "—"}
+                amount={stats.sicknessPay}
+              />
+            )}
+            {monthBonuses.map((b) => (
+              <TableRow
+                key={b.id}
+                label={b.name}
+                qty="—"
+                rate="—"
+                amount={b.amount}
+              />
+            ))}
+          </Section>
+
+          <Section
+            icon="remove-circle-outline"
+            title="ניכויים"
+            total={`−₪${fmt(totalDeductions)}`}
+            totalColor={T.red}
+          >
+            <DeductionRow label="מס הכנסה" amount={stats.tax} />
+            <DeductionRow label="ביטוח לאומי" amount={stats.nationalInsurance} />
+            <DeductionRow label="מס בריאות" amount={stats.healthTax} />
+            <DeductionRow
+              label={`פנסיה עובד (${pensionPct}%)`}
+              amount={stats.pensionEmployee}
+            />
+            {extraFunds
+              .filter((f) => f.employee > 0)
+              .map((f) => (
+                <DeductionRow
+                  key={f.id}
+                  label={`${f.name} עובד (${pct(f.employeeRate)}%)`}
+                  amount={f.employee}
+                />
+              ))}
+          </Section>
+
+          <Section
+            icon="business-outline"
+            title="הפרשות מעסיק"
+            subtitle="למידע, לא מנוכה מהנטו"
+            total={`₪${fmt(employerTotal)}`}
+            totalColor={T.textSecondary}
+          >
+            <EmployerRow label="תגמולי מעסיק (6.5%)" amount={stats.pensionEmployer} />
+            <EmployerRow label="פיצויים (6%)" amount={stats.severanceEmployer} />
+            {extraFunds
+              .filter((f) => f.employer > 0)
+              .map((f) => (
+                <EmployerRow
+                  key={f.id}
+                  label={`${f.name} מעסיק (${pct(f.employerRate)}%)`}
+                  amount={f.employer}
+                />
+              ))}
+          </Section>
+
+          <Section icon="person-outline" title="פרטי העובד">
+            <InfoRow label="שם העובד" value={config.userName || "—"} />
+            <InfoRow
+              label="תקופת שכר"
+              value={formatSalaryCycleRange(config, date.getMonth(), date.getFullYear())}
+            />
+            {isGlobal ? (
+              <InfoRow label="שכר גלובלי" value={`₪${fmt(stats.baseSalary)}`} />
+            ) : (
+              <InfoRow label="שכר שעתי" value={`₪${fmt(hourlyRate)}`} />
+            )}
+            {travelDaily > 0 && (
+              <InfoRow label="נסיעות יומי" value={`₪${fmt(travelDaily)}`} />
+            )}
+          </Section>
+
+          {/* === ACTIONS === */}
+          <Text style={styles.groupLabel}>תלוש וייצוא</Text>
+          <View style={styles.actionsRow}>
+            <TouchableOpacity style={styles.actionBtn} onPress={handleOpenPdf} activeOpacity={0.7}>
+              <Ionicons name="document-text-outline" size={18} color={T.accent} />
+              <Text style={styles.actionBtnText}>תלוש מלא</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.actionBtn} onPress={handleExportExcel} activeOpacity={0.7}>
+              <Ionicons name="grid-outline" size={18} color={T.accent} />
+              <Text style={styles.actionBtnText}>ייצוא לאקסל</Text>
+            </TouchableOpacity>
           </View>
-          </TouchableOpacity>
-
-          <Text style={styles.disclaimer}>
-            סימולציה בלבד — אינו תלוש שכר רשמי
-          </Text>
-
-          {/* === EXPORT === */}
-          <TouchableOpacity style={styles.actionBtn} onPress={handleExportExcel} activeOpacity={0.7}>
-            <Ionicons name="grid-outline" size={18} color={T.accent} />
-            <Text style={styles.actionBtnText}>ייצוא לאקסל · משמרות וסיכום</Text>
-          </TouchableOpacity>
 
           {Platform.OS === "ios" && (
             <View style={styles.pocketBox}>
@@ -601,6 +600,10 @@ export default function PayslipModal({
               </View>
             </View>
           )}
+
+          <Text style={styles.disclaimer}>
+            סימולציה בלבד — אינו תלוש שכר רשמי
+          </Text>
         </ScrollView>
       </SafeAreaView>
 
@@ -638,13 +641,6 @@ export default function PayslipModal({
 
 // --- Sub-components ---
 
-const MetaRow = ({ label, value }) => (
-  <View style={styles.metaRow}>
-    <Text style={styles.metaLabel}>{label}:</Text>
-    <Text style={styles.metaValue}>{value}</Text>
-  </View>
-);
-
 const SummaryBadge = ({ icon, label, value, color }) => (
   <View style={[styles.badge, { borderColor: color + "40", backgroundColor: color + "15" }]}>
     <Ionicons name={icon} size={14} color={color} />
@@ -653,10 +649,48 @@ const SummaryBadge = ({ icon, label, value, color }) => (
   </View>
 );
 
-const SectionTitle = ({ children, muted }) => (
-  <Text style={[styles.sectionTitle, muted && { color: T.textMuted }]}>
-    {children}
-  </Text>
+// A card whose header (title + total) is always shown; tap to show the rows.
+const Section = ({ icon, title, subtitle, total, totalColor, children }) => {
+  const [open, setOpen] = useState(false);
+  const toggle = () => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setOpen((o) => !o);
+  };
+  return (
+    <View style={styles.sectionCard}>
+      <TouchableOpacity
+        style={styles.sectionHeader}
+        onPress={toggle}
+        activeOpacity={0.7}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+      >
+        <View style={styles.sectionIcon}>
+          <Ionicons name={icon} size={16} color={T.accent} />
+        </View>
+        <View style={styles.sectionTitleWrap}>
+          <Text style={styles.sectionTitle}>{title}</Text>
+          {!!subtitle && <Text style={styles.sectionSubtitle}>{subtitle}</Text>}
+        </View>
+        {!!total && (
+          <Text style={[styles.sectionTotal, totalColor && { color: totalColor }]}>{total}</Text>
+        )}
+        <Ionicons
+          name={open ? "chevron-up" : "chevron-down"}
+          size={18}
+          color={T.textMuted}
+        />
+      </TouchableOpacity>
+      {open && <View style={styles.sectionBody}>{children}</View>}
+    </View>
+  );
+};
+
+const InfoRow = ({ label, value }) => (
+  <View style={styles.employerRow}>
+    <Text style={styles.infoValue}>{value}</Text>
+    <Text style={styles.employerLabel}>{label}</Text>
+  </View>
 );
 
 const TableHeader = () => (
@@ -714,15 +748,25 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   headerTitle: { color: "#fff", fontSize: 16, fontWeight: "700" },
-  scroll: { padding: 16, paddingBottom: 40 },
+  scroll: { padding: 16, paddingBottom: 48 },
 
-  // Export actions under the payslip
+  // Group label above the actions
+  groupLabel: {
+    color: T.textSecondary,
+    fontSize: 12,
+    fontWeight: "700",
+    textAlign: "right",
+    marginTop: 22,
+    marginBottom: 8,
+    marginHorizontal: 4,
+  },
+  actionsRow: { flexDirection: "row-reverse", gap: 10 },
   actionBtn: {
+    flex: 1,
     flexDirection: "row-reverse",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    marginTop: 14,
     paddingVertical: 13,
     borderRadius: T.radiusMd,
     borderWidth: 1,
@@ -756,44 +800,29 @@ const styles = StyleSheet.create({
   pocketSendDisabled: { opacity: 0.4 },
   pocketSendText: { color: "#fff", fontSize: 15, fontWeight: "700" },
 
-  // Paper
-  paper: {
+  // Summary card
+  heroCard: {
     backgroundColor: "#fff",
-    borderRadius: T.radiusMd,
-    borderWidth: 1,
-    borderColor: "#D0D8E4",
-    overflow: "hidden",
+    borderRadius: T.radiusLg,
+    paddingVertical: 22,
+    paddingHorizontal: 18,
+    alignItems: "center",
     ...T.shadows.md,
   },
-
-  // Doc header
-  docHeader: {
-    backgroundColor: "#F0F5FB",
-    padding: 16,
-    borderBottomWidth: 2,
-    borderBottomColor: T.accent,
-  },
-  docTitle: {
-    fontSize: 15,
-    fontWeight: "800",
-    color: T.accent,
-    textAlign: "center",
-    marginBottom: 12,
-  },
-  docMeta: {
+  heroMonth: { color: T.text, fontSize: 15, fontWeight: "800" },
+  heroPeriod: { color: T.textMuted, fontSize: 12, marginTop: 2 },
+  heroSplit: {
     flexDirection: "row-reverse",
-    justifyContent: "space-between",
-    gap: 12,
+    alignSelf: "stretch",
+    marginTop: 16,
+    paddingTop: 14,
+    borderTopWidth: 1,
+    borderTopColor: T.divider,
   },
-  metaCol: { flex: 1 },
-  metaRow: {
-    flexDirection: "row-reverse",
-    alignItems: "center",
-    marginBottom: 4,
-    gap: 4,
-  },
-  metaLabel: { color: T.textSecondary, fontSize: 11 },
-  metaValue: { color: T.text, fontSize: 12, fontWeight: "700" },
+  heroSplitItem: { flex: 1, alignItems: "center" },
+  heroSplitDivider: { width: 1, backgroundColor: T.divider },
+  heroSplitLabel: { color: T.textSecondary, fontSize: 12 },
+  heroSplitValue: { color: T.text, fontSize: 17, fontWeight: "800", marginTop: 2 },
 
   // Summary badges
   summaryRow: {
@@ -801,7 +830,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     flexWrap: "wrap",
     gap: 8,
-    padding: 12,
+    marginTop: 16,
   },
   badge: {
     flexDirection: "row-reverse",
@@ -815,30 +844,41 @@ const styles = StyleSheet.create({
   badgeValue: { fontSize: 13, fontWeight: "700" },
   badgeLabel: { fontSize: 11, color: T.textSecondary },
 
-  // Dividers
-  dividerBold: { height: 2, backgroundColor: "#D0D8E4", marginHorizontal: 0 },
-  divider: { height: 1, backgroundColor: T.divider, marginVertical: 4 },
-
-  // Section title
-  sectionTitle: {
-    color: T.accent,
-    fontSize: 12,
-    fontWeight: "800",
-    textAlign: "right",
-    paddingHorizontal: 14,
-    paddingTop: 10,
-    paddingBottom: 4,
-    letterSpacing: 0.3,
+  // Collapsible sections
+  sectionCard: {
+    backgroundColor: "#fff",
+    borderRadius: T.radiusMd,
+    marginTop: 12,
+    ...T.shadows.sm,
   },
-
-  // Table
-  table: {
+  sectionHeader: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+  },
+  sectionIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: T.accentLight,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  sectionTitleWrap: { flex: 1 },
+  sectionTitle: { color: T.text, fontSize: 15, fontWeight: "700", textAlign: "right" },
+  sectionSubtitle: { color: T.textMuted, fontSize: 11, textAlign: "right", marginTop: 1 },
+  sectionTotal: { color: T.accent, fontSize: 15, fontWeight: "800" },
+  sectionBody: {
     borderTopWidth: 1,
     borderTopColor: T.divider,
-    marginHorizontal: 14,
-    borderRadius: 6,
-    overflow: "hidden",
+    paddingHorizontal: 14,
+    paddingBottom: 6,
   },
+  infoValue: { color: T.text, fontSize: 13, fontWeight: "600" },
+
+  // Table
   tableRow: {
     flexDirection: "row-reverse",
     borderBottomWidth: 1,
@@ -865,67 +905,29 @@ const styles = StyleSheet.create({
   qtyText: { color: T.textSecondary, fontSize: 11, textAlign: "center" },
   deductionAmount: { color: T.red, fontSize: 12, fontWeight: "700" },
 
-  // Total rows
-  totalRow: {
-    flexDirection: "row-reverse",
-    justifyContent: "space-between",
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    backgroundColor: "#F0F5FB",
-    marginTop: 2,
-    marginBottom: 4,
-  },
-  totalLabel: { color: T.text, fontSize: 13, fontWeight: "800" },
-  totalValue: { color: T.accent, fontSize: 14, fontWeight: "800" },
-
   // Employer contributions
-  employerSection: { paddingHorizontal: 14, paddingTop: 4 },
   employerRow: {
     flexDirection: "row-reverse",
     justifyContent: "space-between",
-    paddingVertical: 6,
+    paddingVertical: 10,
     borderBottomWidth: 1,
     borderBottomColor: T.divider,
   },
-  employerLabel: { color: T.textSecondary, fontSize: 12 },
-  employerAmount: { color: T.textSecondary, fontSize: 12, fontWeight: "600" },
-  employerNote: {
-    color: T.textMuted,
-    fontSize: 10,
-    textAlign: "right",
-    paddingHorizontal: 14,
-    paddingBottom: 10,
-    paddingTop: 4,
-  },
-
-  // Net box
-  netBox: {
-    backgroundColor: T.accentLight,
-    margin: 14,
-    borderRadius: T.radiusMd,
-    padding: 20,
-    alignItems: "center",
-    borderWidth: 1.5,
-    borderColor: T.accent,
-  },
+  employerLabel: { color: T.textSecondary, fontSize: 13 },
+  employerAmount: { color: T.textSecondary, fontSize: 13, fontWeight: "600" },
+  // Net pay (inside the summary card)
   netLabel: {
     color: T.accentDark,
     fontSize: 13,
     fontWeight: "700",
-    marginBottom: 4,
+    marginTop: 18,
   },
   netValue: {
     color: T.accent,
-    fontSize: 36,
+    fontSize: 42,
     fontWeight: "900",
     letterSpacing: -0.5,
   },
-  netSub: {
-    color: T.textSecondary,
-    fontSize: 11,
-    marginTop: 6,
-  },
-
   webViewHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -954,7 +956,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     color: T.textMuted,
     fontSize: 11,
-    marginTop: 14,
+    marginTop: 20,
   },
 
   // Drag-to-close handle

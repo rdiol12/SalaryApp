@@ -217,3 +217,28 @@ describe("named bonuses", () => {
     expect(s.bonuses[0]).toMatchObject({ name: "בונוס חודשי", amount: "300", month: null });
   });
 });
+
+describe("fixed monthly travel", () => {
+  const hourly = { employmentType: "hourly", hourlyRate: "42", travelMonthlyFixed: "315", isPrimaryJob: true };
+  const shift = { date: "2027-01-05", type: "עבודה", totalHours: "5", earned: 210 };
+
+  test("an hourly job gets no fixed travel in a month with no shifts", () => {
+    const stats = calculateNetSalary([], hourly);
+    expect(stats.travel).toBe(0);
+    expect(stats.gross).toBe(0);
+  });
+
+  test("an hourly job gets fixed travel once it has a work shift", () => {
+    expect(calculateNetSalary([shift], hourly).travel).toBe(315);
+  });
+
+  test("forecast work days count as shifts", () => {
+    const stats = calculateNetSalary([], hourly, null, { extraWorkGross: 400, extraWorkShifts: 2 });
+    expect(stats.travel).toBe(315);
+  });
+
+  test("a global job keeps fixed travel every month", () => {
+    const global = { employmentType: "global", monthlySalary: "10000", travelMonthlyFixed: "315", isPrimaryJob: true };
+    expect(calculateNetSalary([], global).travel).toBe(315);
+  });
+});

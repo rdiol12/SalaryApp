@@ -154,8 +154,13 @@ export const calculateNetSalary = (monthlyShifts, config, monthKey = null, proje
   }
 
   // A fixed monthly travel allowance (e.g. bus pass) replaces the daily one.
+  // An hourly job pays it only in a month with at least one work shift
+  // (logged or forecast); a global job pays it every month with the salary.
   const travelFixed = Number(config.travelMonthlyFixed || 0);
-  if (travelFixed > 0) travelMonthly = travelFixed;
+  const hasWorkShift =
+    sortedShifts.some((s) => s.type === workType) ||
+    Number(projection?.extraWorkShifts || 0) > 0;
+  if (travelFixed > 0) travelMonthly = isGlobal || hasWorkShift ? travelFixed : 0;
 
   let globalInfo = null;
   if (isGlobal) {

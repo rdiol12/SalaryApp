@@ -109,3 +109,33 @@ export const shiftPayPercent = (shift, dateStr = shift?.date) => {
     (shift?.type === TYPE_WORK && isRestDay(dateStr));
   return (restDay ? Math.max(set, REST_DAY_PERCENT) : set) / 100;
 };
+
+/**
+ * Joins a second shift into a day that already has one (shifts are kept one
+ * per day per job). Hours are added up; the day runs from the earlier start
+ * to the later end; the added shift's times go into the notes so nothing is
+ * lost. Bonuses are added up too.
+ */
+export const mergeShifts = (existing, added) => {
+  const hours =
+    Number(existing?.totalHours || 0) + Number(added?.totalHours || 0);
+  const span = `${added.startTime || "?"}-${added.endTime || "?"}`;
+  const note = `משמרת נוספת ${span} (${Number(added.totalHours || 0).toFixed(2)} ש')`;
+  const notes = [existing?.notes, added?.notes, note]
+    .filter((n) => n && String(n).trim())
+    .join("\n");
+  const bonus = Number(existing?.bonus || 0) + Number(added?.bonus || 0);
+  const earlier = (a, b) => (!a ? b : !b ? a : a <= b ? a : b);
+  return {
+    ...existing,
+    type: isTimedShift(existing?.type) ? existing.type : added.type,
+    startTime: earlier(existing?.startTime, added.startTime),
+    endTime: added.endTime || existing?.endTime,
+    totalHours: hours.toFixed(2),
+    bonus: String(bonus),
+    notes,
+  };
+};
+
+/** Hours above which a clocked shift was probably not ended in time. */
+export const LONG_SHIFT_HOURS = 16;

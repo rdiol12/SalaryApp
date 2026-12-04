@@ -8,6 +8,7 @@ import {
   Linking,
   View,
   ActivityIndicator,
+  AppState,
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { BottomSheetModalProvider } from "@gorhom/bottom-sheet";
@@ -34,7 +35,17 @@ import useShiftShortcuts from "./src/hooks/useShiftShortcuts.js";
 import useShifts from "./src/hooks/useShifts.js";
 import useSettings from "./src/hooks/useSettings.js";
 import useSwipeNavigation from "./src/hooks/useSwipeNavigation.js";
-import { parseDateLocal, formatDateLocal } from "./src/utils/shiftFilters.js";
+import {
+  parseDateLocal,
+  formatDateLocal,
+  formatMonthLabel,
+} from "./src/utils/shiftFilters.js";
+import {
+  isTimedShift,
+  mergeShifts,
+  LONG_SHIFT_HOURS,
+} from "./src/utils/shiftUtils.js";
+import { monthKeyOf } from "./src/utils/bonuses.js";
 import { darkTheme as T } from "./src/constants/theme.js";
 import { calculateNetSalary } from "./src/utils/calculations.js";
 import { backupData } from "./src/utils/exportUtils.js";
@@ -47,11 +58,27 @@ import useBackupReminder from "./src/hooks/useBackupReminder.js";
 import useNotificationPermissionAtLaunch from "./src/hooks/useNotificationPermissionAtLaunch.js";
 import useWidgetSync from "./src/hooks/useWidgetSync.js";
 import OnboardingScreen from "./src/screens/OnboardingScreen.js";
+import AuthScreen from "./src/components/AuthScreen.js";
 import JobSwitcher from "./src/components/JobSwitcher.js";
 import { MAIN_JOB_ID, getJobs } from "./src/utils/jobs.js";
 import { isGlobalWorker, getStandardMonthlyHours } from "./src/utils/employment.js";
 
 const VIEW_ORDER = ["yearly", "stats", "list", "calendar"];
+
+/** Time in the background after which the app lock asks again. */
+const LOCK_AFTER_MS = 60 * 1000;
+
+/** Alert with buttons; resolves with the key of the button pressed. */
+const askChoice = (title, message, buttons) =>
+  new Promise((resolve) => {
+    const fallback = buttons.find((b) => b.style === "cancel") || buttons[0];
+    Alert.alert(
+      title,
+      message,
+      buttons.map((b) => ({ text: b.text, style: b.style, onPress: () => resolve(b.key) })),
+      { cancelable: true, onDismiss: () => resolve(fallback.key) },
+    );
+  });
 
 export default function App() {
   const {
@@ -71,8 +98,8 @@ export default function App() {
     handleSaveShift,
     saveShiftForJob,
     handleDeleteShift,
+    deleteShifts,
     handleDuplicateShift,
-    restoreShifts,
     restoreAllShifts,
     removeJobShifts,
   } = useShifts(config, fullConfig);
@@ -93,6 +120,15 @@ export default function App() {
   };
 
   const [viewMode, setViewMode] = useState(config.defaultView || "calendar");
+  // The first render uses the default config; once the saved settings are
+  // loaded, open on the start screen chosen in settings.
+  const startViewApplied = useRef(false);
+  useEffect(() => {
+    if (!settingsLoaded || startViewApplied.current) return;
+    startViewApplied.current = true;
+    const start = config.defaultView || "calendar";
+    if ((config.enabledModules || {})[start] !== false) setViewMode(start);
+  }, [settingsLoaded]);
   // Lets the calendar grid claim horizontal swipes (month change) first;
   // swipes elsewhere on the calendar page switch tabs like other pages.
   const calendarMonthPanRef = useRef(null);
@@ -128,10 +164,34 @@ export default function App() {
     setModals((prev) => ({ ...prev, quickAdd: true }));
   };
 
-  const onSaveShift = (date, data) => {
-    handleSaveShift(date, data);
+  const closeShiftModals = () => {
     setModals((prev) => ({ ...prev, add: false, quickAdd: false }));
     setEditingData(null);
+  };
+
+  // Shifts are kept one per day: a new shift on a day that already has one
+  // asks whether to add its hours to that day or replace it.
+  const onSaveShift = async (date, data) => {
+    const existing = shifts[date];
+    const isSameShift = editingData && date === selectedDate;
+    if (!existing || isSameShift) {
+      handleSaveShift(date, data);
+      closeShiftModals();
+      return;
+    }
+    const canMerge = isTimedShift(existing.type) && isTimedShift(data.type);
+    const choice = await askChoice(
+      "כבר יש משמרת ביום הזה",
+      `${date}: ${existing.type}${existing.startTime ? ` ${existing.startTime}-${existing.endTime}` : ""}`,
+      [
+        { key: "cancel", text: "ביטול", style: "cancel" },
+        ...(canMerge ? [{ key: "merge", text: "הוסף את השעות ליום" }] : []),
+        { key: "replace", text: "החלף את הקיימת", style: "destructive" },
+      ],
+    );
+    if (choice === "cancel") return;
+    handleSaveShift(date, choice === "merge" ? mergeShifts(existing, data) : data);
+    closeShiftModals();
   };
 
   const onDuplicateShift = (targetDate, data) => {
@@ -186,12 +246,17 @@ export default function App() {
   // Auto-saves a clocked shift, no modal needed. It goes to the job the
   // clock was started for, even if another job is on screen now; `show`
   // switches to that job so the new shift is visible.
-  const handleClockShiftEnd = (clockData, { show = false } = {}) => {
+  // A day that already has a shift gets the clocked hours added to it,
+  // unless the worker chooses to replace it. A very long shift (clock left
+  // running) is saved, then the worker is offered to fix its times.
+  const shiftsByJobRef = useRef(shiftsByJob);
+  shiftsByJobRef.current = shiftsByJob;
+  const handleClockShiftEnd = async (clockData, { show = false } = {}) => {
     const jobs = getJobs(fullConfig);
     const jobId = jobs.some((j) => j.id === clockData.jobId)
       ? clockData.jobId
       : config.jobId;
-    saveShiftForJob(jobId, clockData.date, {
+    const clocked = {
       type: "עבודה",
       startTime: clockData.startTime,
       endTime: clockData.endTime,
@@ -199,8 +264,42 @@ export default function App() {
       bonus: "0",
       hourlyPercent: "100",
       notes: "",
-    });
-    if (show && jobId !== config.jobId) setActiveJob(jobId);
+    };
+    const existing = shiftsByJobRef.current?.[jobId]?.[clockData.date];
+    let toSave = clocked;
+    if (existing) {
+      const canMerge = isTimedShift(existing.type);
+      const choice = await askChoice(
+        "כבר יש משמרת ביום הזה",
+        `${clockData.date}: ${existing.type}${existing.startTime ? ` ${existing.startTime}-${existing.endTime}` : ""}\nהמשמרת שנמדדה: ${clocked.startTime}-${clocked.endTime}`,
+        canMerge
+          ? [
+              { key: "merge", text: "הוסף את השעות ליום" },
+              { key: "replace", text: "החלף את הקיימת", style: "destructive" },
+            ]
+          : [
+              { key: "keep", text: `השאר ${existing.type}` },
+              { key: "replace", text: "שמור את המשמרת במקום", style: "destructive" },
+            ],
+      );
+      if (choice === "keep") return;
+      if (choice === "merge") toSave = mergeShifts(existing, clocked);
+    }
+    saveShiftForJob(jobId, clockData.date, toSave);
+    if ((show || Number(clocked.totalHours) > LONG_SHIFT_HOURS) && jobId !== config.jobId) {
+      setActiveJob(jobId);
+    }
+    if (Number(clocked.totalHours) > LONG_SHIFT_HOURS) {
+      const fix = await askChoice(
+        "משמרת ארוכה מאוד",
+        `המשמרת נמשכה ${Number(clocked.totalHours).toFixed(1)} שעות (${clocked.startTime}-${clocked.endTime}). אולי שכחת לסיים אותה בזמן?`,
+        [
+          { key: "ok", text: "זה נכון" },
+          { key: "fix", text: "תקן שעות" },
+        ],
+      );
+      if (fix === "fix") openEditModal(clockData.date, toSave);
+    }
   };
 
   useShiftShortcuts({
@@ -229,8 +328,33 @@ export default function App() {
     clockJobId: clock.jobId,
   });
 
+  // Face ID / passcode lock (settings > נעילה): on launch, and when the app
+  // comes back after more than a minute in the background.
+  const appLockOn = !!fullConfig.appLock;
+  const [locked, setLocked] = useState(true);
+  const backgroundSince = useRef(null);
+  // Turning the lock on in settings does not lock the app right away.
+  const lockWasOn = useRef(null);
+  useEffect(() => {
+    if (!settingsLoaded) return;
+    if (lockWasOn.current === false && appLockOn) setLocked(false);
+    lockWasOn.current = appLockOn;
+  }, [settingsLoaded, appLockOn]);
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "background") {
+        backgroundSince.current = Date.now();
+      } else if (state === "active" && backgroundSince.current) {
+        const away = Date.now() - backgroundSince.current;
+        backgroundSince.current = null;
+        if (away > LOCK_AFTER_MS) setLocked(true);
+      }
+    });
+    return () => sub.remove();
+  }, []);
+
   // Show loading spinner while checking AsyncStorage
-  if (onboardingDone === null) {
+  if (onboardingDone === null || !settingsLoaded) {
     return (
       <View style={{ flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "#fff" }}>
         <ActivityIndicator size="large" color={T.accent} />
@@ -425,17 +549,21 @@ export default function App() {
                 } else if (type === "payslip") {
                   setModals((m) => ({ ...m, payslip: true }));
                 } else if (type === "whatsapp") {
-                  const shiftsArray = Object.entries(shifts).map(
-                    ([date, data]) => ({ ...data, date }),
+                  // The salary month on screen, like the rest of the app.
+                  const monthShifts = getFilteredShifts(displayDate);
+                  const stats = calculateNetSalary(
+                    monthShifts,
+                    config,
+                    monthKeyOf(displayDate),
                   );
-                  const stats = calculateNetSalary(shiftsArray, config);
-                  let msg = `*דוח שכר ל-${config.userName}*${config.hasMultipleJobs ? ` (${config.jobName})` : ""}\n\n`;
-                  Object.keys(shifts)
-                    .sort()
-                    .forEach((date) => {
-                      const s = shifts[date];
-                      msg += `• ${date}: ${s.type} (${s.totalHours} שעות)\n`;
-                    });
+                  const monthLabel = formatMonthLabel(
+                    displayDate.getMonth(),
+                    displayDate.getFullYear(),
+                  );
+                  let msg = `*דוח שכר ל-${config.userName}* - ${monthLabel}${config.hasMultipleJobs ? ` (${config.jobName})` : ""}\n\n`;
+                  monthShifts.forEach((s) => {
+                    msg += `• ${s.date}: ${s.type} (${s.totalHours} שעות)\n`;
+                  });
                   msg += `\n*סיכום:*\nברוטו: ₪${Math.round(stats.gross).toLocaleString()}\nנטו משוער: *₪${Math.round(stats.net).toLocaleString()}*`;
                   Linking.openURL(
                     `whatsapp://send?text=${encodeURIComponent(msg)}`,
@@ -443,15 +571,40 @@ export default function App() {
                 } else if (type === "backup") {
                   runBackup();
                 } else if (type === "reset") {
+                  // Clears only the salary month on screen, of the job on
+                  // screen. Other months and jobs stay.
+                  const monthDates = getFilteredShifts(displayDate).map((s) => s.date);
+                  const monthLabel = formatMonthLabel(
+                    displayDate.getMonth(),
+                    displayDate.getFullYear(),
+                  );
+                  if (!monthDates.length) {
+                    Alert.alert("איפוס החודש", `אין משמרות ב${monthLabel}.`);
+                    return;
+                  }
                   Alert.alert(
-                    "איפוס נתונים",
-                    "האם אתה בטוח שברצונך לאפס את כל נתוני החודש?",
+                    "איפוס החודש",
+                    `למחוק את ${monthDates.length} המשמרות של ${monthLabel}${config.hasMultipleJobs ? ` ב${config.jobName}` : ""}? חודשים אחרים לא ישתנו. אי אפשר לבטל את המחיקה.`,
                     [
                       { text: "ביטול", style: "cancel" },
                       {
-                        text: "איפוס",
+                        text: "גבה ואז מחק",
+                        onPress: async () => {
+                          let saved = false;
+                          try {
+                            saved = await backupData(backupPayload());
+                          } catch {}
+                          if (!saved) {
+                            Alert.alert("שגיאה", "הגיבוי נכשל, לא נמחק דבר");
+                            return;
+                          }
+                          deleteShifts(monthDates);
+                        },
+                      },
+                      {
+                        text: "מחק",
                         style: "destructive",
-                        onPress: () => restoreShifts({}),
+                        onPress: () => deleteShifts(monthDates),
                       },
                     ],
                   );
@@ -465,6 +618,9 @@ export default function App() {
             />
           </SafeAreaView>
         </BottomSheetModalProvider>
+        {appLockOn && locked && (
+          <AuthScreen isEnabled onAuthenticated={() => setLocked(false)} />
+        )}
       </GestureHandlerRootView>
     </SafeAreaProvider>
   );

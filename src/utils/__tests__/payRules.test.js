@@ -65,3 +65,17 @@ describe("rest day pay", () => {
     expect(isRestDay("2026-12-03")).toBe(false);
   });
 });
+
+describe("mergeShifts", () => {
+  const { mergeShifts } = require("../shiftUtils.js");
+  test("adds the hours of a second shift on the same day", () => {
+    const m = mergeShifts(
+      { type: "עבודה", startTime: "08:00", endTime: "12:00", totalHours: "4.00", bonus: "0", notes: "" },
+      { type: "עבודה", startTime: "18:00", endTime: "21:30", totalHours: "3.50", bonus: "0", notes: "" },
+    );
+    expect(m.totalHours).toBe("7.50");
+    expect(m.startTime).toBe("08:00");
+    expect(m.endTime).toBe("21:30");
+    expect(m.notes).toContain("18:00-21:30");
+  });
+});

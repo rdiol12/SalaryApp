@@ -10,13 +10,16 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { darkTheme as T } from "../constants/theme.js";
-import useShiftClock from "../hooks/useShiftClock.js";
 import useWorkAlert from "../hooks/useWorkAlert.js";
 import { timeLabel } from "../utils/workAlert.js";
 import useDailyTargetReminder from "../hooks/useDailyTargetReminder.js";
 import { formatClock, formatHoursMinutes } from "../utils/dailyTarget.js";
 
-export default function ShiftClockBar({ onShiftEnd, config, shifts, onClockChange }) {
+/**
+ * `clock` is the shared useShiftClock() from App, so a shift started or ended
+ * from the app icon's quick actions shows here too.
+ */
+export default function ShiftClockBar({ clock, onShiftEnd, config, shifts }) {
   const {
     clockedIn,
     startTime,
@@ -25,13 +28,7 @@ export default function ShiftClockBar({ onShiftEnd, config, shifts, onClockChang
     clockIn,
     clockOut,
     cancel,
-  } = useShiftClock();
-  // Tells the app when a shift starts or ends (the home screen widget shows it).
-  const startMs = clockedIn && startTime ? startTime.getTime() : null;
-  useEffect(() => {
-    onClockChange?.(startMs ? new Date(startMs) : null);
-  }, [startMs]);
-
+  } = clock;
   const { settings, approved, toggleApproved, reachTime, plannedEnd } =
     useWorkAlert({ clockedIn, startTime, config, shifts });
   const { target, reachedAt } = useDailyTargetReminder({
@@ -80,7 +77,7 @@ export default function ShiftClockBar({ onShiftEnd, config, shifts, onClockChang
     } catch {}
 
     if (!clockedIn) {
-      await clockIn();
+      await clockIn(config?.jobId);
     } else {
       const result = await clockOut();
       if (result) {

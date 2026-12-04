@@ -10,15 +10,15 @@ const DEBOUNCE_MS = 400;
  * shifts, settings or the shift clock change, and when the app comes back
  * to the foreground (a new day or salary month may have started).
  */
-export default function useWidgetSync({ ready, fullConfig, shiftsByJob, clockStart }) {
+export default function useWidgetSync({ ready, fullConfig, shiftsByJob, clockStart, clockJobId }) {
   const latest = useRef({});
-  latest.current = { fullConfig, shiftsByJob, clockStart };
+  latest.current = { fullConfig, shiftsByJob, clockStart, clockJobId };
   const timer = useRef(null);
 
   const push = () => {
-    const { fullConfig: c, shiftsByJob: s, clockStart: start } = latest.current;
+    const { fullConfig: c, shiftsByJob: s, clockStart: start, clockJobId: jobId } = latest.current;
     try {
-      setWidgetSnapshot(buildWidgetSnapshot(c, s, start, new Date()));
+      setWidgetSnapshot(buildWidgetSnapshot(c, s, start, new Date(), jobId));
     } catch (e) {
       console.warn("widget: could not build snapshot", e);
     }
@@ -31,7 +31,7 @@ export default function useWidgetSync({ ready, fullConfig, shiftsByJob, clockSta
     clearTimeout(timer.current);
     timer.current = setTimeout(push, DEBOUNCE_MS);
     return () => clearTimeout(timer.current);
-  }, [ready, fullConfig, shiftsByJob, clockMs]);
+  }, [ready, fullConfig, shiftsByJob, clockMs, clockJobId]);
 
   useEffect(() => {
     if (!ready || !isWidgetSupported()) return;

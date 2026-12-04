@@ -3,23 +3,35 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const STORAGE_KEY = "active_shift_clock";
 
+/**
+ * The live shift clock. One instance lives in App, so the clock bar and the
+ * home screen quick actions (long-press on the app icon) share it.
+ * `jobId` is the job the running shift belongs to (null for clocks started
+ * before jobs were tracked: those go to the active job).
+ */
 export default function useShiftClock() {
+  const [loaded, setLoaded] = useState(false);
   const [clockedIn, setClockedIn] = useState(false);
   const [startTime, setStartTime] = useState(null); // Date object
+  const [jobId, setJobId] = useState(null);
   const [elapsed, setElapsed] = useState(0); // seconds
   const intervalRef = useRef(null);
 
   // Load from AsyncStorage on mount
   useEffect(() => {
-    AsyncStorage.getItem(STORAGE_KEY).then((val) => {
-      if (val) {
-        const data = JSON.parse(val);
-        const start = new Date(data.startTime);
-        setStartTime(start);
-        setClockedIn(true);
-        setElapsed(Math.floor((Date.now() - start.getTime()) / 1000));
-      }
-    });
+    AsyncStorage.getItem(STORAGE_KEY)
+      .then((val) => {
+        if (val) {
+          const data = JSON.parse(val);
+          const start = new Date(data.startTime);
+          setStartTime(start);
+          setJobId(data.jobId || null);
+          setClockedIn(true);
+          setElapsed(Math.floor((Date.now() - start.getTime()) / 1000));
+        }
+      })
+      .catch(() => {})
+      .finally(() => setLoaded(true));
   }, []);
 
   // Tick timer while clocked in
@@ -34,11 +46,12 @@ export default function useShiftClock() {
     return () => clearInterval(intervalRef.current);
   }, [clockedIn, startTime]);
 
-  const clockIn = useCallback(async () => {
+  const clockIn = useCallback(async (forJobId = null) => {
     const now = new Date();
-    const data = { startTime: now.toISOString() };
+    const data = { startTime: now.toISOString(), jobId: forJobId || null };
     await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data));
     setStartTime(now);
+    setJobId(forJobId || null);
     setClockedIn(true);
     setElapsed(0);
   }, []);
@@ -60,23 +73,27 @@ export default function useShiftClock() {
     const d = pad(startTime.getDate());
     const dateStr = `${y}-${m}-${d}`;
 
+    const shiftJobId = jobId;
     await AsyncStorage.removeItem(STORAGE_KEY);
     setClockedIn(false);
     setStartTime(null);
+    setJobId(null);
     setElapsed(0);
 
     return {
+      jobId: shiftJobId,
       date: dateStr,
       startTime: startStr,
       endTime: endStr,
       totalHours: totalHours.toFixed(2),
     };
-  }, [startTime]);
+  }, [startTime, jobId]);
 
   const cancel = useCallback(async () => {
     await AsyncStorage.removeItem(STORAGE_KEY);
     setClockedIn(false);
     setStartTime(null);
+    setJobId(null);
     setElapsed(0);
   }, []);
 
@@ -89,5 +106,15 @@ export default function useShiftClock() {
     return `${pad(h)}:${pad(m)}:${pad(s)}`;
   };
 
-  return { clockedIn, startTime, elapsed, formatElapsed, clockIn, clockOut, cancel };
+  return {
+    loaded,
+    clockedIn,
+    startTime,
+    jobId,
+    elapsed,
+    formatElapsed,
+    clockIn,
+    clockOut,
+    cancel,
+  };
 }

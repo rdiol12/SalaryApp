@@ -136,4 +136,21 @@ describe("buildWidgetSnapshot", () => {
     expect(getJobConfig(active).jobName).toBe("ממילא");
     expect(buildWidgetSnapshot(active, {}, null, NOW).monthLabel).toBe("דצמבר");
   });
+
+  test("start buttons per job when idle, one end button on a shift", () => {
+    const idle = buildWidgetSnapshot(twoJobs, {}, null, NOW);
+    expect(idle.actions).toEqual([
+      { title: "התחל · אורט", url: "salarypro://shift?action=shift-start&jobId=main" },
+      { title: "התחל · ממילא", url: "salarypro://shift?action=shift-start&jobId=b" },
+    ]);
+
+    const start = new Date(2026, 11, 3, 8, 0);
+    const running = buildWidgetSnapshot(twoJobs, {}, start, NOW, "b");
+    expect(running.actions).toHaveLength(1);
+    expect(running.actions[0].title).toBe("סיים · ממילא");
+    expect(running.actions[0].url).toBe("salarypro://shift?action=shift-end&jobId=b");
+
+    const one = migrateConfig({ ...hourly, userName: "x" });
+    expect(buildWidgetSnapshot(one, {}, null, NOW).actions[0].title).toBe("התחל משמרת");
+  });
 });

@@ -28,6 +28,8 @@ import FloatingButton from "./src/components/FloatingButton.js";
 import SideDrawer from "./src/components/SideDrawer.js";
 import BottomTabs from "./src/components/BottomTabs.js";
 import ShiftClockBar from "./src/components/ShiftClockBar.js";
+import useShiftClock from "./src/hooks/useShiftClock.js";
+import useShiftShortcuts from "./src/hooks/useShiftShortcuts.js";
 
 import useShifts from "./src/hooks/useShifts.js";
 import useSettings from "./src/hooks/useSettings.js";
@@ -52,6 +54,7 @@ const VIEW_ORDER = ["yearly", "stats", "list", "calendar"];
 
 export default function App() {
   const {
+    loaded: settingsLoaded,
     config,
     fullConfig,
     saveConfig,
@@ -65,6 +68,7 @@ export default function App() {
     calculateEarned,
     getFilteredShifts,
     handleSaveShift,
+    saveShiftForJob,
     handleDeleteShift,
     handleDuplicateShift,
     restoreShifts,
@@ -160,15 +164,6 @@ export default function App() {
     onBackup: runBackup,
   });
 
-  // Running shift start, for the home screen widget.
-  const [clockStart, setClockStart] = useState(null);
-  useWidgetSync({
-    ready: onboardingDone === true,
-    fullConfig,
-    shiftsByJob,
-    clockStart,
-  });
-
   const handleSaveFullConfig = (newFull) => {
     const kept = new Set(getJobs(newFull).map((j) => j.id));
     const removed = getJobs(fullConfig)
@@ -181,9 +176,19 @@ export default function App() {
   const showMonthNav = viewMode === "list" || viewMode === "stats";
   const showListFab = viewMode === "list";
 
-  const handleClockShiftEnd = (clockData) => {
-    // Auto-save the shift directly — no modal needed
-    handleSaveShift(clockData.date, {
+  // The live shift clock, shared by the clock bar and the app icon's
+  // long-press quick actions.
+  const clock = useShiftClock();
+
+  // Auto-saves a clocked shift, no modal needed. It goes to the job the
+  // clock was started for, even if another job is on screen now; `show`
+  // switches to that job so the new shift is visible.
+  const handleClockShiftEnd = (clockData, { show = false } = {}) => {
+    const jobs = getJobs(fullConfig);
+    const jobId = jobs.some((j) => j.id === clockData.jobId)
+      ? clockData.jobId
+      : config.jobId;
+    saveShiftForJob(jobId, clockData.date, {
       type: "עבודה",
       startTime: clockData.startTime,
       endTime: clockData.endTime,
@@ -192,7 +197,34 @@ export default function App() {
       hourlyPercent: "100",
       notes: "",
     });
+    if (show && jobId !== config.jobId) setActiveJob(jobId);
   };
+
+  useShiftShortcuts({
+    ready: settingsLoaded && clock.loaded && onboardingDone === true,
+    clock,
+    jobs: getJobs(fullConfig),
+    activeJobId: config.jobId,
+    onStart: async (jobId) => {
+      const id = jobId || config.jobId;
+      if (id !== config.jobId) setActiveJob(id);
+      await clock.clockIn(id);
+    },
+    onEnd: async () => {
+      const result = await clock.clockOut();
+      if (result) handleClockShiftEnd(result, { show: true });
+    },
+  });
+
+  // Home screen widget: today's hours, month pay, and start/end shift
+  // buttons that open the app through the same path as the quick actions.
+  useWidgetSync({
+    ready: settingsLoaded && clock.loaded && onboardingDone === true,
+    fullConfig,
+    shiftsByJob,
+    clockStart: clock.clockedIn ? clock.startTime : null,
+    clockJobId: clock.jobId,
+  });
 
   // Show loading spinner while checking AsyncStorage
   if (onboardingDone === null) {
@@ -237,10 +269,10 @@ export default function App() {
             />
 
             <ShiftClockBar
+              clock={clock}
               onShiftEnd={handleClockShiftEnd}
               config={config}
               shifts={shifts}
-              onClockChange={setClockStart}
             />
 
             <PanGestureHandler

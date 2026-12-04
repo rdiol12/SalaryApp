@@ -17,6 +17,10 @@
  *   jobs        [{ name, net, hours, global }] when there is more than one job
  *   target      { hours, reachAt, met } today's hours target, or null
  *   alert       { hours, at } when the shift reaches the alert hours, or null
+ *   actions     [{ title, url }] start/end shift buttons: "סיים משמרת" on a
+ *               running shift, else "התחל משמרת" per job (active job first).
+ *               The links open the app, which runs them like the app icon's
+ *               quick actions (src/hooks/useShiftShortcuts.js).
  */
 import { getJobs, getJobConfig, calculateShiftEarned } from "./jobs.js";
 import { getFilteredShiftsForMonth, formatDateLocal, HEBREW_MONTHS } from "./shiftFilters.js";
@@ -27,6 +31,9 @@ import { isWorkShift } from "./workHours.js";
 import { computeDailyTarget, targetReachedAt } from "./dailyTarget.js";
 import { getWorkAlertSettings, thresholdTime } from "./workAlert.js";
 import { isGlobalWorker } from "./employment.js";
+import { buildShiftShortcuts, shortcutUrl } from "./shiftShortcuts.js";
+
+export const APP_SCHEME = "salarypro";
 
 export const WIDGET_SNAPSHOT_VERSION = 1;
 
@@ -50,8 +57,15 @@ const jobMonth = (jobConfig, shiftsMap, today) => {
  * @param shiftsByJob { [jobId]: { [date]: shift } }
  * @param clockStart Date the running shift started, or null
  * @param now current time
+ * @param clockJobId job the running shift belongs to
  */
-export function buildWidgetSnapshot(fullConfig, shiftsByJob, clockStart = null, now = new Date()) {
+export function buildWidgetSnapshot(
+  fullConfig,
+  shiftsByJob,
+  clockStart = null,
+  now = new Date(),
+  clockJobId = null,
+) {
   const todayStr = formatDateLocal(now);
   const jobs = getJobs(fullConfig);
   const activeId = fullConfig?.activeJobId;
@@ -114,6 +128,18 @@ export function buildWidgetSnapshot(fullConfig, shiftsByJob, clockStart = null, 
     };
   }
 
+  const actions = buildShiftShortcuts({
+    jobs,
+    activeJobId: activeId,
+    clockedIn: !!clockStart,
+    startTime: clockStart ? new Date(clockStart) : null,
+    clockJobId,
+  }).map((item) => ({
+    // Short labels: "התחל · ממילא" fits the widget better.
+    title: item.title.replace("משמרת · ", "· "),
+    url: shortcutUrl(APP_SCHEME, item),
+  }));
+
   return {
     v: WIDGET_SNAPSHOT_VERSION,
     updatedAt: now.toISOString(),
@@ -127,5 +153,6 @@ export function buildWidgetSnapshot(fullConfig, shiftsByJob, clockStart = null, 
     jobs: perJob.length > 1 ? perJob : [],
     target,
     alert,
+    actions,
   };
 }

@@ -2,7 +2,8 @@ import React, { useMemo, useState } from "react";
 import { View, Text, StyleSheet, TouchableOpacity, LayoutAnimation } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { darkTheme as T } from "../../constants/theme.js";
-import { calculateAllJobsSummary, getJobs } from "../../utils/jobs.js";
+import { calculateAllJobsSummary, getJobs, getJobConfig } from "../../utils/jobs.js";
+import { formatSalaryCycleRange } from "../../utils/salaryCycle.js";
 
 const fmt = (n) => (n && isFinite(n) ? Math.round(n).toLocaleString() : "0");
 
@@ -56,6 +57,8 @@ export default function AllJobsSummary({ fullConfig, shiftsByJob, displayDate })
                   <Text style={styles.jobNet}>₪{fmt(j.stats.net)}</Text>
                 </View>
                 <Text style={styles.jobMeta}>
+                  {formatSalaryCycleRange(getJobConfig(fullConfig, j.id), displayDate.getMonth(), displayDate.getFullYear())}
+                  {" · "}
                   {j.stats.shiftCount} משמרות · {j.stats.totalHours} שעות · ברוטו ₪
                   {fmt(j.stats.gross + j.stats.monthlyBonus)} · ניכויים ₪{fmt(deductions)}
                 </Text>

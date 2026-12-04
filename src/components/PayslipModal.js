@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { shiftPayPercent } from "../utils/shiftUtils.js";
 import {
   Modal,
   View,
@@ -69,7 +70,7 @@ export default function PayslipModal({
     );
     workShifts.forEach((shift) => {
       const hours = Number(shift.totalHours || 0);
-      const percent = Number(shift.hourlyPercent || 100) / 100;
+      const percent = shiftPayPercent(shift);
       const breakdown = computeTieredBreakdown(hours, hourlyRate, percent, config);
       breakdown.forEach((tier) => {
         const key = String(tier.multiplier);

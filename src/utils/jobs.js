@@ -22,11 +22,15 @@
  * Shifts are stored per job. The first job keeps the original "shifts" key,
  * so data saved before this feature belongs to it.
  */
-import { parseDateLocal, formatDateLocal, getFilteredShiftsForMonth } from "./shiftFilters.js";
+import {
+  getFilteredShiftsForMonth,
+  sickDayNumber,
+  sickPayFraction,
+} from "./shiftFilters.js";
 import { getHourlyRate } from "./employment.js";
 import { computeTieredTotal } from "./overtimeUtils.js";
 import { calculateNetSalary } from "./calculations.js";
-import { PRESETS } from "./shiftUtils.js";
+import { PRESETS, shiftPayPercent } from "./shiftUtils.js";
 import { newBonus, monthKeyOf } from "./bonuses.js";
 
 export const MAIN_JOB_ID = "main";
@@ -236,18 +240,6 @@ export const applyJobConfig = (fullConfig, jobConfig, jobId = jobConfig?.jobId |
 export const shiftsStorageKey = (jobId) =>
   !jobId || jobId === MAIN_JOB_ID ? "shifts" : `shifts_${jobId}`;
 
-const sickSequence = (shiftsMap, dateStr) => {
-  let count = 1;
-  const curr = parseDateLocal(dateStr);
-  while (true) {
-    curr.setDate(curr.getDate() - 1);
-    const prev = formatDateLocal(curr);
-    if (shiftsMap?.[prev] && shiftsMap[prev].type === "מחלה") count++;
-    else break;
-  }
-  return count;
-};
-
 /**
  * Earnings of one shift (pay + shift bonus + daily travel), the same rules
  * the app uses for the active job.
@@ -255,17 +247,16 @@ const sickSequence = (shiftsMap, dateStr) => {
 export const calculateShiftEarned = (dateStr, data, config, shiftsMap) => {
   let hours = Number(data.totalHours || 0);
   const rate = getHourlyRate(config);
-  const percent = Number(data.hourlyPercent || 100) / 100;
+  const percent = shiftPayPercent(data, dateStr);
+
+  // Same rule as the monthly total (calculateNetSalary): no break is taken
+  // off a sick day.
+  if (data.type === "מחלה") {
+    return hours * rate * sickPayFraction(sickDayNumber(shiftsMap, dateStr));
+  }
 
   if (config.isBreakDeducted && hours > 6) {
     hours -= Number(config.breakDeduction || 0) / 60;
-  }
-
-  if (data.type === "מחלה") {
-    const daySeq = sickSequence(shiftsMap, dateStr);
-    if (daySeq === 1) return 0;
-    if (daySeq === 2) return hours * rate * 0.5;
-    return hours * rate;
   }
 
   const tiered = computeTieredTotal(hours, rate, percent, config);

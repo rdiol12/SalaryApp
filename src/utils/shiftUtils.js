@@ -1,4 +1,5 @@
 import { parseDateLocal } from "./shiftFilters.js";
+import { isRestDay } from "./holidays.js";
 
 // Hebrew Type Constants
 export const TYPE_WORK = "עבודה";
@@ -90,4 +91,21 @@ export const formatTime = (d) => {
   const hh = String(d.getHours()).padStart(2, "0");
   const mm = String(d.getMinutes()).padStart(2, "0");
   return `${hh}:${mm}`;
+};
+
+/** Pay percent for work on Shabbat or a holiday (שעות מנוחה שבועית). */
+export const REST_DAY_PERCENT = 150;
+
+/**
+ * Share of the hourly rate a shift is paid at (1 = 100%).
+ * A work shift on Saturday or an Israeli holiday, and any shift marked שבת,
+ * is paid at least 150%. A higher percent set on the shift (e.g. from a
+ * template) wins.
+ */
+export const shiftPayPercent = (shift, dateStr = shift?.date) => {
+  const set = Number(shift?.hourlyPercent || 100);
+  const restDay =
+    shift?.type === TYPE_SABBATH ||
+    (shift?.type === TYPE_WORK && isRestDay(dateStr));
+  return (restDay ? Math.max(set, REST_DAY_PERCENT) : set) / 100;
 };

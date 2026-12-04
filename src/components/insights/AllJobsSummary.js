@@ -1,5 +1,5 @@
-import React, { useMemo } from "react";
-import { View, Text, StyleSheet } from "react-native";
+import React, { useMemo, useState } from "react";
+import { View, Text, StyleSheet, TouchableOpacity, LayoutAnimation } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { darkTheme as T } from "../../constants/theme.js";
 import { calculateAllJobsSummary, getJobs } from "../../utils/jobs.js";
@@ -43,17 +43,34 @@ export default function AllJobsSummary({ fullConfig, shiftsByJob, displayDate })
             ? `תיאום מס: ${Math.round((j.stats.flatTaxRate || 0) * 100)}%`
             : TAX_LABEL[j.stats.taxMode];
         return (
-          <View key={j.id} style={styles.jobBlock}>
-            <View style={styles.jobHeader}>
-              <Text style={styles.jobName}>
-                {j.name}
-                {j.isPrimary ? " · ראשית" : ""}
-              </Text>
-              <Text style={styles.jobNet}>₪{fmt(j.stats.net)}</Text>
-            </View>
-            <Text style={styles.jobMeta}>
-              {j.stats.shiftCount} משמרות · {j.stats.totalHours} שעות · {taxLabel}
-            </Text>
+          <Collapsible
+            key={j.id}
+            style={styles.jobBlock}
+            header={
+              <>
+                <View style={styles.jobHeader}>
+                  <Text style={styles.jobName}>
+                    {j.name}
+                    {j.isPrimary ? " · ראשית" : ""}
+                  </Text>
+                  <Text style={styles.jobNet}>₪{fmt(j.stats.net)}</Text>
+                </View>
+                <Text style={styles.jobMeta}>
+                  {j.stats.shiftCount} משמרות · {j.stats.totalHours} שעות · ברוטו ₪
+                  {fmt(j.stats.gross + j.stats.monthlyBonus)} · ניכויים ₪{fmt(deductions)}
+                </Text>
+              </>
+            }
+            alwaysShown={
+              j.payBasis.amount <= 0 && (
+                <Text style={styles.warning}>
+                  לא הוגדר {j.payBasis.type === "global" ? "שכר חודשי" : "שכר שעתי"} לעבודה הזו, ולכן
+                  השעות לא מחושבות. היכנס להגדרות, בחר את "{j.name}" ב"העבודות שלי" ומלא את השכר.
+                </Text>
+              )
+            }
+          >
+            <Text style={styles.jobMeta}>{taxLabel}</Text>
             <Row
               label={j.payBasis.type === "global" ? "שכר גלובלי (הגדרה)" : "שכר שעתי (הגדרה)"}
               value={
@@ -62,12 +79,6 @@ export default function AllJobsSummary({ fullConfig, shiftsByJob, displayDate })
                   : `₪${j.payBasis.amount} לשעה`
               }
             />
-            {j.payBasis.amount <= 0 && (
-              <Text style={styles.warning}>
-                לא הוגדר {j.payBasis.type === "global" ? "שכר חודשי" : "שכר שעתי"} לעבודה הזו, ולכן
-                השעות לא מחושבות. היכנס להגדרות, בחר את "{j.name}" ב"העבודות שלי" ומלא את השכר.
-              </Text>
-            )}
             <Row label="ברוטו (כולל נסיעות)" value={`₪${fmt(j.stats.gross + j.stats.monthlyBonus)}`} />
             <Row label="מתוכם נסיעות" value={`₪${fmt(j.stats.travel)}`} />
             <Row label="מתוכם בונוסים" value={`₪${fmt(j.bonuses)}`} />
@@ -91,15 +102,24 @@ export default function AllJobsSummary({ fullConfig, shiftsByJob, displayDate })
                 />
               ))}
             <Row label="סה״כ ניכויים" value={`- ₪${fmt(deductions)}`} negative bold />
-          </View>
+          </Collapsible>
         );
       })}
 
-      <View style={styles.totalBlock}>
-        <View style={styles.jobHeader}>
-          <Text style={styles.totalLabel}>סה״כ נטו מכל העבודות</Text>
-          <Text style={styles.totalNet}>₪{fmt(total.net)}</Text>
-        </View>
+      <Collapsible
+        style={styles.totalBlock}
+        header={
+          <>
+            <View style={styles.jobHeader}>
+              <Text style={styles.totalLabel}>סה״כ נטו מכל העבודות</Text>
+              <Text style={styles.totalNet}>₪{fmt(total.net)}</Text>
+            </View>
+            <Text style={styles.jobMeta}>
+              {total.shiftCount} משמרות · {total.totalHours.toFixed(1)} שעות
+            </Text>
+          </>
+        }
+      >
         <Row label="ברוטו כולל" value={`₪${fmt(total.gross + jobs.reduce((s, j) => s + j.stats.monthlyBonus, 0))}`} />
         <Row label="נסיעות" value={`₪${fmt(total.travel)}`} />
         <Row label="בונוסים" value={`₪${fmt(total.bonuses)}`} />
@@ -116,7 +136,7 @@ export default function AllJobsSummary({ fullConfig, shiftsByJob, displayDate })
         />
         <Row label="פנסיה וקרנות" value={`- ₪${fmt(total.pension)}`} negative />
         <Row label="שעות / משמרות" value={`${total.totalHours.toFixed(1)} / ${total.shiftCount}`} />
-      </View>
+      </Collapsible>
 
       <Text style={styles.note}>
         כל מעסיק מנכה מס וביטוח לאומי לפי השכר אצלו. בסוף השנה ייתכן הפרש מול
@@ -125,6 +145,33 @@ export default function AllJobsSummary({ fullConfig, shiftsByJob, displayDate })
     </View>
   );
 }
+
+// Header always visible; tap it to show or hide the detailed rows.
+const Collapsible = ({ header, alwaysShown, children, style }) => {
+  const [open, setOpen] = useState(false);
+  const toggle = () => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setOpen((o) => !o);
+  };
+  return (
+    <View style={style}>
+      <TouchableOpacity
+        onPress={toggle}
+        activeOpacity={0.7}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+      >
+        {header}
+        <View style={styles.toggleRow}>
+          <Text style={styles.toggleText}>{open ? "הסתר פירוט" : "הצג פירוט"}</Text>
+          <Ionicons name={open ? "chevron-up" : "chevron-down"} size={14} color={T.accent} />
+        </View>
+      </TouchableOpacity>
+      {alwaysShown || null}
+      {open && <View style={styles.details}>{children}</View>}
+    </View>
+  );
+};
 
 const Row = ({ label, value, negative, bold }) => (
   <View style={styles.row}>
@@ -153,7 +200,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: { color: T.text, fontSize: 14, fontWeight: "700" },
   jobBlock: {
-    paddingVertical: 10,
+    paddingVertical: 12,
     borderBottomWidth: 1,
     borderBottomColor: T.divider,
   },
@@ -174,8 +221,16 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: "row-reverse",
     justifyContent: "space-between",
-    paddingVertical: 2,
+    paddingVertical: 4,
   },
+  toggleRow: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 4,
+    marginTop: 2,
+  },
+  toggleText: { color: T.accent, fontSize: 12, fontWeight: "600" },
+  details: { marginTop: 6 },
   rowLabel: { color: T.textSecondary, fontSize: 12 },
   rowValue: { color: T.text, fontSize: 12, fontWeight: "600" },
   bold: { fontWeight: "800" },

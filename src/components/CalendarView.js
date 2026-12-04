@@ -174,6 +174,14 @@ export default function CalendarView({
               textDayHeaderFontColor: T.textSecondary,
               selectedDayBackgroundColor: T.accent,
               selectedDayTextColor: "#fff",
+              // Less empty space between the weeks (the library default is 7).
+              "stylesheet.calendar.main": {
+                week: {
+                  marginVertical: 1,
+                  flexDirection: "row",
+                  justifyContent: "space-around",
+                },
+              },
             }}
             onMonthChange={(month) => {
               if (!onMonthChange) return;
@@ -289,7 +297,7 @@ const styles = StyleSheet.create({
   dayWrapper: {
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 4,
+    paddingVertical: 2,
   },
   dayCircle: {
     width: 32,
@@ -328,7 +336,7 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   dayHoursSpace: {
-    height: 12,
+    height: 11,
   },
   calendarHeader: {
     alignItems: "center",

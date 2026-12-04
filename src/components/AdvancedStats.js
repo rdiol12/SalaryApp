@@ -484,6 +484,7 @@ const styles = StyleSheet.create({
     paddingTop: 16,
     alignItems: "center",
   },
+  quickItem: { flex: 1, alignItems: "center" },
   quickValPremium: {
     color: "#fff",
     fontSize: 20,

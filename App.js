@@ -36,6 +36,12 @@ import { parseDateLocal, formatDateLocal } from "./src/utils/shiftFilters.js";
 import { darkTheme as T } from "./src/constants/theme.js";
 import { calculateNetSalary } from "./src/utils/calculations.js";
 import { backupData } from "./src/utils/exportUtils.js";
+import {
+  buildBackup,
+  parseBackup,
+  jobsMissingFromBackup,
+} from "./src/utils/backup.js";
+import useBackupReminder from "./src/hooks/useBackupReminder.js";
 import OnboardingScreen from "./src/screens/OnboardingScreen.js";
 import JobSwitcher from "./src/components/JobSwitcher.js";
 import { MAIN_JOB_ID, getJobs } from "./src/utils/jobs.js";
@@ -130,19 +136,27 @@ export default function App() {
     });
   };
 
-  const handleRestore = async (data) => {
-    if (data.config) restoreConfig(data.config);
-    // New backups hold every job's shifts; old ones only the single job's.
-    if (data.jobShifts) restoreAllShifts(data.jobShifts);
-    else if (data.shifts) restoreAllShifts({ [MAIN_JOB_ID]: data.shifts });
+  // Replaces everything on the phone with the backup: config, every job's
+  // shifts, and drops jobs that are not in the backup.
+  const handleRestore = (data) => {
+    const backup = parseBackup(data);
+    const removed = jobsMissingFromBackup(fullConfig, backup.config);
+    if (removed.length) removeJobShifts(removed);
+    restoreConfig(backup.config);
+    restoreAllShifts(backup.jobShifts);
   };
 
-  const backupPayload = () => ({
-    config: fullConfig,
-    shifts: shiftsByJob[MAIN_JOB_ID] || {},
-    jobShifts: shiftsByJob,
-    timestamp: Date.now(),
-    version: 2,
+  const backupPayload = () => buildBackup(fullConfig, shiftsByJob);
+
+  const runBackup = () =>
+    backupData(backupPayload()).catch(() =>
+      Alert.alert("שגיאה", "הגיבוי נכשל"),
+    );
+
+  useBackupReminder({
+    ready: onboardingDone === true,
+    shiftsByJob,
+    onBackup: runBackup,
   });
 
   const handleSaveFullConfig = (newFull) => {
@@ -381,9 +395,7 @@ export default function App() {
                     `whatsapp://send?text=${encodeURIComponent(msg)}`,
                   ).catch(() => Alert.alert("שגיאה", "ודא ש-WhatsApp מותקן"));
                 } else if (type === "backup") {
-                  backupData(backupPayload()).catch(() =>
-                    Alert.alert("שגיאה", "הגיבוי נכשל"),
-                  );
+                  runBackup();
                 } else if (type === "reset") {
                   Alert.alert(
                     "איפוס נתונים",

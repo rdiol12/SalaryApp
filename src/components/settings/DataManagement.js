@@ -1,16 +1,36 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { View, Text, StyleSheet, TouchableOpacity, Alert } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system";
 import { backupData } from "../../utils/exportUtils.js";
+import {
+  parseBackup,
+  describeBackup,
+  describeLastBackup,
+  BackupError,
+  LAST_BACKUP_KEY,
+} from "../../utils/backup.js";
 import { darkTheme as T } from "../../constants/theme.js";
 
 export default function DataManagement({ backupPayload, onRestore }) {
+  const [lastBackupAt, setLastBackupAt] = useState(null);
+
+  const loadLastBackup = () =>
+    AsyncStorage.getItem(LAST_BACKUP_KEY)
+      .then((v) => setLastBackupAt(Number(v) || null))
+      .catch(() => {});
+
+  useEffect(() => {
+    loadLastBackup();
+  }, []);
+
   const handleBackup = async () => {
     try {
       // Config with every job, plus the shifts of each job.
       await backupData(backupPayload());
+      loadLastBackup();
     } catch (e) {
       Alert.alert("שגיאה", "הגיבוי נכשל");
     }
@@ -27,29 +47,33 @@ export default function DataManagement({ backupPayload, onRestore }) {
 
       const file = result.assets ? result.assets[0] : result;
       const content = await FileSystem.readAsStringAsync(file.uri);
-      const data = JSON.parse(content);
-
-      if (!data.config || !data.shifts) {
-        Alert.alert("שגיאה", "הקובץ אינו קובץ גיבוי תקין של SalaryApp");
-        return;
-      }
+      const backup = parseBackup(content);
 
       Alert.alert(
         "שחזור נתונים",
-        "האם את/ה בטוח/ה? כל הנתונים הנוכחיים יימחקו.",
+        `${describeBackup(backup)}.\n\nכל הנתונים שבטלפון עכשיו (הגדרות, עבודות ומשמרות) יוחלפו בנתוני הגיבוי. להמשיך?`,
         [
           { text: "ביטול", style: "cancel" },
           {
             text: "שחזר",
             style: "destructive",
             onPress: () => {
-              onRestore(data);
-              Alert.alert("הצלחה", "הנתונים שוחזרו בהצלחה");
+              try {
+                onRestore(backup);
+                Alert.alert("הצלחה", "הנתונים שוחזרו בהצלחה");
+              } catch (e) {
+                console.error(e);
+                Alert.alert("שגיאה", "שחזור נכשל");
+              }
             },
           },
         ],
       );
     } catch (e) {
+      if (e instanceof BackupError) {
+        Alert.alert("שגיאה", e.message);
+        return;
+      }
       console.error(e);
       Alert.alert("שגיאה", "שחזור נכשל");
     }
@@ -79,9 +103,12 @@ export default function DataManagement({ backupPayload, onRestore }) {
         </TouchableOpacity>
       </View>
 
+      <Text style={styles.lastBackup}>{describeLastBackup(lastBackupAt)}</Text>
+
       <Text style={styles.infoText}>
-        גיבוי יוצר קובץ שניתן לשמור ב-WhatsApp או ב-Drive. שחזור ידרוס את כל
-        הנתונים הקיימים באפליקציה.
+        המשמרות שמורות רק בטלפון. גיבוי יוצר קובץ עם כל העבודות והמשמרות: בחר
+        "שמור בקבצים" כדי לשמור אותו ב-iCloud Drive. שחזור מחליף את כל הנתונים
+        באפליקציה בנתוני הקובץ.
       </Text>
     </View>
   );
@@ -128,10 +155,16 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "700",
   },
+  lastBackup: {
+    color: T.textSecondary,
+    fontSize: 12,
+    textAlign: "center",
+    marginTop: 12,
+  },
   infoText: {
     color: T.textMuted,
     fontSize: 11,
     textAlign: "center",
-    marginTop: 12,
+    marginTop: 6,
   },
 });

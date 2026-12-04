@@ -59,7 +59,12 @@ export default function ModalManager({
         shiftsByJob={shiftsByJob}
         backupPayload={backupPayload}
         displayDate={displayDate}
-        onRestore={onRestore}
+        onRestore={(data) => {
+          onRestore(data);
+          // The open settings still hold the old config: close them so a
+          // later "save" cannot write it back over the restored data.
+          closeSettings();
+        }}
         onSave={onSaveConfig}
         onClose={closeSettings}
       />

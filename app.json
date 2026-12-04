@@ -45,6 +45,7 @@
           }
         }
       ],
+      "expo-notifications",
       [
         "expo-image-picker",
         {

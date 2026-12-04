@@ -73,8 +73,8 @@ jobs:
         run: |
           mkdir -p dist/Payload
           APP_PATH=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
-          cp -r "$APP_PATH" dist/Payload/
-          cd dist && zip -r SalaryApp.ipa Payload/
+          cp -R "$APP_PATH" dist/Payload/
+          python3 scripts/pack_ipa.py dist dist/SalaryApp.ipa
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:

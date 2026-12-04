@@ -212,7 +212,7 @@ export default function App() {
               onSelect={setActiveJob}
             />
 
-            <ShiftClockBar onShiftEnd={handleClockShiftEnd} />
+            <ShiftClockBar onShiftEnd={handleClockShiftEnd} config={config} />
 
             <PanGestureHandler
               onGestureEvent={handleGestureEvent}

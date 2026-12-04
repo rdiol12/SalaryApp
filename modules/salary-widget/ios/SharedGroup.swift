@@ -39,8 +39,10 @@ enum SalarySharedGroup {
         ids += alt
       }
     }
-    ids += provisionedGroups()
+    ids += provisionedGroups() ?? []
     ids.append(defaultGroup)
+    // A wildcard ("group.*") can't be opened by name.
+    ids = ids.filter { !$0.contains("*") }
     // Our own group first among equals, then keep the order without repeats.
     var seen = Set<String>()
     let unique = ids.filter { seen.insert($0).inserted }
@@ -54,21 +56,37 @@ enum SalarySharedGroup {
     return Bundle(url: url.deletingLastPathComponent().deletingLastPathComponent())
   }
 
-  /// App Groups listed in this bundle's provisioning profile.
-  private static func provisionedGroups() -> [String] {
+  /// What signing gave this bundle, for the widget's "no access" message:
+  /// "ALT: – · profile: none" / "ALT: – · profile: no groups" / "... profile: group.x".
+  static func diagnostics() -> String {
+    var alt: [String] = []
+    for bundle in [Bundle.main, containingAppBundle()].compactMap({ $0 }) {
+      alt += (bundle.object(forInfoDictionaryKey: "ALTAppGroups") as? [String]) ?? []
+    }
+    let profile: String
+    if let groups = provisionedGroups() {
+      profile = groups.isEmpty ? "no groups" : groups.joined(separator: ", ")
+    } else {
+      profile = "none"
+    }
+    return "ALT: \(alt.isEmpty ? "–" : alt.joined(separator: ", ")) · profile: \(profile)"
+  }
+
+  /// App Groups listed in this bundle's provisioning profile; nil when the
+  /// bundle has no readable profile.
+  private static func provisionedGroups() -> [String]? {
     guard
       let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
       let data = try? Data(contentsOf: url),
       let start = data.range(of: Data("<?xml".utf8)),
       let end = data.range(of: Data("</plist>".utf8), in: start.lowerBound..<data.endIndex)
-    else { return [] }
+    else { return nil }
     let plistData = data.subdata(in: start.lowerBound..<end.upperBound)
     guard
       let plist = try? PropertyListSerialization.propertyList(from: plistData, format: nil)
-        as? [String: Any],
-      let ent = plist["Entitlements"] as? [String: Any],
-      let groups = ent["com.apple.security.application-groups"] as? [String]
-    else { return [] }
-    return groups
+        as? [String: Any]
+    else { return nil }
+    let ent = plist["Entitlements"] as? [String: Any]
+    return (ent?["com.apple.security.application-groups"] as? [String]) ?? []
   }
 }

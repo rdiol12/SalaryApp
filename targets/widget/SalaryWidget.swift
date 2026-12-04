@@ -348,6 +348,7 @@ struct MediumView: View {
 struct MessageView: View {
   let title: String
   let detail: String
+  var note: String? = nil
 
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
@@ -361,6 +362,15 @@ struct MessageView: View {
         .font(.system(size: 12))
         .foregroundColor(Palette.muted)
       Spacer(minLength: 0)
+      if let note = note {
+        // What signing gave the widget, to tell why the group is missing.
+        Text(note)
+          .font(.system(size: 10, design: .monospaced))
+          .foregroundColor(Palette.muted)
+          .lineLimit(2)
+          .minimumScaleFactor(0.7)
+          .environment(\.layoutDirection, .leftToRight)
+      }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
   }
@@ -389,7 +399,10 @@ struct SalaryWidgetView: View {
       MessageView(title: "פתח את האפליקציה", detail: "הנתונים יופיעו כאן אחרי הפתיחה הראשונה.")
         .padding(family.padding)
     case .noGroup:
-      MessageView(title: "אין גישה לנתונים", detail: "ההתקנה לא אפשרה שיתוף נתונים (App Group) בין האפליקציה לווידג׳ט.")
+      MessageView(
+        title: "אין גישה לנתונים",
+        detail: "ההתקנה לא אפשרה שיתוף נתונים (App Group) בין האפליקציה לווידג׳ט.",
+        note: SalarySharedGroup.diagnostics())
         .padding(family.padding)
     }
   }

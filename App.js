@@ -44,6 +44,7 @@ import {
   jobsMissingFromBackup,
 } from "./src/utils/backup.js";
 import useBackupReminder from "./src/hooks/useBackupReminder.js";
+import useWidgetSync from "./src/hooks/useWidgetSync.js";
 import OnboardingScreen from "./src/screens/OnboardingScreen.js";
 import JobSwitcher from "./src/components/JobSwitcher.js";
 import { MAIN_JOB_ID, getJobs } from "./src/utils/jobs.js";
@@ -213,6 +214,16 @@ export default function App() {
       const result = await clock.clockOut();
       if (result) handleClockShiftEnd(result, { show: true });
     },
+  });
+
+  // Home screen widget: today's hours, month pay, and start/end shift
+  // buttons that open the app through the same path as the quick actions.
+  useWidgetSync({
+    ready: settingsLoaded && clock.loaded && onboardingDone === true,
+    fullConfig,
+    shiftsByJob,
+    clockStart: clock.clockedIn ? clock.startTime : null,
+    clockJobId: clock.jobId,
   });
 
   // Show loading spinner while checking AsyncStorage

@@ -1,0 +1,32 @@
+/**
+ * Hands the home screen widget its data (iOS only).
+ * The native side lives in modules/salary-widget. In Expo Go, on Android
+ * and on the web the module is missing and these calls do nothing.
+ */
+import { Platform } from "react-native";
+import { requireOptionalNativeModule } from "expo-modules-core";
+
+const Native = Platform.OS === "ios" ? requireOptionalNativeModule("SalaryWidgetBridge") : null;
+
+export const isWidgetSupported = () => !!Native;
+
+/** Saves the snapshot for the widget; false when it could not be shared. */
+export function setWidgetSnapshot(snapshot) {
+  if (!Native) return false;
+  try {
+    return !!Native.setSnapshot(JSON.stringify(snapshot));
+  } catch (e) {
+    console.warn("widget: could not save snapshot", e);
+    return false;
+  }
+}
+
+/** The App Group the widget reads from, or null when signing gave none. */
+export function getWidgetAppGroup() {
+  if (!Native) return null;
+  try {
+    return Native.getAppGroup() || null;
+  } catch {
+    return null;
+  }
+}

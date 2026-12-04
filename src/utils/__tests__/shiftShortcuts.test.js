@@ -3,6 +3,8 @@ import {
   resolveShiftShortcut,
   START_ACTION,
   END_ACTION,
+  shortcutUrl,
+  shortcutFromUrl,
 } from "../shiftShortcuts.js";
 
 const one = [{ id: "main", name: "אורט" }];
@@ -85,5 +87,30 @@ describe("resolveShiftShortcut", () => {
     expect(resolveShiftShortcut({ id: END_ACTION }, { clockedIn: true })).toEqual({ type: "end" });
     expect(resolveShiftShortcut({ id: "other" }, {})).toBeNull();
     expect(resolveShiftShortcut(null, {})).toBeNull();
+  });
+});
+
+describe("widget links", () => {
+  test("round trip through a link", () => {
+    const [item] = buildShiftShortcuts({ jobs: two, activeJobId: "j2" });
+    const url = shortcutUrl("salarypro", item);
+    expect(url).toBe("salarypro://shift?action=shift-start&jobId=j2");
+    const action = shortcutFromUrl(url);
+    expect(action.params).toEqual(item.params);
+    expect(resolveShiftShortcut(action, { jobs: two, clockedIn: false })).toEqual({
+      type: "start",
+      jobId: "j2",
+    });
+  });
+
+  test("end link without a job", () => {
+    const action = shortcutFromUrl("salarypro://shift?action=shift-end");
+    expect(resolveShiftShortcut(action, { jobs: two, clockedIn: true })).toEqual({ type: "end" });
+  });
+
+  test("other links are ignored", () => {
+    expect(shortcutFromUrl("salarypro://other?action=shift-start")).toBeNull();
+    expect(shortcutFromUrl("salarypro://shift?action=delete")).toBeNull();
+    expect(shortcutFromUrl(null)).toBeNull();
   });
 });

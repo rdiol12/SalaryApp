@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+import { Linking } from "react-native";
 import {
   buildShiftShortcuts,
   resolveShiftShortcut,
+  shortcutFromUrl,
 } from "../utils/shiftShortcuts.js";
 import {
   initialQuickAction,
@@ -11,6 +13,8 @@ import {
 
 /**
  * Long-press on the app icon: "התחל משמרת" / "סיים משמרת".
+ * The home screen widget's buttons open the app with a link
+ * (salarypro://shift?...) that goes through the same queue.
  *
  * Keeps the icon's quick actions in step with the shift clock, and runs the
  * one that opened the app once settings and the clock are loaded. Starting
@@ -51,6 +55,17 @@ export default function useShiftShortcuts({
       lastRef.current = { id, at: now };
       setQueue((q) => [...q, action]);
     });
+    return () => sub.remove();
+  }, []);
+
+  // Widget buttons: the link that opened the app, and links while it runs.
+  useEffect(() => {
+    const push = (url) => {
+      const action = shortcutFromUrl(url);
+      if (action) setQueue((q) => [...q, action]);
+    };
+    Linking.getInitialURL().then(push).catch(() => {});
+    const sub = Linking.addEventListener("url", ({ url }) => push(url));
     return () => sub.remove();
   }, []);
 

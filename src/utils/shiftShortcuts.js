@@ -100,3 +100,32 @@ export const resolveShiftShortcut = (action, { jobs = [], clockedIn = false } = 
   }
   return null;
 };
+
+/**
+ * Links the home screen widget opens: salarypro://shift?action=shift-start&jobId=main
+ * They carry the same params as a quick action, so both run the same way.
+ */
+export const SHIFT_URL_HOST = "shift";
+
+export const shortcutUrl = (scheme, item) => {
+  const p = (item && item.params) || {};
+  const q = [`action=${encodeURIComponent(p.action || "")}`];
+  if (p.jobId) q.push(`jobId=${encodeURIComponent(p.jobId)}`);
+  return `${scheme}://${SHIFT_URL_HOST}?${q.join("&")}`;
+};
+
+/** The quick action a widget link stands for, or null for any other URL. */
+export const shortcutFromUrl = (url) => {
+  if (typeof url !== "string") return null;
+  const m = url.match(/^[a-z][a-z0-9+.-]*:\/\/+shift\/?\?(.*)$/i);
+  if (!m) return null;
+  const params = {};
+  m[1].split("&").forEach((pair) => {
+    const [k, v = ""] = pair.split("=");
+    if (k) params[decodeURIComponent(k)] = decodeURIComponent(v);
+  });
+  if (params.action !== START_ACTION && params.action !== END_ACTION) return null;
+  const out = { action: params.action };
+  if (params.jobId) out.jobId = params.jobId;
+  return { id: `${params.action}${out.jobId ? `:${out.jobId}` : ""}`, params: out, source: "url" };
+};

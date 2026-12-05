@@ -8,8 +8,22 @@ import { darkTheme as T } from "../constants/theme.js";
  * Row of job chips under the header. Shown only when the worker has more
  * than one job; the selected job is the one the calendar, list and stats show.
  */
-export default function JobSwitcher({ jobs, activeJobId, onSelect }) {
+export default function JobSwitcher({
+  jobs,
+  activeJobId,
+  onSelect,
+  showAll = false,
+  allSelected = false,
+  onSelectAll,
+}) {
   if (!jobs || jobs.length < 2) return null;
+  const tap = () => {
+    try {
+      Haptics.selectionAsync();
+    } catch (e) {
+      // ignore
+    }
+  };
 
   return (
     <View style={styles.wrap}>
@@ -18,8 +32,25 @@ export default function JobSwitcher({ jobs, activeJobId, onSelect }) {
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.row}
       >
+        {showAll && (
+          // Combined summary of every job (monthly screen only).
+          <TouchableOpacity
+            style={[styles.chip, allSelected && styles.chipActive]}
+            activeOpacity={0.7}
+            onPress={() => {
+              if (allSelected) return;
+              tap();
+              onSelectAll?.();
+            }}
+          >
+            <Ionicons name="layers-outline" size={14} color={allSelected ? "#fff" : T.accent} />
+            <Text style={[styles.chipText, allSelected && styles.chipTextActive]}>
+              כל העבודות
+            </Text>
+          </TouchableOpacity>
+        )}
         {jobs.map((job) => {
-          const active = job.id === activeJobId;
+          const active = !(showAll && allSelected) && job.id === activeJobId;
           return (
             <TouchableOpacity
               key={job.id}
@@ -27,11 +58,7 @@ export default function JobSwitcher({ jobs, activeJobId, onSelect }) {
               activeOpacity={0.7}
               onPress={() => {
                 if (active) return;
-                try {
-                  Haptics.selectionAsync();
-                } catch (e) {
-                  // ignore
-                }
+                tap();
                 onSelect(job.id);
               }}
             >

@@ -121,6 +121,8 @@ export default function App() {
   };
 
   const [viewMode, setViewMode] = useState(config.defaultView || "calendar");
+  // Monthly screen: show every job together instead of the selected one.
+  const [allJobsView, setAllJobsView] = useState(false);
   // The first render uses the default config; once the saved settings are
   // loaded, open on the start screen chosen in settings.
   const startViewApplied = useRef(false);
@@ -399,7 +401,13 @@ export default function App() {
             <JobSwitcher
               jobs={getJobs(fullConfig)}
               activeJobId={config.jobId}
-              onSelect={setActiveJob}
+              onSelect={(id) => {
+                setAllJobsView(false);
+                if (id !== config.jobId) setActiveJob(id);
+              }}
+              showAll={viewMode === "stats"}
+              allSelected={allJobsView}
+              onSelectAll={() => setAllJobsView(true)}
             />
 
             <ShiftClockBar
@@ -486,6 +494,7 @@ export default function App() {
                     onOpenPayslip={() =>
                       setModals((prev) => ({ ...prev, payslip: true }))
                     }
+                    allJobs={allJobsView}
                   />
                 )}
 

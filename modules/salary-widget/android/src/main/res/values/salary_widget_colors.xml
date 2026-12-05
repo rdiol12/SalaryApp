@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="salary_widget_accent">#3E8ED0</color>
+  <color name="salary_widget_green">#2FA84F</color>
+  <color name="salary_widget_red">#D9534F</color>
+  <color name="salary_widget_orange">#F0AD4E</color>
+  <color name="salary_widget_muted">#6B7280</color>
+  <color name="salary_widget_text">#2B2F33</color>
+  <color name="salary_widget_divider">#336B7280</color>
+  <color name="salary_widget_page_bg">#1F3E8ED0</color>
+</resources>

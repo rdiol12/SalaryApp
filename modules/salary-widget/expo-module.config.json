@@ -1,6 +1,9 @@
 {
-  "platforms": ["ios"],
+  "platforms": ["ios", "android"],
   "ios": {
     "modules": ["SalaryWidgetBridgeModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.salarywidget.SalaryWidgetBridgeModule"]
   }
 }

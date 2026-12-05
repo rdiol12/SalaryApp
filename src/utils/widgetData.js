@@ -1,5 +1,6 @@
 /**
- * Data for the iOS home screen widget.
+ * Data for the home screen widget (iOS: targets/widget, Android:
+ * modules/salary-widget/android).
  *
  * The app computes everything here and hands the widget one small JSON
  * snapshot (see modules/salary-widget). The widget only formats it, and

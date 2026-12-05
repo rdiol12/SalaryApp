@@ -1,12 +1,13 @@
 /**
- * Hands the home screen widget its data (iOS only).
- * The native side lives in modules/salary-widget. In Expo Go, on Android
- * and on the web the module is missing and these calls do nothing.
+ * Hands the home screen widget its data (iOS and Android).
+ * The native side lives in modules/salary-widget: an App Group on iOS,
+ * SharedPreferences on Android. In Expo Go and on the web the module is
+ * missing and these calls do nothing.
  */
 import { Platform } from "react-native";
 import { requireOptionalNativeModule } from "expo-modules-core";
 
-const Native = Platform.OS === "ios" ? requireOptionalNativeModule("SalaryWidgetBridge") : null;
+const Native = Platform.OS === "ios" || Platform.OS === "android" ? requireOptionalNativeModule("SalaryWidgetBridge") : null;
 
 export const isWidgetSupported = () => !!Native;
 

@@ -100,7 +100,15 @@ describe("buildWidgetSnapshot", () => {
       },
     };
     const idle = buildWidgetSnapshot(twoJobs, shifts, null, NOW);
-    expect(idle.target).toEqual({ hours: 8, reachAt: null, met: false });
+    expect(idle.target).toEqual({
+      hours: 8,
+      reachAt: null,
+      met: false,
+      basis: "weekly",
+      minimum: 40,
+      worked: 32,
+    });
+    expect(idle.weekHours).toBe(32);
 
     const start = new Date(2026, 11, 3, 8, 0);
     const running = buildWidgetSnapshot(twoJobs, shifts, start, NOW);
@@ -117,7 +125,7 @@ describe("buildWidgetSnapshot", () => {
       ),
     };
     const snap = buildWidgetSnapshot(twoJobs, shifts, null, NOW);
-    expect(snap.target).toEqual({ hours: 0, reachAt: null, met: true });
+    expect(snap.target).toMatchObject({ hours: 0, reachAt: null, met: true, worked: 40 });
   });
 
   test("alert time only while on shift and when turned on", () => {
@@ -152,5 +160,15 @@ describe("buildWidgetSnapshot", () => {
 
     const one = migrateConfig({ ...hourly, userName: "x" });
     expect(buildWidgetSnapshot(one, {}, null, NOW).actions[0].title).toBe("התחל משמרת");
+  });
+
+  test("forecast is at least the month so far; week hours from Sunday", () => {
+    const shifts = {
+      main: { "2026-11-29": work(8), "2026-12-01": work(8) },
+      b: { "2026-11-28": work(5), "2026-12-02": work(5), "2026-12-03": work(3) },
+    };
+    const snap = buildWidgetSnapshot(twoJobs, shifts, null, NOW);
+    expect(snap.weekHours).toBe(24); // Saturday 28.11 is last week
+    expect(snap.forecastNet).toBeGreaterThan(snap.monthNet);
   });
 });

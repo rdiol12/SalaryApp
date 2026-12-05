@@ -22,6 +22,9 @@ struct WidgetSnapshot: Decodable {
     let hours: Double
     let reachAt: Date?
     let met: Bool
+    var basis: String? = nil      // "weekly" / "monthly"
+    var minimum: Double? = nil    // contract minimum for that period
+    var worked: Double? = nil     // hours toward it before today
   }
   struct Alert: Decodable {
     let hours: Double
@@ -41,6 +44,8 @@ struct WidgetSnapshot: Decodable {
   let monthLabel: String
   let monthNet: Double
   let monthHours: Double
+  var forecastNet: Double? = nil
+  var weekHours: Double? = nil
   let jobs: [Job]
   let target: Target?
   let alert: Alert?
@@ -318,15 +323,7 @@ struct MediumView: View {
               .foregroundColor(Palette.muted)
           }
           ForEach(Array(snapshot.jobs.prefix(2).enumerated()), id: \.offset) { _, job in
-            HStack {
-              Text(job.name).lineLimit(1)
-              Spacer(minLength: 4)
-              // Global jobs: hours only (pay is fixed).
-              Text(job.global ? "\(Fmt.hours(job.hours)) ש׳" : Fmt.money(job.net))
-                .environment(\.layoutDirection, .leftToRight)
-            }
-            .font(.system(size: 12))
-            .foregroundColor(Palette.text)
+            JobRow(job: job)
           }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -341,6 +338,220 @@ struct MediumView: View {
           }
         }
       }
+    }
+  }
+}
+
+/// One job: its name, hours this month and net this month, the same for
+/// every job.
+struct JobRow: View {
+  let job: WidgetSnapshot.Job
+  var size: CGFloat = 12
+
+  var body: some View {
+    HStack(spacing: 4) {
+      Text(job.name).lineLimit(1)
+      Spacer(minLength: 4)
+      Text("\(Fmt.hours(job.hours)) ש׳")
+        .foregroundColor(Palette.muted)
+        .environment(\.layoutDirection, .leftToRight)
+      Text(Fmt.money(job.net))
+        .fontWeight(.semibold)
+        .environment(\.layoutDirection, .leftToRight)
+    }
+    .font(.system(size: size))
+    .foregroundColor(Palette.text)
+    .lineLimit(1)
+    .minimumScaleFactor(0.7)
+  }
+}
+
+/// Label above, value below: "השבוע" / "32:00".
+struct StatTile: View {
+  let title: String
+  let value: String
+  var color: Color = Palette.text
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 2) {
+      Text(title)
+        .font(.system(size: 12))
+        .foregroundColor(Palette.muted)
+        .lineLimit(1)
+      Text(value)
+        .font(.system(size: 20, weight: .bold, design: .rounded))
+        .foregroundColor(color)
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+        .environment(\.layoutDirection, .leftToRight)
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+  }
+}
+
+/// Progress toward the weekly/monthly contract minimum.
+struct TargetProgress: View {
+  let snapshot: WidgetSnapshot
+  let now: Date
+
+  var body: some View {
+    if let t = snapshot.target, let minimum = t.minimum, minimum > 0 {
+      let today = snapshot.isFor(now) ? snapshot.todayHours : 0
+      let done = (t.worked ?? 0) + today
+      VStack(alignment: .leading, spacing: 4) {
+        HStack {
+          Text(t.basis == "monthly" ? "מינימום חודשי" : "מינימום שבועי")
+          Spacer()
+          Text("\(Fmt.hours(done)) / \(Fmt.hours(minimum))")
+            .environment(\.layoutDirection, .leftToRight)
+        }
+        .font(.system(size: 12))
+        .foregroundColor(Palette.muted)
+        ProgressView(value: min(done, minimum), total: minimum)
+          .progressViewStyle(LinearProgressViewStyle(tint: done >= minimum ? Palette.green : Palette.accent))
+      }
+    }
+  }
+}
+
+struct LargeView: View {
+  let snapshot: WidgetSnapshot
+  let now: Date
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      HStack(alignment: .firstTextBaseline) {
+        VStack(alignment: .leading, spacing: 2) {
+          HStack(spacing: 4) {
+            if snapshot.clockStart != nil {
+              Circle().fill(Palette.green).frame(width: 7, height: 7)
+            }
+            Text(snapshot.clockStart != nil ? "במשמרת" : "שעות היום")
+              .font(.system(size: 13, weight: .semibold))
+              .foregroundColor(Palette.muted)
+          }
+          TodayHoursView(snapshot: snapshot, now: now, size: 38)
+        }
+        Spacer()
+        VStack(alignment: .trailing, spacing: 2) {
+          Text("נטו \(snapshot.monthLabel) עד עכשיו")
+            .font(.system(size: 12))
+            .foregroundColor(Palette.muted)
+          Text(Fmt.money(snapshot.monthNet))
+            .font(.system(size: 24, weight: .bold, design: .rounded))
+            .foregroundColor(Palette.accent)
+            .environment(\.layoutDirection, .leftToRight)
+        }
+      }
+      StatusLine(snapshot: snapshot, now: now)
+      TargetProgress(snapshot: snapshot, now: now)
+
+      Rectangle().fill(Palette.muted.opacity(0.2)).frame(height: 1)
+
+      HStack(spacing: 8) {
+        StatTile(title: "השבוע", value: "\(Fmt.hours(snapshot.weekHours ?? 0))")
+        StatTile(title: "שעות ב\(snapshot.monthLabel)", value: Fmt.hours(snapshot.monthHours))
+        StatTile(
+          title: "צפי לסוף החודש",
+          value: Fmt.money(snapshot.forecastNet ?? snapshot.monthNet),
+          color: Palette.accent)
+      }
+
+      if !snapshot.jobs.isEmpty {
+        VStack(spacing: 4) {
+          ForEach(Array(snapshot.jobs.prefix(3).enumerated()), id: \.offset) { _, job in
+            JobRow(job: job, size: 13)
+          }
+        }
+      }
+
+      Spacer(minLength: 0)
+      if let actions = snapshot.actions, !actions.isEmpty {
+        HStack(spacing: 8) {
+          ForEach(Array(actions.prefix(2).enumerated()), id: \.offset) { _, action in
+            if let url = action.link {
+              Link(destination: url) { ActionButton(action: action) }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+// MARK: - Lock screen
+
+@available(iOSApplicationExtension 16.0, *)
+struct LockCircularView: View {
+  let snapshot: WidgetSnapshot
+  let now: Date
+
+  var body: some View {
+    let today = snapshot.isFor(now) ? snapshot.todayHours : 0
+    ZStack {
+      AccessoryWidgetBackground()
+      VStack(spacing: 0) {
+        Image(systemName: snapshot.clockStart != nil ? "record.circle" : "clock")
+          .font(.system(size: 10, weight: .semibold))
+        if let start = snapshot.clockStart {
+          Text(start.addingTimeInterval(-today * 3600), style: .timer)
+            .font(.system(size: 12, weight: .bold).monospacedDigit())
+            .multilineTextAlignment(.center)
+            .minimumScaleFactor(0.5)
+        } else {
+          Text(Fmt.hours(today))
+            .font(.system(size: 16, weight: .bold, design: .rounded))
+            .minimumScaleFactor(0.5)
+        }
+      }
+      .padding(4)
+    }
+    .environment(\.layoutDirection, .leftToRight)
+  }
+}
+
+@available(iOSApplicationExtension 16.0, *)
+struct LockRectangularView: View {
+  let snapshot: WidgetSnapshot
+  let now: Date
+
+  var body: some View {
+    let today = snapshot.isFor(now) ? snapshot.todayHours : 0
+    VStack(alignment: .leading, spacing: 1) {
+      HStack(spacing: 4) {
+        Text(snapshot.clockStart != nil ? "במשמרת" : "היום")
+          .font(.system(size: 13, weight: .semibold))
+        if let start = snapshot.clockStart {
+          Text(start.addingTimeInterval(-today * 3600), style: .timer)
+            .font(.system(size: 15, weight: .bold).monospacedDigit())
+            .environment(\.layoutDirection, .leftToRight)
+        } else {
+          Text(Fmt.hours(today))
+            .font(.system(size: 15, weight: .bold))
+            .environment(\.layoutDirection, .leftToRight)
+        }
+      }
+      StatusLine(snapshot: snapshot, now: now)
+      Text("נטו \(snapshot.monthLabel) \(Fmt.money(snapshot.monthNet))")
+        .font(.system(size: 13))
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+  }
+}
+
+@available(iOSApplicationExtension 16.0, *)
+struct LockInlineView: View {
+  let snapshot: WidgetSnapshot
+  let now: Date
+
+  var body: some View {
+    let today = snapshot.isFor(now) ? snapshot.todayHours : 0
+    if let start = snapshot.clockStart {
+      Text("במשמרת ") + Text(start.addingTimeInterval(-today * 3600), style: .timer)
+    } else {
+      Text("\(Fmt.hours(today)) ש׳ · \(Fmt.money(snapshot.monthNet))")
     }
   }
 }
@@ -381,15 +592,41 @@ struct SalaryWidgetView: View {
   let entry: SalaryEntry
 
   var body: some View {
-    content
-      .environment(\.layoutDirection, .rightToLeft)
-      .widgetBackground(Palette.bg)
+    if family.isAccessory {
+      accessory
+        .environment(\.layoutDirection, .rightToLeft)
+        .widgetBackground(.clear)
+    } else {
+      content
+        .environment(\.layoutDirection, .rightToLeft)
+        .widgetBackground(Palette.bg)
+    }
+  }
+
+  /// Lock screen: tapping opens the app (no start/end from the lock screen).
+  @ViewBuilder private var accessory: some View {
+    if #available(iOSApplicationExtension 16.0, *) {
+      switch entry.state {
+      case .ready(let s):
+        switch family {
+        case .accessoryCircular: LockCircularView(snapshot: s, now: entry.date)
+        case .accessoryInline: LockInlineView(snapshot: s, now: entry.date)
+        default: LockRectangularView(snapshot: s, now: entry.date)
+        }
+      default:
+        Text("SalaryPro")
+      }
+    } else {
+      Text("SalaryPro")
+    }
   }
 
   @ViewBuilder private var content: some View {
     switch entry.state {
     case .ready(let s):
-      if family == .systemMedium {
+      if family == .systemLarge {
+        LargeView(snapshot: s, now: entry.date).padding(family.padding)
+      } else if family == .systemMedium {
         MediumView(snapshot: s, now: entry.date).padding(family.padding)
       } else {
         SmallView(snapshot: s, now: entry.date).padding(family.padding)
@@ -409,6 +646,21 @@ struct SalaryWidgetView: View {
 }
 
 extension WidgetFamily {
+  var isAccessory: Bool {
+    if #available(iOSApplicationExtension 16.0, *) {
+      return self == .accessoryCircular || self == .accessoryRectangular || self == .accessoryInline
+    }
+    return false
+  }
+
+  static var supported: [WidgetFamily] {
+    var families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge]
+    if #available(iOSApplicationExtension 16.0, *) {
+      families += [.accessoryCircular, .accessoryRectangular, .accessoryInline]
+    }
+    return families
+  }
+
   // iOS 17 adds its own margins around the content.
   var padding: CGFloat {
     if #available(iOSApplicationExtension 17.0, *) { return 0 }
@@ -429,7 +681,7 @@ extension View {
 extension WidgetSnapshot {
   static let preview = WidgetSnapshot(
     date: "", todayHours: 6.5, clockStart: nil, monthLabel: "דצמבר",
-    monthNet: 8240, monthHours: 92.5, jobs: [],
+    monthNet: 8240, monthHours: 92.5, forecastNet: 10_400, weekHours: 32, jobs: [],
     target: Target(hours: 8.4, reachAt: nil, met: false), alert: nil,
     actions: [Action(title: "התחל משמרת", url: "salarypro://shift?action=shift-start")])
 }
@@ -445,7 +697,7 @@ struct SalaryWidget: Widget {
       SalaryWidgetView(entry: entry)
     }
     .configurationDisplayName("שעות ושכר")
-    .description("שעות היום, הנטו של החודש עד עכשיו, והתחלה וסיום של משמרת.")
-    .supportedFamilies([.systemSmall, .systemMedium])
+    .description("שעות היום והשבוע, הנטו של החודש וצפי לסופו, והתחלה וסיום של משמרת.")
+    .supportedFamilies(WidgetFamily.supported)
   }
 }

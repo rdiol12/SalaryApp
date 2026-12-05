@@ -61,7 +61,9 @@ export default function SideDrawer({
   );
 
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+    // Above the bottom tab bar (zIndex 1000), which otherwise covered the
+    // bottom of the menu.
+    <View style={[StyleSheet.absoluteFill, styles.layer]} pointerEvents="box-none">
       {/* Backdrop */}
       <Animated.View
         entering={FadeIn.duration(300)}
@@ -207,6 +209,10 @@ export default function SideDrawer({
 }
 
 const styles = StyleSheet.create({
+  layer: {
+    zIndex: 2000,
+    elevation: 20,
+  },
   backdrop: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: "rgba(0,0,0,0.4)",

@@ -22,6 +22,19 @@ jobs:
         run: |
           npm install
           npm install -g expo-cli
+      # Every build gets its own build number, so iOS (and the widget
+      # gallery) treats an install as an update instead of keeping what it
+      # cached for "build 1".
+      - name: Set build number
+        run: |
+          node -e "
+            const fs = require('fs');
+            const a = JSON.parse(fs.readFileSync('app.json', 'utf8'));
+            a.expo.ios.buildNumber = String(process.env.GITHUB_RUN_NUMBER);
+            fs.writeFileSync('app.json', JSON.stringify(a, null, 2));
+          "
+          grep -n buildNumber app.json
+
       - name: Generate iOS folder
         run: npx expo prebuild --platform ios --no-install
 

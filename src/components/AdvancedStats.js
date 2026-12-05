@@ -30,6 +30,7 @@ import SalaryPredictor from "./insights/SalaryPredictor.js";
 import TaxBracketVisualizer from "./insights/TaxBracketVisualizer.js";
 import ComparisonInsight from "./insights/ComparisonInsight.js";
 import AllJobsSummary from "./insights/AllJobsSummary.js";
+import { calculateAllJobsSummary, getJobs } from "../utils/jobs.js";
 import { monthKeyOf } from "../utils/bonuses.js";
 import {
   isGlobalWorker,
@@ -46,8 +47,16 @@ export default function AdvancedStats({
   displayDate,
   calculateEarned,
   onOpenPayslip,
+  allJobs = false,
 }) {
   const insets = useSafeAreaInsets();
+  const allSummary = React.useMemo(
+    () =>
+      allJobs && displayDate && getJobs(fullConfig).length > 1
+        ? calculateAllJobsSummary(fullConfig, shiftsByJob, displayDate)
+        : null,
+    [allJobs, fullConfig, shiftsByJob, displayDate],
+  );
   const stats = React.useMemo(
     () => calculateNetSalary(monthlyShifts, config, monthKeyOf(displayDate)),
     [monthlyShifts, config, displayDate],
@@ -112,6 +121,51 @@ export default function AdvancedStats({
 
   // Room for the bottom tab bar, so the last card isn't hidden behind it.
   const bottomPad = (Platform.OS === "ios" ? insets.bottom || 20 : 20) + 68;
+
+  // "כל העבודות" chip: one card with what reaches the bank from every job.
+  if (allSummary) {
+    const { total } = allSummary;
+    return (
+      <ScrollView style={styles.container} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: bottomPad }}>
+        <Text style={styles.headerTitle}>סיכום כל העבודות</Text>
+        <Animated.View
+          entering={FadeInUp.delay(100).duration(600)}
+          style={[styles.premiumHeader]}
+        >
+          <BlurView intensity={T.glassIntensity} tint="light" style={styles.glassHeader}>
+            <LinearGradient
+              colors={["rgba(62, 142, 208, 0.9)", "rgba(37, 117, 176, 0.9)"]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.netCard}
+            >
+              <Text style={styles.netLabelPremium}>נטו משוער לבנק · כל העבודות</Text>
+              <Text style={styles.netValuePremium}>₪{safeLocale(total.net)}</Text>
+              <Text style={styles.cyclePremium}>
+                {allSummary.jobs.map((j) => `${j.name} ₪${safeLocale(j.stats.net)}`).join(" · ")}
+              </Text>
+              <View style={styles.quickStatsPremium}>
+                <View style={styles.quickItem}>
+                  <Text style={styles.quickValPremium}>{Math.round(total.totalHours * 100) / 100}</Text>
+                  <Text style={styles.quickLabPremium}>שעות</Text>
+                </View>
+                <View style={styles.quickDividerPremium} />
+                <View style={styles.quickItem}>
+                  <Text style={styles.quickValPremium}>{total.shiftCount}</Text>
+                  <Text style={styles.quickLabPremium}>משמרות</Text>
+                </View>
+              </View>
+            </LinearGradient>
+          </BlurView>
+        </Animated.View>
+        <AllJobsSummary
+          fullConfig={fullConfig}
+          shiftsByJob={shiftsByJob}
+          displayDate={displayDate}
+        />
+      </ScrollView>
+    );
+  }
 
   if (monthlyShifts.length === 0) {
     // Scrolls like the full screen: the all-jobs summary below is taller than

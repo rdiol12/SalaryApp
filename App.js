@@ -57,6 +57,7 @@ import {
 import useBackupReminder from "./src/hooks/useBackupReminder.js";
 import useNotificationPermissionAtLaunch from "./src/hooks/useNotificationPermissionAtLaunch.js";
 import useWidgetSync from "./src/hooks/useWidgetSync.js";
+import useWidgetLinks from "./src/hooks/useWidgetLinks.js";
 import OnboardingScreen from "./src/screens/OnboardingScreen.js";
 import AuthScreen from "./src/components/AuthScreen.js";
 import JobSwitcher from "./src/components/JobSwitcher.js";
@@ -120,6 +121,8 @@ export default function App() {
   };
 
   const [viewMode, setViewMode] = useState(config.defaultView || "calendar");
+  // Monthly screen: show every job together instead of the selected one.
+  const [allJobsView, setAllJobsView] = useState(false);
   // The first render uses the default config; once the saved settings are
   // loaded, open on the start screen chosen in settings.
   const startViewApplied = useRef(false);
@@ -327,6 +330,12 @@ export default function App() {
     clockStart: clock.clockedIn ? clock.startTime : null,
     clockJobId: clock.jobId,
   });
+  // Tapping the widget opens the monthly summary (salarypro://open?view=stats).
+  useWidgetLinks({
+    ready: settingsLoaded && onboardingDone === true,
+    enabledModules: config.enabledModules,
+    onView: setViewMode,
+  });
 
   // Face ID / passcode lock (settings > נעילה): on launch, and when the app
   // comes back after more than a minute in the background.
@@ -392,7 +401,13 @@ export default function App() {
             <JobSwitcher
               jobs={getJobs(fullConfig)}
               activeJobId={config.jobId}
-              onSelect={setActiveJob}
+              onSelect={(id) => {
+                setAllJobsView(false);
+                if (id !== config.jobId) setActiveJob(id);
+              }}
+              showAll={viewMode === "stats"}
+              allSelected={allJobsView}
+              onSelectAll={() => setAllJobsView(true)}
             />
 
             <ShiftClockBar
@@ -479,6 +494,7 @@ export default function App() {
                     onOpenPayslip={() =>
                       setModals((prev) => ({ ...prev, payslip: true }))
                     }
+                    allJobs={allJobsView}
                   />
                 )}
 

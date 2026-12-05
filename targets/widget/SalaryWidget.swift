@@ -88,6 +88,8 @@ enum WidgetState {
 struct SalaryEntry: TimelineEntry {
   let date: Date
   let state: WidgetState
+  /// Medium widget page (WidgetPages.swift).
+  var page: Int = WidgetPage.current
 }
 
 // MARK: - Timeline
@@ -154,6 +156,11 @@ enum Fmt {
     f.locale = Locale(identifier: "he_IL")
     return "₪" + (f.string(from: NSNumber(value: v.rounded())) ?? String(Int(v)))
   }
+}
+
+enum WidgetLink {
+  /// Tapping outside the buttons: open the app on the monthly summary.
+  static let openApp = URL(string: "salarypro://open?view=stats")
 }
 
 enum Palette {
@@ -285,6 +292,8 @@ struct SmallView: View {
 struct MediumView: View {
   let snapshot: WidgetSnapshot
   let now: Date
+  /// false when MediumPagedView draws the buttons with the page button.
+  var showActions = true
 
   var body: some View {
     VStack(spacing: 8) {
@@ -328,12 +337,14 @@ struct MediumView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
       }
-      Spacer(minLength: 0)
-      if let actions = snapshot.actions, !actions.isEmpty {
-        HStack(spacing: 8) {
-          ForEach(Array(actions.prefix(2).enumerated()), id: \.offset) { _, action in
-            if let url = action.link {
-              Link(destination: url) { ActionButton(action: action) }
+      if showActions {
+        Spacer(minLength: 0)
+        if let actions = snapshot.actions, !actions.isEmpty {
+          HStack(spacing: 8) {
+            ForEach(Array(actions.prefix(2).enumerated()), id: \.offset) { _, action in
+              if let url = action.link {
+                Link(destination: url) { ActionButton(action: action) }
+              }
             }
           }
         }
@@ -605,6 +616,10 @@ struct SalaryWidgetView: View {
 
   /// Lock screen: tapping opens the app (no start/end from the lock screen).
   @ViewBuilder private var accessory: some View {
+    accessoryContent.widgetURL(WidgetLink.openApp)
+  }
+
+  @ViewBuilder private var accessoryContent: some View {
     if #available(iOSApplicationExtension 16.0, *) {
       switch entry.state {
       case .ready(let s):
@@ -626,8 +641,10 @@ struct SalaryWidgetView: View {
     case .ready(let s):
       if family == .systemLarge {
         LargeView(snapshot: s, now: entry.date).padding(family.padding)
+          .widgetURL(WidgetLink.openApp)
       } else if family == .systemMedium {
-        MediumView(snapshot: s, now: entry.date).padding(family.padding)
+        MediumPagedView(snapshot: s, now: entry.date, page: entry.page).padding(family.padding)
+          .widgetURL(WidgetLink.openApp)
       } else {
         SmallView(snapshot: s, now: entry.date).padding(family.padding)
           .widgetURL(s.actions?.first?.link)

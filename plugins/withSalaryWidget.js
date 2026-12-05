@@ -123,6 +123,8 @@ const withWidgetTarget = (config) =>
         "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks",
       ),
       MARKETING_VERSION: quoted(cfg.version || "1.0.0"),
+      // The page button (iOS 17) uses App Intents; older iOS runs without it.
+      OTHER_LDFLAGS: quoted("$(inherited) -weak_framework AppIntents"),
       PRODUCT_BUNDLE_IDENTIFIER: quoted(bundleId),
       PRODUCT_NAME: quoted("$(TARGET_NAME)"),
       SDKROOT: "iphoneos",

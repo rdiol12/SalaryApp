@@ -1,7 +1,7 @@
 {
   "name": "salary-widget",
   "version": "1.0.0",
-  "description": "Hands the home screen widget its data through the App Group",
+  "description": "Hands the home screen widget its data (App Group on iOS, SharedPreferences on Android)",
   "private": true,
   "license": "MIT",
   "author": "SalaryPro",

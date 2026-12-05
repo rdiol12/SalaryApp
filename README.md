@@ -180,7 +180,7 @@ SalaryApp/
 │   └── constants/
 │       └── theme.js          # עיצוב וצבעים
 ├── targets/widget/           # קוד הווידג׳ט (SwiftUI / WidgetKit)
-├── modules/salary-widget/    # מודול נייטיב שמעביר לווידג׳ט את הנתונים
+├── modules/salary-widget/    # מודול נייטיב שמעביר לווידג׳ט את הנתונים, וב-android/ גם הווידג׳ט של אנדרואיד
 ├── plugins/withSalaryWidget.js # Config plugin שמוסיף את הווידג׳ט לפרויקט Xcode
 └── assets/                   # אייקונים ותמונות
 ```

@@ -1,0 +1,20 @@
+<?xml version="1.0" ?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:layoutDirection="rtl" android:background="@drawable/salary_widget_bg" android:padding="12dp">
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+    <TextView android:id="@+id/s_dot" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="●" android:textSize="9sp" android:textColor="@color/salary_widget_green" android:maxLines="1" android:ellipsize="end" android:visibility="gone" android:layout_marginEnd="4dp"/>
+    <TextView android:id="@+id/s_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="היום" android:textSize="13sp" android:textColor="@color/salary_widget_muted" android:maxLines="1" android:ellipsize="end" android:textStyle="bold"/>
+  </LinearLayout>
+  <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+    <Chronometer android:id="@+id/s_timer" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="28sp" android:textStyle="bold" android:textColor="@color/salary_widget_green" android:visibility="gone"/>
+    <TextView android:id="@+id/s_hours" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="6:30" android:textSize="28sp" android:textColor="@color/salary_widget_text" android:maxLines="1" android:ellipsize="end" android:textStyle="bold"/>
+  </LinearLayout>
+  <TextView android:id="@+id/s_status" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="יעד היום 8:24" android:textSize="12sp" android:textColor="@color/salary_widget_accent" android:maxLines="1" android:ellipsize="end" android:textStyle="bold"/>
+  <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"/>
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+    <TextView android:id="@+id/s_month_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="נטו דצמבר" android:textSize="13sp" android:textColor="@color/salary_widget_muted" android:maxLines="1" android:ellipsize="end" android:layout_marginEnd="4dp"/>
+    <TextView android:id="@+id/s_month_net" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="₪8,240" android:textSize="13sp" android:textColor="@color/salary_widget_accent" android:maxLines="1" android:ellipsize="end" android:textStyle="bold"/>
+  </LinearLayout>
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="4dp">
+    <TextView android:id="@+id/s_action1" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="▶ התחל משמרת" android:textSize="13sp" android:maxLines="1" android:ellipsize="end" android:textStyle="bold" android:textColor="#FFFFFF" android:gravity="center" android:paddingTop="7dp" android:paddingBottom="7dp" android:paddingStart="8dp" android:paddingEnd="8dp" android:layout_marginStart="3dp" android:layout_marginEnd="3dp" android:background="@drawable/salary_widget_btn_start"/>
+  </LinearLayout>
+</LinearLayout>

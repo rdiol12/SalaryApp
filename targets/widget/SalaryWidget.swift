@@ -268,7 +268,7 @@ struct SmallView: View {
       StatusLine(snapshot: snapshot, now: now)
       Spacer(minLength: 0)
       HStack(spacing: 4) {
-        Text(snapshot.jobs.count > 1 ? "לבנק" : "נטו \(snapshot.monthLabel)")
+        Text("נטו \(snapshot.monthLabel)")
           .foregroundColor(Palette.muted)
         Text(Fmt.money(snapshot.monthNet))
           .fontWeight(.bold)
@@ -311,7 +311,7 @@ struct MediumView: View {
         Rectangle().fill(Palette.muted.opacity(0.2)).frame(width: 1)
 
         VStack(alignment: .leading, spacing: 3) {
-          Text(snapshot.netTitle)
+          Text("נטו \(snapshot.monthLabel) עד עכשיו")
             .font(.system(size: 13, weight: .semibold))
             .foregroundColor(Palette.muted)
             .lineLimit(1)
@@ -368,39 +368,6 @@ struct JobRow: View {
     .foregroundColor(Palette.text)
     .lineLimit(1)
     .minimumScaleFactor(0.7)
-  }
-}
-
-extension WidgetSnapshot {
-  /// Title over the month's net: with several jobs it is the total that reaches the bank.
-  var netTitle: String {
-    jobs.count > 1 ? "לבנק \(monthLabel) · כל העבודות" : "נטו \(monthLabel) עד עכשיו"
-  }
-}
-
-/// Sum of every job: the net that reaches the bank this salary month so far.
-struct TotalRow: View {
-  let snapshot: WidgetSnapshot
-
-  var body: some View {
-    VStack(spacing: 4) {
-      Rectangle().fill(Palette.muted.opacity(0.2)).frame(height: 1)
-      HStack(spacing: 4) {
-        Text("סה״כ לבנק · כל העבודות").lineLimit(1)
-        Spacer(minLength: 4)
-        Text("\(Fmt.hours(snapshot.monthHours)) ש׳")
-          .foregroundColor(Palette.muted)
-          .environment(\.layoutDirection, .leftToRight)
-        Text(Fmt.money(snapshot.monthNet))
-          .fontWeight(.bold)
-          .foregroundColor(Palette.accent)
-          .environment(\.layoutDirection, .leftToRight)
-      }
-      .font(.system(size: 13, weight: .semibold))
-      .foregroundColor(Palette.text)
-      .lineLimit(1)
-      .minimumScaleFactor(0.7)
-    }
   }
 }
 
@@ -472,7 +439,7 @@ struct LargeView: View {
         }
         Spacer()
         VStack(alignment: .trailing, spacing: 2) {
-          Text(snapshot.netTitle)
+          Text("נטו \(snapshot.monthLabel) עד עכשיו")
             .font(.system(size: 12))
             .foregroundColor(Palette.muted)
           Text(Fmt.money(snapshot.monthNet))
@@ -490,7 +457,7 @@ struct LargeView: View {
         StatTile(title: "השבוע", value: "\(Fmt.hours(snapshot.weekHours ?? 0))")
         StatTile(title: "שעות ב\(snapshot.monthLabel)", value: Fmt.hours(snapshot.monthHours))
         StatTile(
-          title: snapshot.jobs.count > 1 ? "צפי לבנק, כל העבודות" : "צפי לסוף החודש",
+          title: "צפי לסוף החודש",
           value: Fmt.money(snapshot.forecastNet ?? snapshot.monthNet),
           color: Palette.accent)
       }
@@ -499,9 +466,6 @@ struct LargeView: View {
         VStack(spacing: 4) {
           ForEach(Array(snapshot.jobs.prefix(3).enumerated()), id: \.offset) { _, job in
             JobRow(job: job, size: 13)
-          }
-          if snapshot.jobs.count > 1 {
-            TotalRow(snapshot: snapshot)
           }
         }
       }

@@ -57,6 +57,7 @@ import {
 import useBackupReminder from "./src/hooks/useBackupReminder.js";
 import useNotificationPermissionAtLaunch from "./src/hooks/useNotificationPermissionAtLaunch.js";
 import useWidgetSync from "./src/hooks/useWidgetSync.js";
+import useWidgetLinks from "./src/hooks/useWidgetLinks.js";
 import OnboardingScreen from "./src/screens/OnboardingScreen.js";
 import AuthScreen from "./src/components/AuthScreen.js";
 import JobSwitcher from "./src/components/JobSwitcher.js";
@@ -326,6 +327,12 @@ export default function App() {
     shiftsByJob,
     clockStart: clock.clockedIn ? clock.startTime : null,
     clockJobId: clock.jobId,
+  });
+  // Tapping the widget opens the monthly summary (salarypro://open?view=stats).
+  useWidgetLinks({
+    ready: settingsLoaded && onboardingDone === true,
+    enabledModules: config.enabledModules,
+    onView: setViewMode,
   });
 
   // Face ID / passcode lock (settings > נעילה): on launch, and when the app

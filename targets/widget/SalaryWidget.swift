@@ -156,6 +156,11 @@ enum Fmt {
   }
 }
 
+enum WidgetLink {
+  /// Tapping outside the buttons: open the app on the monthly summary.
+  static let openApp = URL(string: "salarypro://open?view=stats")
+}
+
 enum Palette {
   static let accent = Color(red: 0x3E / 255, green: 0x8E / 255, blue: 0xD0 / 255)
   static let green = Color(red: 0x2F / 255, green: 0xA8 / 255, blue: 0x4F / 255)
@@ -605,6 +610,10 @@ struct SalaryWidgetView: View {
 
   /// Lock screen: tapping opens the app (no start/end from the lock screen).
   @ViewBuilder private var accessory: some View {
+    accessoryContent.widgetURL(WidgetLink.openApp)
+  }
+
+  @ViewBuilder private var accessoryContent: some View {
     if #available(iOSApplicationExtension 16.0, *) {
       switch entry.state {
       case .ready(let s):
@@ -626,8 +635,10 @@ struct SalaryWidgetView: View {
     case .ready(let s):
       if family == .systemLarge {
         LargeView(snapshot: s, now: entry.date).padding(family.padding)
+          .widgetURL(WidgetLink.openApp)
       } else if family == .systemMedium {
         MediumView(snapshot: s, now: entry.date).padding(family.padding)
+          .widgetURL(WidgetLink.openApp)
       } else {
         SmallView(snapshot: s, now: entry.date).padding(family.padding)
           .widgetURL(s.actions?.first?.link)

@@ -74,6 +74,30 @@ const weekHoursOf = (shiftsMap, today) => {
     .reduce((sum, [, s]) => sum + Number(s.totalHours || 0), 0);
 };
 
+const minutesOf = (hhmm) => {
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(hhmm || ""));
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+};
+
+/**
+ * While a shift is clocked in, the widget timer counts up from its start plus
+ * the hours already worked today. Only a shift that ended before the clock
+ * started is "already worked": a shift saved for today that overlaps the
+ * running one (a planned 08:00-16:00, or the clocked job's own entry, which
+ * the clock merges or replaces on clock-out) would otherwise be added on top
+ * and the timer showed 8 hours too many.
+ */
+export const countsBeforeClock = (shift, jobId, clockStart, clockJobId) => {
+  if (!clockStart) return true;
+  const start = new Date(clockStart);
+  const clockMin = start.getHours() * 60 + start.getMinutes();
+  const s = minutesOf(shift.startTime);
+  const e = minutesOf(shift.endTime);
+  if (s == null || e == null) return clockJobId != null && jobId !== clockJobId;
+  if (e < s) return false; // runs past midnight, so it can't have ended yet
+  return e <= clockMin;
+};
+
 /**
  * @param fullConfig the stored config with all jobs
  * @param shiftsByJob { [jobId]: { [date]: shift } }
@@ -105,7 +129,9 @@ export function buildWidgetSnapshot(
     const jobConfig = getJobConfig(fullConfig, job.id);
     const shiftsMap = shiftsByJob?.[job.id] || {};
     const today = shiftsMap[todayStr];
-    if (today && isWorkShift(today)) todayHours += Number(today.totalHours || 0);
+    if (today && isWorkShift(today) && countsBeforeClock(today, job.id, clockStart, clockJobId)) {
+      todayHours += Number(today.totalHours || 0);
+    }
 
     const m = jobMonth(jobConfig, shiftsMap, now);
     monthNet += m.net;

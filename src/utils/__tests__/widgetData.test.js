@@ -1,4 +1,4 @@
-import { buildWidgetSnapshot } from "../widgetData.js";
+import { buildWidgetSnapshot, countsBeforeClock } from "../widgetData.js";
 import { migrateConfig, getJobConfig, calculateAllJobsSummary } from "../jobs.js";
 
 const hourly = {
@@ -170,5 +170,39 @@ describe("buildWidgetSnapshot", () => {
     const snap = buildWidgetSnapshot(twoJobs, shifts, null, NOW);
     expect(snap.weekHours).toBe(24); // Saturday 28.11 is last week
     expect(snap.forecastNet).toBeGreaterThan(snap.monthNet);
+  });
+
+  test("a shift saved for today does not add to a running clock", () => {
+    // ron: clocked in at 8:14 with an 08:00-16:00 shift already saved for
+    // today; the timer showed 9:04 at 9:18 instead of 1:04.
+    const start = new Date(2026, 11, 3, 8, 14);
+    const planned = { ...work(8), endTime: "16:00" };
+    const snap = buildWidgetSnapshot(twoJobs, { main: { "2026-12-03": planned } }, start, NOW, "main");
+    expect(snap.todayHours).toBe(0);
+  });
+});
+
+describe("countsBeforeClock", () => {
+  const start = new Date(2026, 11, 3, 14, 0).toISOString();
+  const shift = (s, e) => ({ startTime: s, endTime: e });
+
+  test("everything counts when no shift is running", () => {
+    expect(countsBeforeClock(shift("08:00", "16:00"), "a", null, null)).toBe(true);
+  });
+
+  test("a shift that ended before the clock started counts", () => {
+    expect(countsBeforeClock(shift("06:00", "12:00"), "b", start, "a")).toBe(true);
+    expect(countsBeforeClock(shift("08:00", "14:00"), "b", start, "a")).toBe(true);
+  });
+
+  test("an overlapping, later or overnight shift does not", () => {
+    expect(countsBeforeClock(shift("08:00", "16:00"), "b", start, "a")).toBe(false);
+    expect(countsBeforeClock(shift("15:00", "18:00"), "b", start, "a")).toBe(false);
+    expect(countsBeforeClock(shift("22:00", "06:00"), "b", start, "a")).toBe(false);
+  });
+
+  test("without times only another job's shift counts", () => {
+    expect(countsBeforeClock({}, "b", start, "a")).toBe(true);
+    expect(countsBeforeClock({}, "a", start, "a")).toBe(false);
   });
 });

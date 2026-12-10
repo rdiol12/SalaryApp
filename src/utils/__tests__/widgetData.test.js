@@ -34,7 +34,7 @@ const work = (h, startTime = "08:00") => ({ type: "עבודה", totalHours: Stri
 const NOW = new Date(2026, 11, 3, 10, 0);
 
 describe("buildWidgetSnapshot", () => {
-  test("today's hours of one job on top, month pay of every job", () => {
+  test("adds today's hours and month pay of every job", () => {
     const shifts = {
       main: { "2026-12-01": work(8), "2026-12-03": work(3) },
       b: { "2026-12-02": work(5), "2026-12-03": work(2), "2026-11-30": work(4) },
@@ -42,10 +42,8 @@ describe("buildWidgetSnapshot", () => {
     const snap = buildWidgetSnapshot(twoJobs, shifts, null, NOW);
 
     expect(snap.date).toBe("2026-12-03");
-    // ron: two jobs on one day showed 11:33 on top for 5:30 at the active
-    // job. The top is the active job's; each job's today is in its row.
-    expect(snap.todayHours).toBe(3);
-    expect(snap.todayJob).toBe("אורט");
+    expect(snap.todayHours).toBe(5);
+    // ron: the total stays on top; each job's part is in its row.
     expect(snap.jobs.map((j) => j.today)).toEqual([3, 2]);
     expect(snap.monthHours).toBe(18); // November shift left out
     expect(snap.monthLabel).toBe("דצמבר");
@@ -57,28 +55,6 @@ describe("buildWidgetSnapshot", () => {
     expect(snap.jobs.map((j) => j.name)).toEqual(["אורט", "ממילא"]);
     expect(snap.jobs[0].global).toBe(true);
     expect(snap.jobs[1].hours).toBe(7);
-  });
-
-  test("on a running shift the top is that shift's job", () => {
-    const shifts = {
-      main: { "2026-12-03": { ...work(5.5, "06:00"), endTime: "11:30" } },
-      b: { "2026-12-03": { ...work(2, "07:00"), endTime: "09:00" } },
-    };
-    const start = new Date(2026, 11, 3, 12, 0);
-    const snap = buildWidgetSnapshot(twoJobs, shifts, start, new Date(2026, 11, 3, 13, 0), "b");
-    expect(snap.todayHours).toBe(2);
-    expect(snap.todayJob).toBe("ממילא");
-    expect(snap.jobs.map((j) => j.today)).toEqual([5.5, 2]);
-    // ממילא has no minimum, so no target from אורט's week either.
-    expect(snap.target).toBeNull();
-  });
-
-  test("one job: no job name on top", () => {
-    const one = migrateConfig({ ...hourly, userName: "x" });
-    const id = one.activeJobId;
-    const snap = buildWidgetSnapshot(one, { [id]: { "2026-12-03": work(4) } }, null, NOW);
-    expect(snap.todayHours).toBe(4);
-    expect(snap.todayJob).toBe("");
   });
 
   test("sick and vacation days are not hours worked", () => {

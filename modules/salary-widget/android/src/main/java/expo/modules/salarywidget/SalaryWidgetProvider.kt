@@ -215,9 +215,7 @@ class SalaryWidgetProvider : AppWidgetProvider() {
       val start = s.clockStart
       val logged = s.loggedToday(now)
       v.setViewVisibility(ids.dot, if (start != null) View.VISIBLE else View.GONE)
-      // "שעות היום · אורט": the job the number is for (two jobs are not added up).
-      val title = if (start != null) "במשמרת" else idle
-      v.setTextViewText(ids.label, if (ids.jobName && s.todayJob.isNotEmpty()) "$title · ${s.todayJob}" else title)
+      v.setTextViewText(ids.label, if (start != null) "במשמרת" else idle)
       if (start != null) {
         // Counts up from the shift start, plus hours already logged today.
         val countFrom = start.time - (logged * 3_600_000).toLong()
@@ -418,8 +416,6 @@ class SalaryWidgetProvider : AppWidgetProvider() {
     val monthHours: Int? = null,
     val forecast: Int? = null,
     val jobs: List<JobRow> = emptyList(),
-    /** Name the job beside "שעות היום" (no room on the small widget). */
-    val jobName: Boolean = false,
     /** Job rows show today's hours too. */
     val jobToday: Boolean = false,
   ) {
@@ -431,7 +427,6 @@ class SalaryWidgetProvider : AppWidgetProvider() {
           JobRow(R.id.m_job1, R.id.m_job1_name, R.id.m_job1_hours, R.id.m_job1_net),
           JobRow(R.id.m_job2, R.id.m_job2_name, R.id.m_job2_hours, R.id.m_job2_net),
         ),
-        jobName = true,
       )
       val JOBS_PAGE = Ids(
         jobs = listOf(
@@ -457,7 +452,6 @@ class SalaryWidgetProvider : AppWidgetProvider() {
           JobRow(R.id.l_job2, R.id.l_job2_name, R.id.l_job2_hours, R.id.l_job2_net),
           JobRow(R.id.l_job3, R.id.l_job3_name, R.id.l_job3_hours, R.id.l_job3_net),
         ),
-        jobName = true,
         jobToday = true,
       )
     }

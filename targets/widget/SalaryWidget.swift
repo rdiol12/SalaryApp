@@ -16,7 +16,7 @@ struct WidgetSnapshot: Decodable {
     let name: String
     let net: Double
     let hours: Double
-    var today: Double? = nil  // hours logged today at this job
+    var today: Double? = nil  // this job's hours logged today
     let global: Bool
   }
   struct Target: Decodable {
@@ -40,10 +40,7 @@ struct WidgetSnapshot: Decodable {
   }
 
   let date: String
-  /// Hours logged today at one job (the running shift's, else the active
-  /// one): two jobs are not added up here, each job's row has its own.
   let todayHours: Double
-  var todayJob: String? = nil  // that job's name when there are several jobs
   let clockStart: Date?
   let monthLabel: String
   let monthNet: Double
@@ -54,13 +51,6 @@ struct WidgetSnapshot: Decodable {
   let target: Target?
   let alert: Alert?
   let actions: [Action]?
-
-  /// "שעות היום · אורט" / "במשמרת · אורט": the job the top number is for.
-  func todayTitle(_ idle: String) -> String {
-    let base = clockStart != nil ? "במשמרת" : idle
-    guard let job = todayJob, !job.isEmpty else { return base }
-    return "\(base) · \(job)"
-  }
 
   static func load() -> WidgetSnapshot? {
     guard
@@ -314,11 +304,9 @@ struct MediumView: View {
             if snapshot.clockStart != nil {
               Circle().fill(Palette.green).frame(width: 7, height: 7)
             }
-            Text(snapshot.todayTitle("שעות היום"))
+            Text(snapshot.clockStart != nil ? "במשמרת" : "שעות היום")
               .font(.system(size: 13, weight: .semibold))
               .foregroundColor(Palette.muted)
-              .lineLimit(1)
-              .minimumScaleFactor(0.8)
           }
           TodayHoursView(snapshot: snapshot, now: now, size: 30)
           StatusLine(snapshot: snapshot, now: now)
@@ -367,7 +355,7 @@ struct MediumView: View {
 }
 
 /// One job: its name, hours this month and net this month, the same for
-/// every job. With showToday, also the hours logged today at that job.
+/// every job. With showToday, also that job's hours logged today.
 struct JobRow: View {
   let job: WidgetSnapshot.Job
   var size: CGFloat = 12
@@ -456,11 +444,9 @@ struct LargeView: View {
             if snapshot.clockStart != nil {
               Circle().fill(Palette.green).frame(width: 7, height: 7)
             }
-            Text(snapshot.todayTitle("שעות היום"))
+            Text(snapshot.clockStart != nil ? "במשמרת" : "שעות היום")
               .font(.system(size: 13, weight: .semibold))
               .foregroundColor(Palette.muted)
-              .lineLimit(1)
-              .minimumScaleFactor(0.8)
           }
           TodayHoursView(snapshot: snapshot, now: now, size: 38)
         }

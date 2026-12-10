@@ -9,10 +9,7 @@
  *
  * Snapshot (version 1):
  *   date        "YYYY-MM-DD" the snapshot was made for
- *   todayHours  hours of work/Shabbat shifts logged today for one job: the job
- *               of the running shift, else the active job. Two jobs' hours
- *               are not added up here (they show per job in jobs[].today).
- *   todayJob    name of that job when there is more than one job, else ""
+ *   todayHours  hours of work/Shabbat shifts logged today, all jobs
  *   clockStart  ISO time the running shift started, or null
  *   monthLabel  Hebrew name of the current salary month (active job)
  *   monthNet    estimated net pay of the current salary month, all jobs
@@ -22,11 +19,10 @@
  *               (hourly jobs projected, global jobs as they are)
  *   weekHours   hours worked this week (Sunday to today), all jobs
  *   jobs        [{ name, net, hours, today, global }] when there is more than
- *               one job (today: that job's hours logged today)
+ *               one job (today: that job's part of todayHours)
  *   target      { hours, reachAt, met, basis, minimum, worked } today's hours
- *               target of the todayHours job (basis "weekly"/"monthly": the
- *               contract minimum and the hours worked toward it before
- *               today), or null
+ *               target (basis "weekly"/"monthly": the contract minimum and the
+ *               hours worked toward it before today), or null
  *   alert       { hours, at } when the shift reaches the alert hours, or null
  *   actions     [{ title, url }] start/end shift buttons: "סיים משמרת" on a
  *               running shift, else "התחל משמרת" per job (active job first).
@@ -120,16 +116,8 @@ export function buildWidgetSnapshot(
   const todayStr = formatDateLocal(now);
   const jobs = getJobs(fullConfig);
   const activeId = fullConfig?.activeJobId;
-  // The job the top "today" number and target are for.
-  const hasJob = (id) => id != null && jobs.some((j) => j.id === id);
-  const todayJobId = clockStart && hasJob(clockJobId)
-    ? clockJobId
-    : hasJob(activeId)
-      ? activeId
-      : jobs[0]?.id;
 
   let todayHours = 0;
-  let todayJob = "";
   let monthNet = 0;
   let monthGross = 0;
   let monthHours = 0;
@@ -142,17 +130,11 @@ export function buildWidgetSnapshot(
     const jobConfig = getJobConfig(fullConfig, job.id);
     const shiftsMap = shiftsByJob?.[job.id] || {};
     const today = shiftsMap[todayStr];
-    // The running shift's own job leaves out a saved shift the clock overlaps.
-    const clockJob = clockStart && job.id === clockJobId;
     const jobToday =
-      today && isWorkShift(today) &&
-      (!clockJob || countsBeforeClock(today, job.id, clockStart, clockJobId))
+      today && isWorkShift(today) && countsBeforeClock(today, job.id, clockStart, clockJobId)
         ? Number(today.totalHours || 0)
         : 0;
-    if (job.id === todayJobId) {
-      todayHours = jobToday;
-      todayJob = job.name || "";
-    }
+    todayHours += jobToday;
 
     const m = jobMonth(jobConfig, shiftsMap, now);
     monthNet += m.net;
@@ -170,10 +152,10 @@ export function buildWidgetSnapshot(
     });
   });
 
-  // Today's hours target: only the todayHours job's, so the target, the
-  // minimum bar (worked + today) and the top number all count one job.
+  // Today's hours target: the active job first, else the first job that has one.
+  const ordered = [...jobs].sort((a, b) => (a.id === activeId ? -1 : b.id === activeId ? 1 : 0));
   let target = null;
-  for (const job of jobs.filter((j) => j.id === todayJobId)) {
+  for (const job of ordered) {
     const t = computeDailyTarget(
       getJobConfig(fullConfig, job.id),
       shiftsByJob?.[job.id] || {},
@@ -222,7 +204,6 @@ export function buildWidgetSnapshot(
     updatedAt: now.toISOString(),
     date: todayStr,
     todayHours: round2(todayHours),
-    todayJob: perJob.length > 1 ? todayJob : "",
     clockStart: clockStart ? new Date(clockStart).toISOString() : null,
     monthLabel,
     monthNet: Math.round(monthNet),

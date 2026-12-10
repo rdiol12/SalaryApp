@@ -302,12 +302,21 @@ class SalaryWidgetProvider : AppWidgetProvider() {
           v.setViewVisibility(row.row, View.GONE)
         } else {
           v.setViewVisibility(row.row, View.VISIBLE)
-          v.setTextViewText(row.name, job.name)
-          val month = "${Fmt.hours(job.hours)} ש׳"
-          v.setTextViewText(
-            row.hours,
-            if (ids.jobToday && job.today > 0) "היום ${Fmt.hours(job.today)} · $month" else month,
-          )
+          // Today's hours right beside the name: "אורט · היום 5:33".
+          if (ids.jobToday && job.today > 0) {
+            val today = "היום ${Fmt.hours(job.today)}"
+            val text = SpannableStringBuilder("${job.name} · $today")
+            text.setSpan(
+              ForegroundColorSpan(ACCENT),
+              text.length - today.length,
+              text.length,
+              Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+            )
+            v.setTextViewText(row.name, text)
+          } else {
+            v.setTextViewText(row.name, job.name)
+          }
+          v.setTextViewText(row.hours, "${Fmt.hours(job.hours)} ש׳")
           v.setTextViewText(row.net, Fmt.money(job.net))
         }
       }

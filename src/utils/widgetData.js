@@ -18,7 +18,8 @@
  *   forecastNet expected net at the end of the salary month, all jobs
  *               (hourly jobs projected, global jobs as they are)
  *   weekHours   hours worked this week (Sunday to today), all jobs
- *   jobs        [{ name, net, hours, global }] when there is more than one job
+ *   jobs        [{ name, net, hours, today, global }] when there is more than
+ *               one job (today: that job's part of todayHours)
  *   target      { hours, reachAt, met, basis, minimum, worked } today's hours
  *               target (basis "weekly"/"monthly": the contract minimum and the
  *               hours worked toward it before today), or null
@@ -129,9 +130,11 @@ export function buildWidgetSnapshot(
     const jobConfig = getJobConfig(fullConfig, job.id);
     const shiftsMap = shiftsByJob?.[job.id] || {};
     const today = shiftsMap[todayStr];
-    if (today && isWorkShift(today) && countsBeforeClock(today, job.id, clockStart, clockJobId)) {
-      todayHours += Number(today.totalHours || 0);
-    }
+    const jobToday =
+      today && isWorkShift(today) && countsBeforeClock(today, job.id, clockStart, clockJobId)
+        ? Number(today.totalHours || 0)
+        : 0;
+    todayHours += jobToday;
 
     const m = jobMonth(jobConfig, shiftsMap, now);
     monthNet += m.net;
@@ -144,6 +147,7 @@ export function buildWidgetSnapshot(
       name: job.name || "",
       net: Math.round(m.net),
       hours: round2(m.hours),
+      today: round2(jobToday),
       global: isGlobalWorker(jobConfig),
     });
   });

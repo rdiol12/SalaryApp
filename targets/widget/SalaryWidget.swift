@@ -16,6 +16,7 @@ struct WidgetSnapshot: Decodable {
     let name: String
     let net: Double
     let hours: Double
+    var today: Double? = nil  // this job's hours logged today
     let global: Bool
   }
   struct Target: Decodable {
@@ -354,15 +355,21 @@ struct MediumView: View {
 }
 
 /// One job: its name, hours this month and net this month, the same for
-/// every job.
+/// every job. With showToday, also that job's hours logged today.
 struct JobRow: View {
   let job: WidgetSnapshot.Job
   var size: CGFloat = 12
+  var showToday = false
 
   var body: some View {
     HStack(spacing: 4) {
       Text(job.name).lineLimit(1)
       Spacer(minLength: 4)
+      if showToday, let today = job.today, today > 0 {
+        Text("היום \(Fmt.hours(today))")
+          .foregroundColor(Palette.accent)
+        Text("·").foregroundColor(Palette.muted)
+      }
       Text("\(Fmt.hours(job.hours)) ש׳")
         .foregroundColor(Palette.muted)
         .environment(\.layoutDirection, .leftToRight)
@@ -471,7 +478,7 @@ struct LargeView: View {
       if !snapshot.jobs.isEmpty {
         VStack(spacing: 4) {
           ForEach(Array(snapshot.jobs.prefix(3).enumerated()), id: \.offset) { _, job in
-            JobRow(job: job, size: 13)
+            JobRow(job: job, size: 13, showToday: true)
           }
         }
       }

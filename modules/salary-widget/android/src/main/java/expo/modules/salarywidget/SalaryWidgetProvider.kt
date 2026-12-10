@@ -294,7 +294,7 @@ class SalaryWidgetProvider : AppWidgetProvider() {
       v.setTextViewText(ids.forecast!!, Fmt.money(s.forecastNet ?: s.monthNet))
     }
 
-    /** One row per job: name, hours this month, net this month. */
+    /** One row per job: name, hours this month, net this month (and today's hours on the large widget). */
     private fun jobs(v: RemoteViews, s: WidgetSnapshot, ids: Ids) {
       ids.jobs.forEachIndexed { i, row ->
         val job = s.jobs.getOrNull(i)
@@ -303,7 +303,11 @@ class SalaryWidgetProvider : AppWidgetProvider() {
         } else {
           v.setViewVisibility(row.row, View.VISIBLE)
           v.setTextViewText(row.name, job.name)
-          v.setTextViewText(row.hours, "${Fmt.hours(job.hours)} ש׳")
+          val month = "${Fmt.hours(job.hours)} ש׳"
+          v.setTextViewText(
+            row.hours,
+            if (ids.jobToday && job.today > 0) "היום ${Fmt.hours(job.today)} · $month" else month,
+          )
           v.setTextViewText(row.net, Fmt.money(job.net))
         }
       }
@@ -412,6 +416,8 @@ class SalaryWidgetProvider : AppWidgetProvider() {
     val monthHours: Int? = null,
     val forecast: Int? = null,
     val jobs: List<JobRow> = emptyList(),
+    /** Job rows show today's hours too. */
+    val jobToday: Boolean = false,
   ) {
     companion object {
       val SMALL = Ids(R.id.s_dot, R.id.s_label, R.id.s_timer, R.id.s_hours, R.id.s_status)
@@ -446,6 +452,7 @@ class SalaryWidgetProvider : AppWidgetProvider() {
           JobRow(R.id.l_job2, R.id.l_job2_name, R.id.l_job2_hours, R.id.l_job2_net),
           JobRow(R.id.l_job3, R.id.l_job3_name, R.id.l_job3_hours, R.id.l_job3_net),
         ),
+        jobToday = true,
       )
     }
   }

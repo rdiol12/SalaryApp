@@ -43,6 +43,8 @@ describe("buildWidgetSnapshot", () => {
 
     expect(snap.date).toBe("2026-12-03");
     expect(snap.todayHours).toBe(5);
+    // ron: the total stays on top; each job's part is in its row.
+    expect(snap.jobs.map((j) => j.today)).toEqual([3, 2]);
     expect(snap.monthHours).toBe(18); // November shift left out
     expect(snap.monthLabel).toBe("דצמבר");
     expect(snap.clockStart).toBeNull();

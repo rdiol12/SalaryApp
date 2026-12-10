@@ -21,7 +21,7 @@ class WidgetSnapshot(
   val alert: Alert?,
   val actions: List<Action>,
 ) {
-  class Job(val name: String, val net: Double, val hours: Double, val global: Boolean)
+  class Job(val name: String, val net: Double, val hours: Double, val today: Double, val global: Boolean)
 
   class Target(
     val hours: Double,
@@ -60,6 +60,7 @@ class WidgetSnapshot(
             it.optString("name"),
             it.optDouble("net", 0.0),
             it.optDouble("hours", 0.0),
+            it.optDouble("today", 0.0),
             it.optBoolean("global"),
           )
         }

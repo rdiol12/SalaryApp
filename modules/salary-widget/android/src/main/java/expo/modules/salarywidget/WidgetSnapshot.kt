@@ -9,7 +9,10 @@ import java.util.TimeZone
 /** The JSON the app writes (src/utils/widgetData.js), as the widget reads it. */
 class WidgetSnapshot(
   val date: String,
+  /** Hours logged today at one job (the running shift's, else the active one). */
   val todayHours: Double,
+  /** That job's name when there are several jobs, else "". */
+  val todayJob: String,
   val clockStart: Date?,
   val monthLabel: String,
   val monthNet: Double,
@@ -21,7 +24,7 @@ class WidgetSnapshot(
   val alert: Alert?,
   val actions: List<Action>,
 ) {
-  class Job(val name: String, val net: Double, val hours: Double, val global: Boolean)
+  class Job(val name: String, val net: Double, val hours: Double, val today: Double, val global: Boolean)
 
   class Target(
     val hours: Double,
@@ -60,6 +63,7 @@ class WidgetSnapshot(
             it.optString("name"),
             it.optDouble("net", 0.0),
             it.optDouble("hours", 0.0),
+            it.optDouble("today", 0.0),
             it.optBoolean("global"),
           )
         }
@@ -85,6 +89,7 @@ class WidgetSnapshot(
       return WidgetSnapshot(
         date = o.optString("date"),
         todayHours = o.optDouble("todayHours", 0.0),
+        todayJob = o.str("todayJob") ?: "",
         clockStart = o.date("clockStart"),
         monthLabel = o.optString("monthLabel"),
         monthNet = o.optDouble("monthNet", 0.0),

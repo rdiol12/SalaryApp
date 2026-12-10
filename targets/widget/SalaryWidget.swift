@@ -16,6 +16,7 @@ struct WidgetSnapshot: Decodable {
     let name: String
     let net: Double
     let hours: Double
+    var today: Double? = nil  // hours logged today at this job
     let global: Bool
   }
   struct Target: Decodable {
@@ -39,7 +40,10 @@ struct WidgetSnapshot: Decodable {
   }
 
   let date: String
+  /// Hours logged today at one job (the running shift's, else the active
+  /// one): two jobs are not added up here, each job's row has its own.
   let todayHours: Double
+  var todayJob: String? = nil  // that job's name when there are several jobs
   let clockStart: Date?
   let monthLabel: String
   let monthNet: Double
@@ -50,6 +54,13 @@ struct WidgetSnapshot: Decodable {
   let target: Target?
   let alert: Alert?
   let actions: [Action]?
+
+  /// "שעות היום · אורט" / "במשמרת · אורט": the job the top number is for.
+  func todayTitle(_ idle: String) -> String {
+    let base = clockStart != nil ? "במשמרת" : idle
+    guard let job = todayJob, !job.isEmpty else { return base }
+    return "\(base) · \(job)"
+  }
 
   static func load() -> WidgetSnapshot? {
     guard
@@ -303,9 +314,11 @@ struct MediumView: View {
             if snapshot.clockStart != nil {
               Circle().fill(Palette.green).frame(width: 7, height: 7)
             }
-            Text(snapshot.clockStart != nil ? "במשמרת" : "שעות היום")
+            Text(snapshot.todayTitle("שעות היום"))
               .font(.system(size: 13, weight: .semibold))
               .foregroundColor(Palette.muted)
+              .lineLimit(1)
+              .minimumScaleFactor(0.8)
           }
           TodayHoursView(snapshot: snapshot, now: now, size: 30)
           StatusLine(snapshot: snapshot, now: now)
@@ -354,15 +367,21 @@ struct MediumView: View {
 }
 
 /// One job: its name, hours this month and net this month, the same for
-/// every job.
+/// every job. With showToday, also the hours logged today at that job.
 struct JobRow: View {
   let job: WidgetSnapshot.Job
   var size: CGFloat = 12
+  var showToday = false
 
   var body: some View {
     HStack(spacing: 4) {
       Text(job.name).lineLimit(1)
       Spacer(minLength: 4)
+      if showToday, let today = job.today, today > 0 {
+        Text("היום \(Fmt.hours(today))")
+          .foregroundColor(Palette.accent)
+        Text("·").foregroundColor(Palette.muted)
+      }
       Text("\(Fmt.hours(job.hours)) ש׳")
         .foregroundColor(Palette.muted)
         .environment(\.layoutDirection, .leftToRight)
@@ -437,9 +456,11 @@ struct LargeView: View {
             if snapshot.clockStart != nil {
               Circle().fill(Palette.green).frame(width: 7, height: 7)
             }
-            Text(snapshot.clockStart != nil ? "במשמרת" : "שעות היום")
+            Text(snapshot.todayTitle("שעות היום"))
               .font(.system(size: 13, weight: .semibold))
               .foregroundColor(Palette.muted)
+              .lineLimit(1)
+              .minimumScaleFactor(0.8)
           }
           TodayHoursView(snapshot: snapshot, now: now, size: 38)
         }
@@ -471,7 +492,7 @@ struct LargeView: View {
       if !snapshot.jobs.isEmpty {
         VStack(spacing: 4) {
           ForEach(Array(snapshot.jobs.prefix(3).enumerated()), id: \.offset) { _, job in
-            JobRow(job: job, size: 13)
+            JobRow(job: job, size: 13, showToday: true)
           }
         }
       }

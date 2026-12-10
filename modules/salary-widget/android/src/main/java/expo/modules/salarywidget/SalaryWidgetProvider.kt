@@ -215,7 +215,9 @@ class SalaryWidgetProvider : AppWidgetProvider() {
       val start = s.clockStart
       val logged = s.loggedToday(now)
       v.setViewVisibility(ids.dot, if (start != null) View.VISIBLE else View.GONE)
-      v.setTextViewText(ids.label, if (start != null) "במשמרת" else idle)
+      // "שעות היום · אורט": the job the number is for (two jobs are not added up).
+      val title = if (start != null) "במשמרת" else idle
+      v.setTextViewText(ids.label, if (ids.jobName && s.todayJob.isNotEmpty()) "$title · ${s.todayJob}" else title)
       if (start != null) {
         // Counts up from the shift start, plus hours already logged today.
         val countFrom = start.time - (logged * 3_600_000).toLong()
@@ -294,7 +296,7 @@ class SalaryWidgetProvider : AppWidgetProvider() {
       v.setTextViewText(ids.forecast!!, Fmt.money(s.forecastNet ?: s.monthNet))
     }
 
-    /** One row per job: name, hours this month, net this month. */
+    /** One row per job: name, hours this month, net this month (and today's hours on the large widget). */
     private fun jobs(v: RemoteViews, s: WidgetSnapshot, ids: Ids) {
       ids.jobs.forEachIndexed { i, row ->
         val job = s.jobs.getOrNull(i)
@@ -303,7 +305,11 @@ class SalaryWidgetProvider : AppWidgetProvider() {
         } else {
           v.setViewVisibility(row.row, View.VISIBLE)
           v.setTextViewText(row.name, job.name)
-          v.setTextViewText(row.hours, "${Fmt.hours(job.hours)} ש׳")
+          val month = "${Fmt.hours(job.hours)} ש׳"
+          v.setTextViewText(
+            row.hours,
+            if (ids.jobToday && job.today > 0) "היום ${Fmt.hours(job.today)} · $month" else month,
+          )
           v.setTextViewText(row.net, Fmt.money(job.net))
         }
       }
@@ -412,6 +418,10 @@ class SalaryWidgetProvider : AppWidgetProvider() {
     val monthHours: Int? = null,
     val forecast: Int? = null,
     val jobs: List<JobRow> = emptyList(),
+    /** Name the job beside "שעות היום" (no room on the small widget). */
+    val jobName: Boolean = false,
+    /** Job rows show today's hours too. */
+    val jobToday: Boolean = false,
   ) {
     companion object {
       val SMALL = Ids(R.id.s_dot, R.id.s_label, R.id.s_timer, R.id.s_hours, R.id.s_status)
@@ -421,6 +431,7 @@ class SalaryWidgetProvider : AppWidgetProvider() {
           JobRow(R.id.m_job1, R.id.m_job1_name, R.id.m_job1_hours, R.id.m_job1_net),
           JobRow(R.id.m_job2, R.id.m_job2_name, R.id.m_job2_hours, R.id.m_job2_net),
         ),
+        jobName = true,
       )
       val JOBS_PAGE = Ids(
         jobs = listOf(
@@ -446,6 +457,8 @@ class SalaryWidgetProvider : AppWidgetProvider() {
           JobRow(R.id.l_job2, R.id.l_job2_name, R.id.l_job2_hours, R.id.l_job2_net),
           JobRow(R.id.l_job3, R.id.l_job3_name, R.id.l_job3_hours, R.id.l_job3_net),
         ),
+        jobName = true,
+        jobToday = true,
       )
     }
   }

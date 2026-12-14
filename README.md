@@ -1,10 +1,26 @@
 <div align="center">
 
-<a href="https://www.buymeacoffee.com/rdiol12" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="60" width="217"></a>
+<img src="assets/icon.png" alt="SalaryPro" width="110">
 
-*If my work helped you, a coffee keeps the next project coming.*
+# SalaryPro · אפליקציית מעקב משכורת ומשמרות
 
-<img src="https://img.shields.io/badge/JavaScript-2b3137?style=for-the-badge" alt="JavaScript"> <img src="https://img.shields.io/badge/Open%20Source-2b3137?style=for-the-badge" alt="Open Source"> <img src="https://img.shields.io/badge/Maintained-2026-2b3137?style=for-the-badge" alt="Maintained">
+**מעקב משמרות, חישוב נטו לפי החוק הישראלי וניתוח שכר, באפליקציה אחת.**
+
+<sub>Shift tracker and Israeli net-salary calculator for iOS and Android, built with React Native + Expo.</sub>
+
+<br>
+
+<img src="https://img.shields.io/badge/React%20Native-Expo%2051-2b3137?style=for-the-badge" alt="React Native + Expo"> <img src="https://img.shields.io/badge/iOS%20%7C%20Android-2b3137?style=for-the-badge" alt="iOS | Android"> <img src="https://img.shields.io/badge/Open%20Source-2b3137?style=for-the-badge" alt="Open Source"> <img src="https://img.shields.io/badge/Maintained-2026-2b3137?style=for-the-badge" alt="Maintained">
+
+<br><br>
+
+<img src="docs/screenshots/tour.gif" alt="סיור באפליקציה" width="300">
+
+<br><br>
+
+<a href="https://www.buymeacoffee.com/rdiol12" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="50"></a>
+
+<sub>*If my work helped you, a coffee keeps the next project coming.*</sub>
 
 </div>
 
@@ -12,52 +28,92 @@
 
 <div dir="rtl" align="right">
 
-# אפליקציית מעקב משכורת ומשמרות
+## תוכן עניינים
 
-אפליקציה מקצועית לניהול משמרות, חישוב שכר ומעקב פיננסי - מותאמת במיוחד לשוק העבודה הישראלי.
+- [צילומי מסך](#צילומי-מסך)
+- [תכונות עיקריות](#תכונות-עיקריות)
+- [וידג׳ט למסך הבית](#וידג׳ט-למסך-הבית)
+- [התקנה והרצה](#התקנה-והרצה)
+- [בנייה (Build)](#בנייה-build)
+- [טכנולוגיות](#טכנולוגיות)
+- [מבנה הפרויקט](#מבנה-הפרויקט)
+- [הגדרות ברירת מחדל](#הגדרות-ברירת-מחדל)
 
-## תיאור
+## צילומי מסך
 
-SalaryPro היא אפליקציית מובייל שנבנתה עבור עובדים בשכר שעתי בישראל. האפליקציה מאפשרת מעקב אחר שעות עבודה, חישוב שכר נטו כולל מיסים וניכויים ישראליים, וניתוח מגמות פיננסיות לאורך זמן.
+<sub>כל הצילומים עם נתוני דוגמה.</sub>
+
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="docs/screenshots/calendar.png" alt="לוח שנה" width="240"><br><b>לוח שנה</b><br><sub>שעות כל יום, וסוג המשמרת לפי צבע</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/list.png" alt="רשימת משמרות" width="240"><br><b>רשימת משמרות</b><br><sub>התחלה, סיום, שעות ושכר לכל משמרת</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/monthly.png" alt="סיכום חודשי" width="240"><br><b>סיכום חודשי</b><br><sub>נטו משוער לבנק, לכל עבודה ולכולן יחד</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/yearly.png" alt="סיכום שנתי" width="240"><br><b>סיכום שנתי</b><br><sub>נטו, ברוטו, שעות והערכת החזר מס</sub></td>
+    <td align="center"><img src="docs/screenshots/payslip.png" alt="תלוש שכר" width="240"><br><b>תלוש שכר</b><br><sub>הכנסות, ניכויים והפרשות מעסיק, וייצוא</sub></td>
+    <td align="center"><img src="docs/screenshots/add-shift.png" alt="הוספת משמרת" width="240"><br><b>הוספת משמרת</b><br><sub>תבניות מוכנות, הערות וצירוף קבלה</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/settings.png" alt="הגדרות" width="240"><br><b>הגדרות</b><br><sub>כמה עבודות, עבודה ראשית ותיאום מס</sub></td>
+    <td align="center"><img src="docs/screenshots/menu.png" alt="תפריט" width="240"><br><b>תפריט</b><br><sub>התקדמות ליעד, גיבוי ושליחה בוואטסאפ</sub></td>
+    <td align="center"><img src="docs/screenshots/clock.gif" alt="שעון משמרת" width="240"><br><b>שעון משמרת</b><br><sub>לחיצה אחת מתחילה משמרת, והשעון רץ</sub></td>
+  </tr>
+</table>
+
+<div align="center">
+<img src="docs/screenshots/monthly.gif" alt="פירוט החודש" width="300"><br>
+<sub>פירוט החודש: מס, ביטוח לאומי, פנסיה, מדרגת המס הנוכחית והפרשות המעסיק</sub>
+</div>
 
 ## תכונות עיקריות
 
-### מעקב משמרות
+### ⏱️ מעקב משמרות
 - רישום משמרות עבודה, שבת, מחלה וחופש
+- שעון משמרת: "התחל משמרת" ו"סיום" שומרים את המשמרת לבד (גם מלחיצה ארוכה על האייקון ומהווידג׳ט)
 - תבניות משמרות מוכנות (בוקר, צהריים, לילה, רגיל)
 - יומן משמרות בתצוגת לוח שנה ותצוגת רשימה
 - צירוף תמונות קבלות למשמרות
 - שכפול משמרות קיימות
 
-### חישוב שכר
+### 💰 חישוב שכר
 - חישוב שעות נוספות בשכבות (125%, 140% ומעלה)
 - ניכוי הפסקות אוטומטי
 - חישוב ימי מחלה לפי חוק (יום 1: 0%, יום 2-3: 50%, יום 4+: 100%)
 - קצובת נסיעה יומית
 - בונוס חודשי
 
-### כמה עבודות
+### 💼 כמה עבודות
 - כל עבודה עם שם והגדרות שכר משלה (שעתי או גלובלי, נסיעות, בונוס, פנסיה, קרנות, שעות נוספות, מחזור שכר)
 - מעבר בין עבודות בראש המסך; המשמרות נשמרות לכל עבודה בנפרד
 - סיכום חודשי של כל העבודות יחד (ברוטו, נסיעות, בונוסים, ניכויים ונטו)
 - עבודה נוספת: 47% מס ללא נקודות זיכוי, או שיעור מס מאישור תיאום מס
 - עבודה בשכר גלובלי מציגה שעות בלבד ליום, ושעות החודש מול שעות התקן
 
-### חישובי נטו ישראליים
+### 🇮🇱 חישובי נטו ישראליים
 - מדרגות מס הכנסה 2026 (10% עד 47%, ומס יסף 3% מעל 60,130 ₪)
 - נקודות זיכוי ממס (ברירת מחדל: 2.25 נקודות)
 - ניכוי פנסיה (ברירת מחדל: 6%) וזיכוי מס של 35% על הפקדת העובד
 - הפרשות נוספות שהעובד מגדיר בעצמו (קרן השתלמות, קופת גמל ועוד)
 - ביטוח לאומי ומס בריאות בנפרד (4.27% עד 7,703 ₪, 12.17% עד התקרה)
 
-### ניתוח וסטטיסטיקות
+### 📊 ניתוח וסטטיסטיקות
 - סיכום חודשי מפורט
 - סטטיסטיקות שנתיות והשוואות בין חודשים
 - חיזוי שכר לסוף החודש
+- הערכת החזר מס שנתי
 - תצוגת מדרגות מס ויזואלית
 - מעקב יעדים עם פס התקדמות
 
-### וידג׳ט למסך הבית (iPhone)
+### 📤 ייצוא ושיתוף
+- תלושי שכר (תלוש מלא וייצוא לאקסל)
+- שיתוף דרך וואטסאפ
+- גיבוי ושחזור נתונים
+- ייצוא מסמכים
+
+## וידג׳ט למסך הבית
+
+### iPhone
 - שעות העבודה של היום (כולל משמרת שרצה עכשיו, בספירה חיה)
 - הנטו המשוער של חודש השכר הנוכחי, לכל העבודות יחד
 - יעד השעות של היום ושעת ההתראה על 8 שעות, כשהן מופעלות
@@ -66,24 +122,21 @@ SalaryPro היא אפליקציית מובייל שנבנתה עבור עובד�
 - גודל גדול: גם התקדמות למינימום השבועי/חודשי, שעות השבוע והחודש, וצפי הנטו לסוף החודש
 - מסך נעילה: עיגול (שעות היום), מלבן (שעות, יעד ונטו) ושורה אחת
 
-### ייצוא ושיתוף
-- תלושי שכר
-- שיתוף דרך וואטסאפ
-- גיבוי ושחזור נתונים
-- ייצוא מסמכים
+### Android
+- אותם נתונים וכפתורים כמו ב-iPhone, בווידג׳ט אחד שמשנה תצוגה לפי הגודל (קטן, בינוני או גדול)
+- משמרת שרצה עכשיו נספרת בשידור חי
 
-## טכנולוגיות
+### התקנת הווידג׳ט בהתקנה עצמית (sideload)
 
-| טכנולוגיה | שימוש |
-|---|---|
-| React Native + Expo | פריימוורק הפיתוח |
-| React Native Reanimated | אנימציות מתקדמות |
-| AsyncStorage | אחסון נתונים מקומי |
-| React Native Calendars | תצוגת לוח שנה |
-| Chart Kit | גרפים וניתוח נתונים |
-| Expo Image Picker | צירוף תמונות |
+הווידג׳ט הוא תוסף (extension) נפרד, והוא מקבל את הנתונים מהאפליקציה דרך App Group.
 
-## התקנה
+| כלי | חשבון | הווידג׳ט |
+|---|---|---|
+| AltStore / SideStore | Apple ID חינמי | ✅ נתמך. הכלי רושם App Group בשם משלו, והאפליקציה והווידג׳ט מוצאים אותו לבד. הווידג׳ט תופס App ID נוסף (2 מתוך 10 בשבוע) |
+| Sideloadly | Apple ID חינמי | ⚠️ לפי דיווחים אין App Group בחשבון חינמי: האפליקציה תעבוד, אבל הווידג׳ט יראה "אין גישה לנתונים". אין לסמן "Remove app extensions" |
+| כל כלי | חשבון מפתחים בתשלום | ✅ עובד |
+
+## התקנה והרצה
 
 ### דרישות מקדימות
 - Node.js גרסה 20 ומעלה
@@ -116,6 +169,15 @@ npm run ios
 
 ## בנייה (Build)
 
+### בנייה אוטומטית (CI/CD)
+
+הפרויקט כולל GitHub Actions שמבצע בנייה אוטומטית של iOS ו-Android בכל push ל-main:
+
+- **iOS**: בנייה על macOS עם xcodebuild, יצירת קובץ IPA
+- **Android**: בנייה על Ubuntu עם Gradle, יצירת קובץ APK
+
+קבצי הבנייה זמינים להורדה כ-Artifacts ב-GitHub Actions, ובדף ה-[Releases](https://github.com/rdiol12/SalaryApp/releases).
+
 ### בנייה מקומית עם EAS
 
 ```bash
@@ -132,25 +194,23 @@ eas build --platform android --profile production
 eas build --platform ios --profile production
 ```
 
-### בנייה אוטומטית (CI/CD)
+## טכנולוגיות
 
-הפרויקט כולל GitHub Actions שמבצע בנייה אוטומטית של iOS ו-Android בכל push ל-main:
-
-- **iOS**: בנייה על macOS עם xcodebuild, יצירת קובץ IPA
-- **Android**: בנייה על Ubuntu עם Gradle, יצירת קובץ APK
-
-קבצי הבנייה זמינים להורדה כ-Artifacts ב-GitHub Actions.
-
-
-### התקנת הווידג׳ט בהתקנה עצמית (sideload)
-
-הווידג׳ט הוא תוסף (extension) נפרד, והוא מקבל את הנתונים מהאפליקציה דרך App Group.
-
-- **AltStore או SideStore עם Apple ID חינמי**: נתמך. הכלי רושם App Group בשם משלו, והאפליקציה והווידג׳ט מוצאים אותו לבד. הווידג׳ט תופס App ID נוסף (2 מתוך 10 בשבוע בחשבון חינמי).
-- **Sideloadly עם Apple ID חינמי**: לפי דיווחים, Sideloadly לא נותן App Group בחשבון חינמי. האפליקציה תעבוד, אבל הווידג׳ט יראה "אין גישה לנתונים". אין לסמן "Remove app extensions".
-- **חשבון מפתחים בתשלום**: עובד עם כל כלי.
+| טכנולוגיה | שימוש |
+|---|---|
+| React Native + Expo | פריימוורק הפיתוח |
+| React Native Reanimated | אנימציות מתקדמות |
+| AsyncStorage | אחסון נתונים מקומי |
+| React Native Calendars | תצוגת לוח שנה |
+| Chart Kit | גרפים וניתוח נתונים |
+| Expo Image Picker | צירוף תמונות |
+| Expo Notifications | התראות מקומיות (8 שעות, יעד יומי, גיבוי) |
+| SwiftUI / WidgetKit | הווידג׳ט ל-iPhone |
 
 ## מבנה הפרויקט
+
+<details>
+<summary>הצג את מבנה התיקיות</summary>
 
 ```
 SalaryApp/
@@ -178,12 +238,16 @@ SalaryApp/
 │   │   ├── overtimeUtils.js  # חישובי שעות נוספות
 │   │   └── __tests__/        # בדיקות יחידה
 │   └── constants/
+│       ├── israeliTax.js     # מדרגות מס ושיעורי ניכוי לשנה הנוכחית
 │       └── theme.js          # עיצוב וצבעים
 ├── targets/widget/           # קוד הווידג׳ט (SwiftUI / WidgetKit)
 ├── modules/salary-widget/    # מודול נייטיב שמעביר לווידג׳ט את הנתונים, וב-android/ גם הווידג׳ט של אנדרואיד
 ├── plugins/withSalaryWidget.js # Config plugin שמוסיף את הווידג׳ט לפרויקט Xcode
+├── docs/screenshots/         # צילומי המסך וה-GIF של ה-README
 └── assets/                   # אייקונים ותמונות
 ```
+
+</details>
 
 ## הגדרות ברירת מחדל
 
@@ -196,6 +260,5 @@ SalaryApp/
 | יעד חודשי | 10,000 ש"ח |
 | שעות נוספות 125% | שעה 8-10 |
 | שעות נוספות 140% | שעה 10+ |
-.
 
 </div>

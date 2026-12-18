@@ -613,14 +613,14 @@ export default function PayslipModal({
       </View>
 
       {/* In-app HTML payslip viewer */}
-      <Modal
+      <SwipeSheet
         visible={webViewVisible}
-        animationType="slide"
-        onRequestClose={() => setWebViewVisible(false)}
-        presentationStyle={Platform.OS === "ios" ? "pageSheet" : "overFullScreen"}
+        onClose={() => setWebViewVisible(false)}
+        backgroundColor="#fff"
       >
+        {({ dragHandlers: viewerDrag }) => (
         <SafeAreaView style={{ flex: 1, backgroundColor: "#fff" }}>
-          <View style={styles.webViewHeader}>
+          <View style={styles.webViewHeader} {...viewerDrag}>
             <TouchableOpacity onPress={() => setWebViewVisible(false)} activeOpacity={0.7}>
               <Text style={styles.webViewClose}>סגור</Text>
             </TouchableOpacity>
@@ -636,7 +636,8 @@ export default function PayslipModal({
             showsVerticalScrollIndicator={false}
           />
         </SafeAreaView>
-      </Modal>
+        )}
+      </SwipeSheet>
 
       </>
       )}

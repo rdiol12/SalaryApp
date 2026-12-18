@@ -14,10 +14,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 /**
  * A bottom sheet that follows the finger and closes in one smooth motion.
  *
- * The native iOS "pageSheet" modal in React Native 0.74 refuses a swipe
- * dismiss (modalInPresentation): the sheet bounced back up, then JS closed
- * it with a second animation, which looked like a jump. This sheet does the
- * drag and the close in JS instead.
+ * Used instead of the native iOS "pageSheet" modal (which bounced back up
+ * before closing on a swipe) and of @gorhom/bottom-sheet (which stopped
+ * presenting after the Expo 58 / Reanimated 4 / RN 0.88 upgrade). The drag
+ * and the close run in JS with core Animated on the native driver.
  *
  * `children` is a function that receives ({ dragHandlers, scrollProps }):
  *  - dragHandlers: spread on the handle/header; they always drag the sheet.
@@ -25,6 +25,16 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
  *    the top, pulling down anywhere on the content drags the sheet too (as
  *    the native sheet did); otherwise the content scrolls.
  */
+/** Combines SwipeSheet's scrollProps with another set (e.g. useSheetKeyboard). */
+export const mergeScrollProps = (a = {}, b = {}) => ({
+  ...a,
+  ...b,
+  onScroll: (e) => {
+    a.onScroll?.(e);
+    b.onScroll?.(e);
+  },
+});
+
 export default function SwipeSheet({ visible, onClose, children, backgroundColor = "#fff" }) {
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();

@@ -6,13 +6,11 @@ import {
   TouchableOpacity,
   SafeAreaView,
   Platform,
+  TextInput,
+  ScrollView,
 } from "react-native";
 import { Picker } from "@react-native-picker/picker";
-import {
-  BottomSheetModal,
-  BottomSheetScrollView,
-  BottomSheetTextInput,
-} from "@gorhom/bottom-sheet";
+import SwipeSheet, { mergeScrollProps } from "./common/SwipeSheet.js";
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import * as DocumentPicker from "expo-document-picker";
@@ -61,10 +59,8 @@ export default function AddShiftModal({
   const [attachedFile, setAttachedFile] = useState(null);
   const [showPicker, setShowPicker] = useState({ field: null, visible: false });
   const isIOS = Platform.OS === "ios";
-  const sheetRef = useRef(null);
   const { scrollProps, keyboardHeight, revealField } = useSheetKeyboard();
   const notesRef = useRef(null);
-  const snapPoints = useMemo(() => ["88%"], []);
 
   useEffect(() => {
     if (!visible) return;
@@ -81,11 +77,6 @@ export default function AddShiftModal({
     setAttachedFile(null);
     setInternalDate(date ? parseDateLocal(date) : new Date());
   }, [visible, date]);
-
-  useEffect(() => {
-    if (visible) sheetRef.current?.present();
-    else sheetRef.current?.dismiss();
-  }, [visible]);
 
   const handleTimeChange = (event, selectedDate) => {
     if (Platform.OS === "android") {
@@ -182,18 +173,13 @@ export default function AddShiftModal({
   const shiftData = shift;
 
   return (
-    <BottomSheetModal
-      ref={sheetRef}
-      snapPoints={snapPoints}
-      // bottom-sheet v5 sizes to content by default; keep the fixed height.
-      enableDynamicSizing={false}
-      onDismiss={onClose}
-      backgroundStyle={styles.sheetBackground}
-      handleIndicatorStyle={styles.sheetHandle}
-      keyboardBehavior="extend"
-      keyboardBlurBehavior="restore"
-      android_keyboardInputMode="adjustResize"
+    <SwipeSheet
+      visible={visible}
+      onClose={onClose}
+      backgroundColor={StyleSheet.flatten(styles.sheetBackground)?.backgroundColor}
     >
+      {({ scrollProps: sheetScroll }) => (
+      <>
       <SafeAreaView style={styles.container}>
         <View style={styles.header}>
           <TouchableOpacity onPress={onClose} activeOpacity={0.6}>
@@ -208,8 +194,8 @@ export default function AddShiftModal({
           </TouchableOpacity>
         </View>
 
-        <BottomSheetScrollView
-          {...scrollProps}
+        <ScrollView
+          {...mergeScrollProps(sheetScroll, scrollProps)}
           contentContainerStyle={[
             styles.content,
             keyboardHeight > 0 && { paddingBottom: 24 + keyboardHeight },
@@ -251,7 +237,7 @@ export default function AddShiftModal({
             <View style={styles.inputGroup}>
               <Text style={styles.inputLabel}>בונוס / טיפים (₪)</Text>
               <View style={styles.inputBoxFull}>
-                <BottomSheetTextInput
+                <TextInput
                   style={styles.inputField}
                   keyboardType="numeric"
                   value={shift.bonus}
@@ -326,7 +312,7 @@ export default function AddShiftModal({
 
           <Text style={styles.sectionLabel}>הערות מהשטח</Text>
           <View style={styles.notesCard}>
-            <BottomSheetTextInput
+            <TextInput
               style={styles.notesInput}
               value={shift.notes ?? ""}
               onChangeText={(v) => setShift((prev) => ({ ...prev, notes: v }))}
@@ -426,9 +412,11 @@ export default function AddShiftModal({
           </View>
 
           <View style={{ height: 30 }} />
-        </BottomSheetScrollView>
+        </ScrollView>
       </SafeAreaView>
-    </BottomSheetModal>
+      </>
+      )}
+    </SwipeSheet>
   );
 }
 

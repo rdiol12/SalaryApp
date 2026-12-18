@@ -13,7 +13,7 @@ const GAP = 16; // space kept between the field and the keyboard
  * only by the amount it would be hidden behind the keyboard. A field that is
  * already visible does not move at all.
  *
- * Usage: spread `scrollProps` on the BottomSheetScrollView, give the field a
+ * Usage: spread `scrollProps` on the sheet ScrollView, give the field a
  * ref, and call `revealField(ref)` from its onFocus.
  */
 export default function useSheetKeyboard() {

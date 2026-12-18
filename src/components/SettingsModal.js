@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import useModalSheet from "../hooks/useModalSheet.js";
-import { smokeLog } from "../debug/sheetSmoke.js";
 import {
   View,
   Text,
@@ -166,8 +165,6 @@ export default function SettingsModal({
     <BottomSheetModal
       {...sheet}
       snapPoints={snapPoints}
-      onChange={(i) => smokeLog("settings onChange", i)}
-      onAnimate={(a, b) => smokeLog("settings onAnimate", a, b)}
       // bottom-sheet v5 sizes to content by default; keep the fixed height.
       enableDynamicSizing={false}
       backgroundStyle={styles.sheetBackground}

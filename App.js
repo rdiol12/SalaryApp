@@ -59,7 +59,6 @@ import useNotificationPermissionAtLaunch from "./src/hooks/useNotificationPermis
 import useWidgetSync from "./src/hooks/useWidgetSync.js";
 import useWidgetLinks from "./src/hooks/useWidgetLinks.js";
 import OnboardingScreen from "./src/screens/OnboardingScreen.js";
-import { SHEET_SMOKE, smokeLog, SmokeOverlay } from "./src/debug/sheetSmoke.js";
 import AuthScreen from "./src/components/AuthScreen.js";
 import JobSwitcher from "./src/components/JobSwitcher.js";
 import { MAIN_JOB_ID, getJobs } from "./src/utils/jobs.js";
@@ -109,10 +108,6 @@ export default function App() {
   const [onboardingDone, setOnboardingDone] = useState(null); // null = loading
 
   useEffect(() => {
-    if (SHEET_SMOKE) {
-      setOnboardingDone(true);
-      return;
-    }
     AsyncStorage.getItem("onboarding_done").then((val) => {
       setOnboardingDone(!!val);
     });
@@ -366,27 +361,6 @@ export default function App() {
     });
     return () => sub.remove();
   }, []);
-
-  // CI simulator diagnostics only (see src/debug/sheetSmoke.js).
-  useEffect(() => {
-    if (!SHEET_SMOKE || !settingsLoaded || onboardingDone !== true) return;
-    smokeLog("app ready, opening settings in 4s");
-    const step = (ms, label, patch) =>
-      setTimeout(() => {
-        smokeLog(label);
-        setModals((m) => ({ ...m, ...patch }));
-      }, ms);
-    const t = [
-      step(4000, "open settings", { settings: true }),
-      step(12000, "close settings", { settings: false }),
-      step(16000, "reopen settings", { settings: true }),
-      step(23000, "close settings", { settings: false }),
-      step(27000, "open shift details", { add: true }),
-      step(35000, "close shift details", { add: false }),
-      step(39000, "open quick add", { quickAdd: true }),
-    ];
-    return () => t.forEach(clearTimeout);
-  }, [settingsLoaded, onboardingDone]);
 
   // Show loading spinner while checking AsyncStorage
   if (onboardingDone === null || !settingsLoaded) {
@@ -665,7 +639,6 @@ export default function App() {
         {appLockOn && locked && (
           <AuthScreen isEnabled onAuthenticated={() => setLocked(false)} />
         )}
-        <SmokeOverlay />
       </GestureHandlerRootView>
     </SafeAreaProvider>
   );

@@ -1,6 +1,5 @@
 ﻿import React, { useState, useEffect, useMemo, useRef } from "react";
 import useModalSheet from "../hooks/useModalSheet.js";
-import { smokeLog } from "../debug/sheetSmoke.js";
 import {
   View,
   Text,
@@ -182,8 +181,6 @@ export default function AddShiftModal({
     <BottomSheetModal
       {...sheet}
       snapPoints={snapPoints}
-      onChange={(i) => smokeLog("add onChange", i)}
-      onAnimate={(a, b) => smokeLog("add onAnimate", a, b)}
       // bottom-sheet v5 sizes to content by default; keep the fixed height.
       enableDynamicSizing={false}
       backgroundStyle={styles.sheetBackground}

@@ -34,15 +34,40 @@ import {
  *  - "secondary": additional job without a tax coordination: flat top rate,
  *    no credit points.
  *  - "coordinated": additional job with a tax coordination (תיאום מס):
- *    flat rate taken from the coordination certificate.
+ *    flat rate taken from the coordination certificate. Some certificates
+ *    are stepped: `rate` up to a monthly income `threshold`, and `aboveRate`
+ *    on the part above it (e.g. 4% up to ₪24,000, 31% above).
  */
+const validRate = (v) => {
+  if (v === "" || v === null || v === undefined) return null;
+  const n = Number(v);
+  return Number.isFinite(n) && n >= 0 && n <= 50 ? n / 100 : null;
+};
+
 export const getTaxMode = (config) => {
   if (config?.isPrimaryJob !== false) return { mode: "regular", rate: null };
   const coordinated = Number(config.coordinatedTaxRate);
   if (config.taxCoordination && Number.isFinite(coordinated) && coordinated >= 0 && coordinated <= 50) {
-    return { mode: "coordinated", rate: coordinated / 100 };
+    const rate = coordinated / 100;
+    const threshold = Number(config.coordinationThreshold);
+    const aboveRate = validRate(config.coordinationAboveRate);
+    if (threshold > 0 && aboveRate !== null) {
+      return { mode: "coordinated", rate, threshold, aboveRate };
+    }
+    return { mode: "coordinated", rate };
   }
   return { mode: "secondary", rate: SECONDARY_JOB_TAX_RATE };
+};
+
+/** Income tax of a non-regular job (flat, or stepped by the coordination). */
+export const flatModeTax = (taxable, taxMode) => {
+  if (taxMode.threshold > 0 && Number.isFinite(taxMode.aboveRate)) {
+    return (
+      Math.min(taxable, taxMode.threshold) * taxMode.rate +
+      Math.max(0, taxable - taxMode.threshold) * taxMode.aboveRate
+    );
+  }
+  return taxable * taxMode.rate;
 };
 
 /**
@@ -230,7 +255,7 @@ export const calculateNetSalary = (monthlyShifts, config, monthKey = null, proje
   // An additional job is taxed at a flat rate and gets no credit points;
   // those are used at the main job.
   const taxMode = getTaxMode(config);
-  if (taxMode.mode !== "regular") totalTax = taxable * taxMode.rate;
+  if (taxMode.mode !== "regular") totalTax = flatModeTax(taxable, taxMode);
   const creditPointsUsed = taxMode.mode === "regular" ? creditPoints : 0;
   const taxAfterCredits = Math.max(
     0,
@@ -289,6 +314,8 @@ export const calculateNetSalary = (monthlyShifts, config, monthKey = null, proje
     monthBonuses: monthBonuses.map((b) => ({ ...b, amount: Math.round(b.amount) })),
     taxMode: taxMode.mode,
     flatTaxRate: taxMode.rate,
+    coordinationThreshold: taxMode.threshold ?? null,
+    coordinationAboveRate: taxMode.aboveRate ?? null,
     creditPointsUsed,
     isGlobal,
     baseSalary: isGlobal ? Math.round(globalInfo.baseSalary) : null,

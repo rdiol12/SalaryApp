@@ -5,6 +5,7 @@ import { darkTheme as T } from "../../constants/theme.js";
 import { calculateAllJobsSummary, getJobs, getJobConfig } from "../../utils/jobs.js";
 import { formatSalaryCycleRange } from "../../utils/salaryCycle.js";
 
+const pct = (r) => Math.round((r || 0) * 1000) / 10;
 const fmt = (n) => (n && isFinite(n) ? Math.round(n).toLocaleString() : "0");
 
 const TAX_LABEL = {
@@ -41,7 +42,9 @@ export default function AllJobsSummary({ fullConfig, shiftsByJob, displayDate })
           j.stats.tax + j.stats.social + j.stats.pensionEmployee + j.stats.extraEmployeeTotal;
         const taxLabel =
           j.stats.taxMode === "coordinated"
-            ? `תיאום מס: ${Math.round((j.stats.flatTaxRate || 0) * 100)}%`
+            ? j.stats.coordinationThreshold > 0
+              ? `תיאום מס: ${pct(j.stats.flatTaxRate)}% עד ₪${fmt(j.stats.coordinationThreshold)}, ${pct(j.stats.coordinationAboveRate)}% מעל`
+              : `תיאום מס: ${pct(j.stats.flatTaxRate)}%`
             : TAX_LABEL[j.stats.taxMode];
         return (
           <Collapsible

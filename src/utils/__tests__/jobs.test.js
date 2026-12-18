@@ -109,6 +109,45 @@ describe("calculateNetSalary", () => {
     expect(r.tax).toBe(Math.max(0, Math.round(100 - r.pensionCredit)));
   });
 
+  test("stepped tax coordination: certificate rate up to the threshold, higher rate above", () => {
+    const base = {
+      ...getJobConfig(migrateConfig(oldConfig)),
+      travelDaily: "0",
+      pensionRate: "0",
+      isPrimaryJob: false,
+      taxCoordination: true,
+      coordinatedTaxRate: "4",
+      coordinationThreshold: "24000",
+      coordinationAboveRate: "31",
+    };
+    const below = calculateNetSalary([{ ...workShift("2026-03-01"), earned: 20000 }], base);
+    expect(below.taxMode).toBe("coordinated");
+    expect(below.tax).toBe(Math.round(20000 * 0.04));
+
+    const above = calculateNetSalary([{ ...workShift("2026-03-01"), earned: 30000 }], base);
+    expect(above.tax).toBe(Math.round(24000 * 0.04 + 6000 * 0.31));
+    expect(above.coordinationThreshold).toBe(24000);
+    expect(above.coordinationAboveRate).toBeCloseTo(0.31);
+
+    // Threshold without a rate above it falls back to the single rate.
+    const noAbove = calculateNetSalary(
+      [{ ...workShift("2026-03-01"), earned: 30000 }],
+      { ...base, coordinationAboveRate: "" },
+    );
+    expect(noAbove.tax).toBe(Math.round(30000 * 0.04));
+  });
+
+  test("job config carries the coordination threshold fields", () => {
+    const full = migrateConfig(oldConfig);
+    full.jobs[0] = { ...full.jobs[0], coordinationThreshold: "24000", coordinationAboveRate: "31" };
+    const cfg = getJobConfig(full);
+    expect(cfg.coordinationThreshold).toBe("24000");
+    expect(cfg.coordinationAboveRate).toBe("31");
+    const back = applyJobConfig(full, cfg);
+    expect(back.coordinationThreshold).toBeUndefined();
+    expect(back.jobs[0].settings.coordinationThreshold).toBeUndefined();
+  });
+
   test("monthly bonus is taxed and added to net", () => {
     const cfg = { ...getJobConfig(migrateConfig(oldConfig)), travelDaily: "0", creditPoints: "0", pensionRate: "0" };
     const base = calculateNetSalary([{ ...workShift("2026-03-01"), earned: 5000 }], cfg);

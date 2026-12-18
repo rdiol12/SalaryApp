@@ -90,6 +90,22 @@ export default function SettingsModal({
           out[j.id] = "שיעור מס בתיאום: 0-50%";
           return;
         }
+        if (j.coordinationThreshold !== undefined && String(j.coordinationThreshold).trim() !== "") {
+          const threshold = Number(j.coordinationThreshold);
+          if (!Number.isFinite(threshold) || threshold < 0) {
+            out[j.id] = "סכום התיאום חייב להיות מספר חיובי";
+            return;
+          }
+          const above = Number(j.coordinationAboveRate);
+          if (
+            threshold > 0 &&
+            (String(j.coordinationAboveRate ?? "").trim() === "" ||
+              !Number.isFinite(above) || above < 0 || above > 50)
+          ) {
+            out[j.id] = "שיעור מס מעל הסכום: 0-50%";
+            return;
+          }
+        }
       }
       const errs = validateConfig(normalizeConfig(getJobConfig(localFull, j.id)));
       if (Object.keys(errs).length > 0) out[j.id] = "יש שדות לא תקינים בהגדרות של עבודה זו";

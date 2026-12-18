@@ -9,6 +9,7 @@ import {
   Animated,
   Easing,
   I18nManager,
+  PanResponder,
 } from "react-native";
 import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
@@ -33,32 +34,52 @@ export default function SideDrawer({
   // receiving taps. The layer stays mounted until the slide-out finishes.
   const [mounted, setMounted] = useState(isOpen);
   const progress = useRef(new Animated.Value(isOpen ? 1 : 0)).current;
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  const animateTo = (toValue, done) =>
+    Animated.timing(progress, {
+      toValue,
+      duration: toValue ? 280 : 240,
+      easing: toValue ? Easing.out(Easing.cubic) : Easing.inOut(Easing.cubic),
+      useNativeDriver: true,
+    }).start(done);
 
   useEffect(() => {
-    if (isOpen) {
-      setMounted(true);
-      Animated.timing(progress, {
-        toValue: 1,
-        duration: 260,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }).start();
-    } else {
-      Animated.timing(progress, {
-        toValue: 0,
-        duration: 200,
-        easing: Easing.in(Easing.cubic),
-        useNativeDriver: true,
-      }).start(({ finished }) => finished && setMounted(false));
-    }
+    if (isOpen) setMounted(true);
+    else if (mounted) animateTo(0, ({ finished }) => finished && setMounted(false));
   }, [isOpen]);
 
-  // The drawer sits at the start edge; slide it out past that edge.
-  const offscreen = (I18nManager.isRTL ? 1 : -1) * DRAWER_WIDTH;
+  // Start the slide-in only once the drawer is on screen; starting it in
+  // the same pass that mounts it made the first frames jump.
+  useEffect(() => {
+    if (isOpen && mounted) animateTo(1);
+  }, [isOpen, mounted]);
+
+  // The drawer is pinned to the physical left edge (where the menu button
+  // is) and slides out to the left. Transforms are never mirrored in RTL.
   const translateX = progress.interpolate({
     inputRange: [0, 1],
-    outputRange: [offscreen, 0],
+    outputRange: [-DRAWER_WIDTH, 0],
   });
+
+  // Tap anywhere outside the menu to close it; swipe left on the menu or
+  // outside it to drag it closed (it follows the finger).
+  const pan = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: (e) => e.nativeEvent.pageX > DRAWER_WIDTH,
+      onMoveShouldSetPanResponder: (_, g) =>
+        Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
+      onPanResponderMove: (_, g) =>
+        progress.setValue(Math.max(0, Math.min(1, 1 + Math.min(0, g.dx) / DRAWER_WIDTH))),
+      onPanResponderRelease: (_, g) => {
+        const tap = Math.abs(g.dx) < 8 && Math.abs(g.dy) < 8;
+        if (tap || g.dx < -DRAWER_WIDTH * 0.3 || g.vx < -0.5) onCloseRef.current?.();
+        else animateTo(1);
+      },
+      onPanResponderTerminate: () => animateTo(1),
+    }),
+  ).current;
 
   const triggerHaptic = () => {
     try {
@@ -94,6 +115,7 @@ export default function SideDrawer({
     <View
       style={[StyleSheet.absoluteFill, styles.layer]}
       pointerEvents={isOpen ? "box-none" : "none"}
+      {...(isOpen ? pan.panHandlers : {})}
     >
       {mounted && (
       <>
@@ -104,7 +126,12 @@ export default function SideDrawer({
 
       {/* Drawer Content */}
       <Animated.View
-        style={[styles.drawer, T.shadows.lg, { transform: [{ translateX }] }]}
+        style={[
+          styles.drawer,
+          I18nManager.isRTL ? { right: 0 } : { left: 0 },
+          T.shadows.lg,
+          { transform: [{ translateX }] },
+        ]}
       >
         <BlurView
           intensity={95}
@@ -252,8 +279,10 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(0,0,0,0.4)",
   },
   drawer: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
     width: DRAWER_WIDTH,
-    height: "100%",
     backgroundColor: "transparent",
     borderTopRightRadius: T.radiusXl,
     borderBottomRightRadius: T.radiusXl,

@@ -191,7 +191,10 @@ export default function SettingsJobs({
                               </View>
                             ) : null}
                             <Text style={styles.helper}>
-                              אם באישור כתוב שיעור אחר מעל סכום מסוים, מלא את הסכום ואת השיעור שמעליו.
+                              {Number(job.coordinationThreshold) > 0 &&
+                              String(job.coordinationAboveRate ?? "").trim() !== ""
+                                ? `מס ${job.coordinatedTaxRate || 0}% עד ₪${Math.round(Number(job.coordinationThreshold)).toLocaleString()} ברוטו בחודש, ו-${job.coordinationAboveRate}% על מה שמעל.`
+                                : "אם באישור כתוב שיעור אחר מעל סכום מסוים, מלא את הסכום המלא בשקלים (למשל 24000) ואת השיעור שמעליו."}
                             </Text>
                           </>
                         ) : (

@@ -3,7 +3,13 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Alert } from "react-native";
 import * as Haptics from "expo-haptics";
 import { getFilteredShiftsForMonth } from "../utils/shiftFilters.js";
-import { getJobs, shiftsStorageKey, calculateShiftEarned } from "../utils/jobs.js";
+import {
+  getJobs,
+  shiftsStorageKey,
+  calculateShiftEarned,
+  makeMonthShiftsSource,
+} from "../utils/jobs.js";
+import { setCoordinationShiftsSource } from "../utils/calculations.js";
 
 // One warning at a time: several saves can fail together.
 let saveWarningOpen = false;
@@ -89,6 +95,10 @@ export default function useShifts(config, fullConfig = config) {
   }, []);
 
   const shifts = shiftsByJob[activeJobId] || {};
+
+  // Earlier months' shifts, for the tax coordination's cumulative threshold.
+  // Set during render so every calculation in this render sees them.
+  setCoordinationShiftsSource(makeMonthShiftsSource(shiftsByJob));
 
   const calculateEarned = useCallback(
     (dateStr, data) => calculateShiftEarned(dateStr, data, config, shifts),

@@ -111,6 +111,11 @@ export default function SettingsModal({
             out[j.id] = "שיעור מס מעל הסכום: 0-50%";
             return;
           }
+          const startMonth = Number(j.coordinationStartMonth ?? 1);
+          if (threshold > 0 && !(Number.isInteger(startMonth) && startMonth >= 1 && startMonth <= 12)) {
+            out[j.id] = "חודש תחילת התיאום: 1-12";
+            return;
+          }
         }
       }
       const errs = validateConfig(normalizeConfig(getJobConfig(localFull, j.id)));

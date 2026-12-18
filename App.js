@@ -59,6 +59,8 @@ import useNotificationPermissionAtLaunch from "./src/hooks/useNotificationPermis
 import useWidgetSync from "./src/hooks/useWidgetSync.js";
 import useWidgetLinks from "./src/hooks/useWidgetLinks.js";
 import OnboardingScreen from "./src/screens/OnboardingScreen.js";
+import { SHEET_SMOKE, smokeLog, SmokeOverlay } from "./src/debug/sheetSmoke.js";
+import SmokeProbeSheet from "./src/debug/SmokeProbeSheet.js";
 import AuthScreen from "./src/components/AuthScreen.js";
 import JobSwitcher from "./src/components/JobSwitcher.js";
 import { MAIN_JOB_ID, getJobs } from "./src/utils/jobs.js";
@@ -108,6 +110,10 @@ export default function App() {
   const [onboardingDone, setOnboardingDone] = useState(null); // null = loading
 
   useEffect(() => {
+    if (SHEET_SMOKE) {
+      setOnboardingDone(true);
+      return;
+    }
     AsyncStorage.getItem("onboarding_done").then((val) => {
       setOnboardingDone(!!val);
     });
@@ -361,6 +367,31 @@ export default function App() {
     });
     return () => sub.remove();
   }, []);
+
+  // CI simulator diagnostics only (see src/debug/sheetSmoke.js).
+  useEffect(() => {
+    if (!SHEET_SMOKE || !settingsLoaded || onboardingDone !== true) return;
+    smokeLog("app ready, opening settings in 4s");
+    const t = [
+      setTimeout(() => {
+        smokeLog("setModals settings:true");
+        setModals((m) => ({ ...m, settings: true }));
+      }, 4000),
+      setTimeout(() => {
+        smokeLog("setModals settings:false");
+        setModals((m) => ({ ...m, settings: false }));
+      }, 14000),
+      setTimeout(() => {
+        smokeLog("setModals add:true");
+        setModals((m) => ({ ...m, add: true }));
+      }, 18000),
+      setTimeout(() => {
+        smokeLog("setModals add:false");
+        setModals((m) => ({ ...m, add: false }));
+      }, 24000),
+    ];
+    return () => t.forEach(clearTimeout);
+  }, [settingsLoaded, onboardingDone]);
 
   // Show loading spinner while checking AsyncStorage
   if (onboardingDone === null || !settingsLoaded) {
@@ -633,10 +664,12 @@ export default function App() {
               }}
             />
           </SafeAreaView>
+          <SmokeProbeSheet />
         </BottomSheetModalProvider>
         {appLockOn && locked && (
           <AuthScreen isEnabled onAuthenticated={() => setLocked(false)} />
         )}
+        <SmokeOverlay />
       </GestureHandlerRootView>
     </SafeAreaProvider>
   );

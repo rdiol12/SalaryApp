@@ -6,6 +6,55 @@ on:
   workflow_dispatch:
 
 jobs:
+  # TEMPORARY: diagnoses the gorhom sheets that do not open since Expo 58.
+  # Runs only when a branch build is dispatched; remove before merging.
+  sheet-smoke:
+    if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+    runs-on: macos-latest
+    env:
+      EXPO_PUBLIC_SHEET_SMOKE: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx expo prebuild --platform ios --no-install
+      - run: cd ios && pod install --repo-update
+      - name: Build for simulator
+        run: |
+          WORKSPACE=$(find ios -maxdepth 1 -name "*.xcworkspace" | head -n 1)
+          SCHEME=$(basename "$WORKSPACE" .xcworkspace)
+          xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" \
+            -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO | tail -n 40
+      - name: Run on simulator
+        run: |
+          set -x
+          mkdir -p smoke
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d, reverse=True) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')][0])")
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          APP=$(find build/Build/Products/Release-iphonesimulator -maxdepth 1 -name "*.app" | head -n 1)
+          BUNDLE=$(/usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" "$APP/Info.plist")
+          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl spawn "$UDID" log stream --level debug --style compact --predicate 'eventMessage CONTAINS "SHEETSMOKE" OR subsystem == "com.facebook.react.log"' > smoke/log.txt 2>&1 &
+          LOGPID=$!
+          sleep 2
+          xcrun simctl launch "$UDID" "$BUNDLE"
+          for t in $(seq 1 17); do
+            sleep 3
+            xcrun simctl io "$UDID" screenshot "smoke/t$(printf %02d $t).png" || true
+          done
+          kill $LOGPID || true
+          tail -n 200 smoke/log.txt
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: sheet-smoke
+          path: smoke
+
   build-ios:
     runs-on: macos-latest
 

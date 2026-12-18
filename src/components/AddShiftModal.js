@@ -1,4 +1,5 @@
 ﻿import React, { useState, useEffect, useMemo, useRef } from "react";
+import { smokeLog } from "../debug/sheetSmoke.js";
 import {
   View,
   Text,
@@ -83,8 +84,10 @@ export default function AddShiftModal({
   }, [visible, date]);
 
   useEffect(() => {
-    if (visible) sheetRef.current?.present();
-    else sheetRef.current?.dismiss();
+    if (visible) {
+      smokeLog("add present(), ref:", !!sheetRef.current);
+      sheetRef.current?.present();
+    } else sheetRef.current?.dismiss();
   }, [visible]);
 
   const handleTimeChange = (event, selectedDate) => {
@@ -185,6 +188,8 @@ export default function AddShiftModal({
     <BottomSheetModal
       ref={sheetRef}
       snapPoints={snapPoints}
+      onChange={(i) => smokeLog("add onChange", i)}
+      onAnimate={(a, b) => smokeLog("add onAnimate", a, b)}
       // bottom-sheet v5 sizes to content by default; keep the fixed height.
       enableDynamicSizing={false}
       onDismiss={onClose}

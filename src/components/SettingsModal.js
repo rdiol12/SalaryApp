@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
+import { smokeLog } from "../debug/sheetSmoke.js";
 import {
   View,
   Text,
@@ -61,6 +62,7 @@ export default function SettingsModal({
     if (visible) {
       setLocalFull(fullConfig);
       setEditingJobId(fullConfig.activeJobId);
+      smokeLog("settings present(), ref:", !!sheetRef.current);
       sheetRef.current?.present();
     } else {
       sheetRef.current?.dismiss();
@@ -167,6 +169,8 @@ export default function SettingsModal({
     <BottomSheetModal
       ref={sheetRef}
       snapPoints={snapPoints}
+      onChange={(i) => smokeLog("settings onChange", i)}
+      onAnimate={(a, b) => smokeLog("settings onAnimate", a, b)}
       // bottom-sheet v5 sizes to content by default; keep the fixed height.
       enableDynamicSizing={false}
       onDismiss={onClose}

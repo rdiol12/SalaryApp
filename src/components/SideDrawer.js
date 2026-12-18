@@ -40,8 +40,8 @@ export default function SideDrawer({
   const animateTo = (toValue, done) =>
     Animated.timing(progress, {
       toValue,
-      duration: toValue ? 260 : 200,
-      easing: toValue ? Easing.out(Easing.cubic) : Easing.in(Easing.cubic),
+      duration: toValue ? 280 : 240,
+      easing: toValue ? Easing.out(Easing.cubic) : Easing.inOut(Easing.cubic),
       useNativeDriver: true,
     }).start(done);
 
@@ -63,15 +63,18 @@ export default function SideDrawer({
     outputRange: [-DRAWER_WIDTH, 0],
   });
 
-  // Swipe left on the menu or the backdrop to close it; it follows the finger.
+  // Tap anywhere outside the menu to close it; swipe left on the menu or
+  // outside it to drag it closed (it follows the finger).
   const pan = useRef(
     PanResponder.create({
+      onStartShouldSetPanResponder: (e) => e.nativeEvent.pageX > DRAWER_WIDTH,
       onMoveShouldSetPanResponder: (_, g) =>
         Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
       onPanResponderMove: (_, g) =>
         progress.setValue(Math.max(0, Math.min(1, 1 + Math.min(0, g.dx) / DRAWER_WIDTH))),
       onPanResponderRelease: (_, g) => {
-        if (g.dx < -DRAWER_WIDTH * 0.3 || g.vx < -0.5) onCloseRef.current?.();
+        const tap = Math.abs(g.dx) < 8 && Math.abs(g.dy) < 8;
+        if (tap || g.dx < -DRAWER_WIDTH * 0.3 || g.vx < -0.5) onCloseRef.current?.();
         else animateTo(1);
       },
       onPanResponderTerminate: () => animateTo(1),

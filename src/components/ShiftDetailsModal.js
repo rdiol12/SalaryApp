@@ -50,6 +50,7 @@ import {
   applyTemplate,
   formatTime,
 } from "../utils/shiftUtils.js";
+import SwipeSheet from "./common/SwipeSheet.js";
 
 export default function ShiftDetailsModal({
   visible,
@@ -623,14 +624,14 @@ export default function ShiftDetailsModal({
     </Modal>
 
     {/* In-app PDF viewer */}
-    <Modal
+    <SwipeSheet
       visible={!!pdfViewerUri}
-      animationType={Platform.OS === "ios" ? "none" : "slide"}
-      presentationStyle={Platform.OS === "ios" ? "pageSheet" : "overFullScreen"}
-      onRequestClose={() => setPdfViewerUri(null)}
+      onClose={() => setPdfViewerUri(null)}
+      backgroundColor="#fff"
     >
+      {({ dragHandlers }) => (
       <SafeAreaView style={styles.pdfViewerWrapper}>
-        <View style={styles.pdfViewerHeader}>
+        <View style={styles.pdfViewerHeader} {...dragHandlers}>
           <TouchableOpacity onPress={() => setPdfViewerUri(null)} activeOpacity={0.7}>
             <Ionicons name="close" size={24} color="#fff" />
           </TouchableOpacity>
@@ -652,7 +653,8 @@ export default function ShiftDetailsModal({
           />
         )}
       </SafeAreaView>
-    </Modal>
+      )}
+    </SwipeSheet>
 
     {/* Full-screen image viewer */}
     <Modal

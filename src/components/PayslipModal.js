@@ -15,6 +15,7 @@ import {
   UIManager,
 } from "react-native";
 import { WebView } from "react-native-webview";
+import SwipeSheet from "./common/SwipeSheet.js";
 import { Ionicons } from "@expo/vector-icons";
 import { calculateNetSalary, describeTaxMode } from "../utils/calculations";
 import { monthKeyOf, monthKeyLabel } from "../utils/bonuses.js";
@@ -356,14 +357,12 @@ export default function PayslipModal({
   };
 
   return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      onRequestClose={onClose}
-      presentationStyle={Platform.OS === "ios" ? "pageSheet" : "overFullScreen"}
-    >
+    <SwipeSheet visible={visible} onClose={onClose} backgroundColor="#EAEEF3">
+      {(dragHandlers) => (
+      <>
       <View style={styles.animatedWrapper}>
       <SafeAreaView style={styles.wrapper}>
+        <View {...dragHandlers}>
         {/* Drag handle */}
         <View style={styles.dragHandle}>
           <View style={styles.dragIndicator} />
@@ -381,6 +380,7 @@ export default function PayslipModal({
           <TouchableOpacity onPress={handleSharePdf} activeOpacity={0.7}>
             <Ionicons name="share-outline" size={24} color="#fff" />
           </TouchableOpacity>
+        </View>
         </View>
 
         <ScrollView
@@ -637,7 +637,9 @@ export default function PayslipModal({
         </SafeAreaView>
       </Modal>
 
-    </Modal>
+      </>
+      )}
+    </SwipeSheet>
   );
 }
 

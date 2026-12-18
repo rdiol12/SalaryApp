@@ -70,6 +70,25 @@ export const flatModeTax = (taxable, taxMode) => {
   return taxable * taxMode.rate;
 };
 
+const pctText = (r) => `${Math.round((r || 0) * 1000) / 10}%`;
+
+/**
+ * Short Hebrew description of how a job's income tax is withheld, from the
+ * result of calculateNetSalary. null for a main job (brackets + credit
+ * points), which needs no note.
+ */
+export const describeTaxMode = (stats) => {
+  if (!stats || stats.taxMode === "regular") return null;
+  if (stats.taxMode === "coordinated") {
+    if (stats.coordinationThreshold > 0) {
+      const amount = Math.round(stats.coordinationThreshold).toLocaleString();
+      return `תיאום מס: ${pctText(stats.flatTaxRate)} עד ₪${amount}, ${pctText(stats.coordinationAboveRate)} מעל`;
+    }
+    return `תיאום מס: ${pctText(stats.flatTaxRate)}`;
+  }
+  return `עבודה נוספת: ${pctText(stats.flatTaxRate)} ללא נקודות זיכוי`;
+};
+
 /**
  * Returns a function giving each sick shift its day number in the sick
  * streak. Uses shift.sickDay when the caller worked it out over all shifts

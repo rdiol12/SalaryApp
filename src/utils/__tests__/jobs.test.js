@@ -7,7 +7,7 @@ import {
   calculateAllJobsSummary,
   MAIN_JOB_ID,
 } from "../jobs.js";
-import { calculateNetSalary } from "../calculations.js";
+import { calculateNetSalary, describeTaxMode } from "../calculations.js";
 
 const oldConfig = {
   userName: "רון",
@@ -128,6 +128,8 @@ describe("calculateNetSalary", () => {
     expect(above.tax).toBe(Math.round(24000 * 0.04 + 6000 * 0.31));
     expect(above.coordinationThreshold).toBe(24000);
     expect(above.coordinationAboveRate).toBeCloseTo(0.31);
+    expect(describeTaxMode(above)).toBe("תיאום מס: 4% עד ₪24,000, 31% מעל");
+    expect(describeTaxMode({ ...above, coordinationThreshold: null })).toBe("תיאום מס: 4%");
 
     // Threshold without a rate above it falls back to the single rate.
     const noAbove = calculateNetSalary(

@@ -16,7 +16,7 @@ import {
 } from "react-native";
 import { WebView } from "react-native-webview";
 import { Ionicons } from "@expo/vector-icons";
-import { calculateNetSalary } from "../utils/calculations";
+import { calculateNetSalary, describeTaxMode } from "../utils/calculations";
 import { monthKeyOf, monthKeyLabel } from "../utils/bonuses.js";
 import { exportMonthToExcel } from "../utils/exportUtils";
 import { buildPocketFlowSalaryLink, parseAmount, sendSalaryToPocketFlow } from "../utils/pocketflow.js";
@@ -45,6 +45,7 @@ export default function PayslipModal({
   displayDate,
 }) {
   const stats = calculateNetSalary(shifts, config, monthKeyOf(displayDate));
+  const taxNote = describeTaxMode(stats);
 
   const date = displayDate ? new Date(displayDate) : new Date();
   const month = date.getMonth() + 1;
@@ -259,7 +260,7 @@ export default function PayslipModal({
     </tr>
     <tr>
       <td class="deduction">−₪${fmt(stats.tax)}</td>
-      <td>מס הכנסה</td>
+      <td>מס הכנסה${taxNote ? `<div style="font-size:10px;color:#888">${taxNote}</div>` : ""}</td>
     </tr>
     <tr>
       <td class="deduction">−₪${fmt(stats.nationalInsurance)}</td>
@@ -505,7 +506,7 @@ export default function PayslipModal({
             total={`−₪${fmt(totalDeductions)}`}
             totalColor={T.red}
           >
-            <DeductionRow label="מס הכנסה" amount={stats.tax} />
+            <DeductionRow label="מס הכנסה" note={taxNote} amount={stats.tax} />
             <DeductionRow label="ביטוח לאומי" amount={stats.nationalInsurance} />
             <DeductionRow label="מס בריאות" amount={stats.healthTax} />
             <DeductionRow
@@ -714,9 +715,12 @@ const TableRow = ({ label, qty, rate, amount }) => (
   </View>
 );
 
-const DeductionRow = ({ label, amount }) => (
+const DeductionRow = ({ label, note, amount }) => (
   <View style={styles.tableRow}>
-    <Text style={[styles.tableCell, styles.cellDescFull]}>{label}</Text>
+    <View style={styles.deductionDesc}>
+      <Text style={styles.deductionLabel}>{label}</Text>
+      {note ? <Text style={styles.deductionNote}>{note}</Text> : null}
+    </View>
     <Text style={[styles.tableCell, styles.cellAmountFull, styles.deductionAmount]}>
       −₪{fmt(amount)}
     </Text>
@@ -905,6 +909,9 @@ const styles = StyleSheet.create({
   rateText: { color: T.textSecondary, fontSize: 11, textAlign: "center" },
   qtyText: { color: T.textSecondary, fontSize: 11, textAlign: "center" },
   deductionAmount: { color: T.red, fontSize: 12, fontWeight: "700" },
+  deductionDesc: { flex: 3, paddingHorizontal: 6, paddingVertical: 6 },
+  deductionLabel: { color: T.text, fontSize: 12, textAlign: "right" },
+  deductionNote: { color: T.textSecondary, fontSize: 10, textAlign: "right", marginTop: 2 },
 
   // Employer contributions
   employerRow: {

@@ -19,9 +19,10 @@ jobs:
           node-version: 20
 
       - name: Install dependencies
-        run: |
-          npm install
-          npm install -g expo-cli
+        # npm ci installs exactly what package-lock.json lists. `npx expo`
+        # uses the CLI bundled with the expo package; the old global
+        # expo-cli is deprecated and only added warnings.
+        run: npm ci --no-audit --no-fund
       # Every build gets its own build number, so iOS (and the widget
       # gallery) treats an install as an update instead of keeping what it
       # cached for "build 1".
@@ -120,9 +121,10 @@ jobs:
           packages: 'platform-tools'
 
       - name: Install dependencies
-        run: |
-          npm install
-          npm install -g expo-cli
+        # npm ci installs exactly what package-lock.json lists. `npx expo`
+        # uses the CLI bundled with the expo package; the old global
+        # expo-cli is deprecated and only added warnings.
+        run: npm ci --no-audit --no-fund
 
       - name: Generate Android folder
         run: npx expo prebuild --platform android --no-install

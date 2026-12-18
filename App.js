@@ -389,7 +389,9 @@ export default function App() {
     <SafeAreaProvider>
       <GestureHandlerRootView style={styles.root}>
         <BottomSheetModalProvider>
-          <SafeAreaView style={styles.container}>
+          {/* Not flattened away (Android), so the floating tab bar's zIndex
+              stays inside this view and the bottom sheets draw above it. */}
+          <SafeAreaView style={styles.container} collapsable={false}>
             <StatusBar style="light" />
 
             <Header

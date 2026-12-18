@@ -1,4 +1,5 @@
 ﻿import React, { useState, useEffect, useMemo, useRef } from "react";
+import useModalSheet from "../hooks/useModalSheet.js";
 import {
   View,
   Text,
@@ -61,7 +62,7 @@ export default function AddShiftModal({
   const [attachedFile, setAttachedFile] = useState(null);
   const [showPicker, setShowPicker] = useState({ field: null, visible: false });
   const isIOS = Platform.OS === "ios";
-  const sheetRef = useRef(null);
+  const sheet = useModalSheet(visible, onClose);
   const { scrollProps, keyboardHeight, revealField } = useSheetKeyboard();
   const notesRef = useRef(null);
   const snapPoints = useMemo(() => ["88%"], []);
@@ -81,11 +82,6 @@ export default function AddShiftModal({
     setAttachedFile(null);
     setInternalDate(date ? parseDateLocal(date) : new Date());
   }, [visible, date]);
-
-  useEffect(() => {
-    if (visible) sheetRef.current?.present();
-    else sheetRef.current?.dismiss();
-  }, [visible]);
 
   const handleTimeChange = (event, selectedDate) => {
     if (Platform.OS === "android") {
@@ -183,11 +179,10 @@ export default function AddShiftModal({
 
   return (
     <BottomSheetModal
-      ref={sheetRef}
+      {...sheet}
       snapPoints={snapPoints}
       // bottom-sheet v5 sizes to content by default; keep the fixed height.
       enableDynamicSizing={false}
-      onDismiss={onClose}
       backgroundStyle={styles.sheetBackground}
       handleIndicatorStyle={styles.sheetHandle}
       keyboardBehavior="extend"

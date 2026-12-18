@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
+import useModalSheet from "../hooks/useModalSheet.js";
 import {
   View,
   Text,
@@ -81,7 +82,7 @@ export default function ShiftDetailsModal({
   const [pdfViewerUri, setPdfViewerUri] = useState(null);
 
   const isIOS = Platform.OS === "ios";
-  const sheetRef = useRef(null);
+  const sheet = useModalSheet(visible, onClose);
   const { scrollProps, keyboardHeight, revealField } = useSheetKeyboard();
   const notesRef = useRef(null);
   const snapPoints = useMemo(() => ["92%"], []);
@@ -160,11 +161,6 @@ export default function ShiftDetailsModal({
     }
     setLocalDate(date ? parseDateLocal(date) : new Date());
   }, [visible, existingData, date]);
-
-  useEffect(() => {
-    if (visible) sheetRef.current?.present();
-    else sheetRef.current?.dismiss();
-  }, [visible]);
 
   const handleSave = () => {
     const totalHours = isTimedShift(shift.type)
@@ -313,11 +309,10 @@ export default function ShiftDetailsModal({
   return (
     <>
     <BottomSheetModal
-      ref={sheetRef}
+      {...sheet}
       snapPoints={snapPoints}
       // bottom-sheet v5 sizes to content by default; keep the fixed height.
       enableDynamicSizing={false}
-      onDismiss={onClose}
       backgroundStyle={styles.sheetBackground}
       handleIndicatorStyle={styles.sheetHandle}
       keyboardBehavior="extend"

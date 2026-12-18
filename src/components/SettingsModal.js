@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
+import useModalSheet from "../hooks/useModalSheet.js";
 import {
   View,
   Text,
@@ -50,7 +51,7 @@ export default function SettingsModal({
   onRestore,
   backupPayload,
 }) {
-  const sheetRef = useRef(null);
+  const sheet = useModalSheet(visible, onClose);
   const snapPoints = useMemo(() => ["95%"], []);
   // The whole config (all jobs) is edited; the pay sections below show the
   // job chosen in "העבודות שלי".
@@ -61,9 +62,6 @@ export default function SettingsModal({
     if (visible) {
       setLocalFull(fullConfig);
       setEditingJobId(fullConfig.activeJobId);
-      sheetRef.current?.present();
-    } else {
-      sheetRef.current?.dismiss();
     }
   }, [visible, fullConfig]);
 
@@ -165,11 +163,10 @@ export default function SettingsModal({
 
   return (
     <BottomSheetModal
-      ref={sheetRef}
+      {...sheet}
       snapPoints={snapPoints}
       // bottom-sheet v5 sizes to content by default; keep the fixed height.
       enableDynamicSizing={false}
-      onDismiss={onClose}
       backgroundStyle={styles.sheetBackground}
       handleIndicatorStyle={styles.sheetHandle}
       keyboardBehavior="interactive"

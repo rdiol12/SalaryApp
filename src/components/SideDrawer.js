@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -6,13 +6,10 @@ import {
   TouchableOpacity,
   Dimensions,
   Pressable,
+  Animated,
+  Easing,
+  I18nManager,
 } from "react-native";
-import Animated, {
-  FadeIn,
-  FadeOut,
-  SlideInLeft,
-  SlideOutLeft,
-} from "react-native-reanimated";
 import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
@@ -30,6 +27,39 @@ export default function SideDrawer({
   config,
   shifts,
 }) {
+  // Open/close with React Native's own Animated (native driver) rather than
+  // Reanimated layout animations: after the Expo 58 / Reanimated 4 upgrade
+  // the entering/exiting animations looked wrong and the items stopped
+  // receiving taps. The layer stays mounted until the slide-out finishes.
+  const [mounted, setMounted] = useState(isOpen);
+  const progress = useRef(new Animated.Value(isOpen ? 1 : 0)).current;
+
+  useEffect(() => {
+    if (isOpen) {
+      setMounted(true);
+      Animated.timing(progress, {
+        toValue: 1,
+        duration: 260,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }).start();
+    } else {
+      Animated.timing(progress, {
+        toValue: 0,
+        duration: 200,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: true,
+      }).start(({ finished }) => finished && setMounted(false));
+    }
+  }, [isOpen]);
+
+  // The drawer sits at the start edge; slide it out past that edge.
+  const offscreen = (I18nManager.isRTL ? 1 : -1) * DRAWER_WIDTH;
+  const translateX = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [offscreen, 0],
+  });
+
   const triggerHaptic = () => {
     try {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -61,31 +91,27 @@ export default function SideDrawer({
   return (
     // Above the bottom tab bar (zIndex 1000), which otherwise covered the
     // bottom of the menu.
-    // The layer stays mounted while closed, so the backdrop and the drawer
-    // can play their exiting animations (unmounting the whole layer made the
-    // menu vanish at once instead of sliding out).
     <View
       style={[StyleSheet.absoluteFill, styles.layer]}
       pointerEvents={isOpen ? "box-none" : "none"}
     >
-      {isOpen && (
+      {mounted && (
       <>
       {/* Backdrop */}
-      <Animated.View
-        entering={FadeIn.duration(300)}
-        exiting={FadeOut.duration(200)}
-        style={styles.backdrop}
-      >
+      <Animated.View style={[styles.backdrop, { opacity: progress }]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
       </Animated.View>
 
       {/* Drawer Content */}
       <Animated.View
-        entering={SlideInLeft.springify().damping(22).stiffness(120)}
-        exiting={SlideOutLeft.duration(250)}
-        style={[styles.drawer, T.shadows.lg]}
+        style={[styles.drawer, T.shadows.lg, { transform: [{ translateX }] }]}
       >
-        <BlurView intensity={95} tint="light" style={StyleSheet.absoluteFill} />
+        <BlurView
+          intensity={95}
+          tint="light"
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none"
+        />
 
         <LinearGradient
           colors={["rgba(255,255,255,0.7)", "rgba(255,255,255,0.4)"]}

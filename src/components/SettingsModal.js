@@ -96,6 +96,12 @@ export default function SettingsModal({
             out[j.id] = "סכום התיאום חייב להיות מספר חיובי";
             return;
           }
+          // A monthly gross below ₪1,000 is almost surely typed in thousands
+          // ("24" for 24,000), which taxes nearly all pay at the higher rate.
+          if (threshold > 0 && threshold < 1000) {
+            out[j.id] = "הזן את הסכום המלא בשקלים, למשל 24000 (לא 24)";
+            return;
+          }
           const above = Number(j.coordinationAboveRate);
           if (
             threshold > 0 &&
@@ -103,6 +109,11 @@ export default function SettingsModal({
               !Number.isFinite(above) || above < 0 || above > 50)
           ) {
             out[j.id] = "שיעור מס מעל הסכום: 0-50%";
+            return;
+          }
+          const startMonth = Number(j.coordinationStartMonth ?? 1);
+          if (threshold > 0 && !(Number.isInteger(startMonth) && startMonth >= 1 && startMonth <= 12)) {
+            out[j.id] = "חודש תחילת התיאום: 1-12";
             return;
           }
         }

@@ -7,7 +7,11 @@ import {
   calculateAllJobsSummary,
   MAIN_JOB_ID,
 } from "../jobs.js";
-import { calculateNetSalary, describeTaxMode } from "../calculations.js";
+import {
+  calculateNetSalary,
+  describeTaxMode,
+  setCoordinationShiftsSource,
+} from "../calculations.js";
 
 const oldConfig = {
   userName: "רון",
@@ -128,7 +132,7 @@ describe("calculateNetSalary", () => {
     expect(above.tax).toBe(Math.round(24000 * 0.04 + 6000 * 0.31));
     expect(above.coordinationThreshold).toBe(24000);
     expect(above.coordinationAboveRate).toBeCloseTo(0.31);
-    expect(describeTaxMode(above)).toBe("תיאום מס: 4% עד ₪24,000, 31% מעל");
+    expect(describeTaxMode(above)).toBe("תיאום מס: 4% עד ₪24,000 מצטבר, 31% מעל");
     expect(describeTaxMode({ ...above, coordinationThreshold: null })).toBe("תיאום מס: 4%");
 
     // Threshold without a rate above it falls back to the single rate.
@@ -139,12 +143,55 @@ describe("calculateNetSalary", () => {
     expect(noAbove.tax).toBe(Math.round(30000 * 0.04));
   });
 
+  test("stepped coordination threshold accumulates from the start month", () => {
+    const cfg = {
+      ...getJobConfig(migrateConfig(oldConfig)),
+      travelDaily: "0",
+      pensionRate: "0",
+      isPrimaryJob: false,
+      taxCoordination: true,
+      coordinatedTaxRate: "4",
+      coordinationThreshold: "24000",
+      coordinationAboveRate: "31",
+      coordinationStartMonth: "1",
+    };
+    const byMonth = {
+      0: [{ ...workShift("2026-01-05"), earned: 20000 }],
+      1: [{ ...workShift("2026-02-05"), earned: 10000 }],
+      2: [{ ...workShift("2026-03-05"), earned: 5000 }],
+    };
+    setCoordinationShiftsSource((_, m) => byMonth[m] || []);
+    try {
+      const jan = calculateNetSalary(byMonth[0], cfg, "2026-01");
+      expect(jan.tax).toBe(Math.round(20000 * 0.04));
+      // 4,000 left at 4%, the other 6,000 at 31%.
+      const feb = calculateNetSalary(byMonth[1], cfg, "2026-02");
+      expect(feb.coordinationPrior).toBe(20000);
+      expect(feb.tax).toBe(Math.round(4000 * 0.04 + 6000 * 0.31));
+      // Threshold used up: all at 31%.
+      const mar = calculateNetSalary(byMonth[2], cfg, "2026-03");
+      expect(mar.tax).toBe(Math.round(5000 * 0.31));
+
+      // Coordination from February: January is withheld at 47%, and the
+      // count starts again in February.
+      const fromFeb = { ...cfg, coordinationStartMonth: "2" };
+      expect(calculateNetSalary(byMonth[0], fromFeb, "2026-01").taxMode).toBe("secondary");
+      expect(calculateNetSalary(byMonth[1], fromFeb, "2026-02").tax).toBe(Math.round(10000 * 0.04));
+      expect(calculateNetSalary(byMonth[2], fromFeb, "2026-03").tax).toBe(
+        Math.round(5000 * 0.04),
+      );
+    } finally {
+      setCoordinationShiftsSource(null);
+    }
+  });
+
   test("job config carries the coordination threshold fields", () => {
     const full = migrateConfig(oldConfig);
     full.jobs[0] = { ...full.jobs[0], coordinationThreshold: "24000", coordinationAboveRate: "31" };
     const cfg = getJobConfig(full);
     expect(cfg.coordinationThreshold).toBe("24000");
     expect(cfg.coordinationAboveRate).toBe("31");
+    expect(cfg.coordinationStartMonth).toBe("1");
     const back = applyJobConfig(full, cfg);
     expect(back.coordinationThreshold).toBeUndefined();
     expect(back.jobs[0].settings.coordinationThreshold).toBeUndefined();

@@ -6,7 +6,7 @@
  *     userName, creditPoints, monthlyGoal, enabledModules, defaultView, ...
  *     jobs: [
  *       { id, name, isPrimary, taxCoordination, coordinatedTaxRate,
- *         coordinationThreshold, coordinationAboveRate,
+ *         coordinationThreshold, coordinationAboveRate, coordinationStartMonth,
  *         settings: { employmentType, hourlyRate, travelDaily, ... } },
  *     ],
  *     activeJobId,
@@ -125,6 +125,7 @@ export const createJob = ({ name, isPrimary = false, settings = {} } = {}) => ({
   coordinatedTaxRate: "",
   coordinationThreshold: "",
   coordinationAboveRate: "",
+  coordinationStartMonth: "1",
   // A new job counts the calendar month (1st to last day) until the worker
   // picks other dates in settings. The 25–24 default pulled the previous
   // month's last days into a job's month without the worker noticing.
@@ -169,6 +170,7 @@ export const migrateConfig = (config = {}) => {
         coordinatedTaxRate: "",
         coordinationThreshold: "",
         coordinationAboveRate: "",
+        coordinationStartMonth: "1",
         settings: { ...DEFAULT_JOB_SETTINGS, ...pickJobFields(config) },
       },
     ];
@@ -181,6 +183,7 @@ export const migrateConfig = (config = {}) => {
     coordinatedTaxRate: "",
     coordinationThreshold: "",
     coordinationAboveRate: "",
+    coordinationStartMonth: "1",
     ...j,
     name: j.name || `עבודה ${i + 1}`,
     isPrimary: i === primaryIdx,
@@ -217,6 +220,7 @@ export const getJobConfig = (config, jobId = config?.activeJobId) => {
     coordinatedTaxRate: job.coordinatedTaxRate,
     coordinationThreshold: job.coordinationThreshold,
     coordinationAboveRate: job.coordinationAboveRate,
+    coordinationStartMonth: job.coordinationStartMonth,
     hasMultipleJobs: getJobs(config).length > 1,
   };
 };
@@ -229,6 +233,7 @@ const DERIVED_KEYS = [
   "coordinatedTaxRate",
   "coordinationThreshold",
   "coordinationAboveRate",
+  "coordinationStartMonth",
   "hasMultipleJobs",
 ];
 
@@ -281,6 +286,17 @@ export const calculateShiftEarned = (dateStr, data, config, shiftsMap) => {
  * @param {Object} shiftsByJob { [jobId]: { [date]: shift } }
  * @param {Date} displayDate month being viewed
  */
+/**
+ * (jobConfig, monthIndex, year) => that salary month's shifts of the job,
+ * with .earned. Used for the cumulative tax coordination threshold.
+ */
+export const makeMonthShiftsSource = (shiftsByJob) => (jobConfig, month, year) => {
+  const shiftsMap = shiftsByJob?.[jobConfig.jobId] || {};
+  return getFilteredShiftsForMonth(shiftsMap, jobConfig, month, year, (d, s) =>
+    calculateShiftEarned(d, s, jobConfig, shiftsMap),
+  );
+};
+
 export const calculateAllJobsSummary = (config, shiftsByJob, displayDate) => {
   const month = displayDate.getMonth();
   const year = displayDate.getFullYear();

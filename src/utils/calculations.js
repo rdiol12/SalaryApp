@@ -35,8 +35,11 @@ import {
  *    no credit points.
  *  - "coordinated": additional job with a tax coordination (תיאום מס):
  *    flat rate taken from the coordination certificate. Some certificates
- *    are stepped: `rate` up to a monthly income `threshold`, and `aboveRate`
- *    on the part above it (e.g. 4% up to ₪24,000, 31% above).
+ *    are stepped: `rate` until the job's gross, added up from the
+ *    coordination's start month to the end of the tax year, reaches
+ *    `threshold`, and `aboveRate` on everything after that (e.g. 4% on the
+ *    first ₪24,000, 31% above). Months of the year before the coordination
+ *    started are withheld like an additional job without one.
  */
 const validRate = (v) => {
   if (v === "" || v === null || v === undefined) return null;
@@ -44,10 +47,24 @@ const validRate = (v) => {
   return Number.isFinite(n) && n >= 0 && n <= 50 ? n / 100 : null;
 };
 
-export const getTaxMode = (config) => {
+/** Month (1–12) of the tax year the coordination starts in; 1 by default. */
+export const coordinationStartMonth = (config) => {
+  const m = Math.round(Number(config?.coordinationStartMonth));
+  return m >= 1 && m <= 12 ? m : 1;
+};
+
+export const getTaxMode = (config, monthKey = null) => {
   if (config?.isPrimaryJob !== false) return { mode: "regular", rate: null };
   const coordinated = Number(config.coordinatedTaxRate);
-  if (config.taxCoordination && Number.isFinite(coordinated) && coordinated >= 0 && coordinated <= 50) {
+  const month = monthKey ? Number(monthKey.slice(5, 7)) : null;
+  const started = !month || month >= coordinationStartMonth(config);
+  if (
+    config.taxCoordination &&
+    started &&
+    Number.isFinite(coordinated) &&
+    coordinated >= 0 &&
+    coordinated <= 50
+  ) {
     const rate = coordinated / 100;
     const threshold = Number(config.coordinationThreshold);
     const aboveRate = validRate(config.coordinationAboveRate);
@@ -59,15 +76,48 @@ export const getTaxMode = (config) => {
   return { mode: "secondary", rate: SECONDARY_JOB_TAX_RATE };
 };
 
-/** Income tax of a non-regular job (flat, or stepped by the coordination). */
-export const flatModeTax = (taxable, taxMode) => {
+/**
+ * Income tax of a non-regular job (flat, or stepped by the coordination).
+ * `prior` is the job's taxable income already counted toward the
+ * coordination threshold in earlier months of the tax year.
+ */
+export const flatModeTax = (taxable, taxMode, prior = 0) => {
   if (taxMode.threshold > 0 && Number.isFinite(taxMode.aboveRate)) {
+    const remaining = Math.max(0, taxMode.threshold - prior);
     return (
-      Math.min(taxable, taxMode.threshold) * taxMode.rate +
-      Math.max(0, taxable - taxMode.threshold) * taxMode.aboveRate
+      Math.min(taxable, remaining) * taxMode.rate +
+      Math.max(0, taxable - remaining) * taxMode.aboveRate
     );
   }
   return taxable * taxMode.rate;
+};
+
+// Where earlier months' shifts come from, for the cumulative coordination
+// threshold: (jobConfig, monthIndex, year) => that salary month's shifts
+// with .earned. The app sets it from its shifts state (useShifts).
+let monthShiftsSource = null;
+export const setCoordinationShiftsSource = (fn) => {
+  monthShiftsSource = fn;
+};
+
+/**
+ * Taxable income of this job from the coordination's start month up to the
+ * month before `monthKey`, in the same tax year. 0 without a stepped
+ * coordination, a month, or a shifts source.
+ */
+export const coordinationPriorTaxable = (config, monthKey) => {
+  const taxMode = getTaxMode(config, monthKey);
+  if (!(taxMode.threshold > 0) || !monthKey || !monthShiftsSource) return 0;
+  const year = Number(monthKey.slice(0, 4));
+  const month = Number(monthKey.slice(5, 7));
+  let prior = 0;
+  for (let m = coordinationStartMonth(config); m < month; m++) {
+    const key = `${year}-${String(m).padStart(2, "0")}`;
+    const shifts = monthShiftsSource(config, m - 1, year) || [];
+    const stats = calculateNetSalary(shifts, { ...config, coordinationPriorTaxable: prior }, key);
+    prior += stats.taxInfo.taxable;
+  }
+  return prior;
 };
 
 const pctText = (r) => `${Math.round((r || 0) * 1000) / 10}%`;
@@ -82,7 +132,7 @@ export const describeTaxMode = (stats) => {
   if (stats.taxMode === "coordinated") {
     if (stats.coordinationThreshold > 0) {
       const amount = Math.round(stats.coordinationThreshold).toLocaleString();
-      return `תיאום מס: ${pctText(stats.flatTaxRate)} עד ₪${amount}, ${pctText(stats.coordinationAboveRate)} מעל`;
+      return `תיאום מס: ${pctText(stats.flatTaxRate)} עד ₪${amount} מצטבר, ${pctText(stats.coordinationAboveRate)} מעל`;
     }
     return `תיאום מס: ${pctText(stats.flatTaxRate)}`;
   }
@@ -273,8 +323,14 @@ export const calculateNetSalary = (monthlyShifts, config, monthKey = null, proje
 
   // An additional job is taxed at a flat rate and gets no credit points;
   // those are used at the main job.
-  const taxMode = getTaxMode(config);
-  if (taxMode.mode !== "regular") totalTax = flatModeTax(taxable, taxMode);
+  const taxMode = getTaxMode(config, monthKey);
+  const coordinationPrior =
+    taxMode.threshold > 0
+      ? Number.isFinite(config.coordinationPriorTaxable)
+        ? config.coordinationPriorTaxable
+        : coordinationPriorTaxable(config, monthKey)
+      : 0;
+  if (taxMode.mode !== "regular") totalTax = flatModeTax(taxable, taxMode, coordinationPrior);
   const creditPointsUsed = taxMode.mode === "regular" ? creditPoints : 0;
   const taxAfterCredits = Math.max(
     0,
@@ -335,6 +391,10 @@ export const calculateNetSalary = (monthlyShifts, config, monthKey = null, proje
     flatTaxRate: taxMode.rate,
     coordinationThreshold: taxMode.threshold ?? null,
     coordinationAboveRate: taxMode.aboveRate ?? null,
+    coordinationStartMonth: taxMode.threshold > 0 ? coordinationStartMonth(config) : null,
+    // Taxable income counted toward the threshold before / including this month.
+    coordinationPrior: Math.round(coordinationPrior),
+    coordinationUsed: Math.round(coordinationPrior + (taxMode.threshold > 0 ? taxable : 0)),
     creditPointsUsed,
     isGlobal,
     baseSalary: isGlobal ? Math.round(globalInfo.baseSalary) : null,

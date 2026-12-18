@@ -21,13 +21,15 @@ const flatRates = (stats) => {
       footer: "שיעור קבוע על כל ההכנסה מעבודה זו",
     };
   }
-  const above = taxable > threshold;
+  // Counted from the coordination's start month to the end of the year.
+  const used = stats.coordinationUsed ?? taxable;
+  const above = used > threshold;
   return {
     title: `שיעור מס: ${pctText(above ? stats.coordinationAboveRate : stats.flatTaxRate)}${label}`,
-    progress: Math.min(taxable / threshold, 1),
+    progress: Math.min(used / threshold, 1),
     footer: above
-      ? `₪${Math.round(taxable - threshold).toLocaleString()} מעל ₪${Math.round(threshold).toLocaleString()}, ממוסים ב-${pctText(stats.coordinationAboveRate)}`
-      : `עוד ₪${Math.round(threshold - taxable).toLocaleString()} עד ${pctText(stats.coordinationAboveRate)} מס`,
+      ? `הברוטו המצטבר (₪${Math.round(used).toLocaleString()}) עבר את ₪${Math.round(threshold).toLocaleString()}: ${pctText(stats.coordinationAboveRate)} על מה שמעל`
+      : `מצטבר ₪${Math.round(used).toLocaleString()} מתוך ₪${Math.round(threshold).toLocaleString()}. עוד ₪${Math.round(threshold - used).toLocaleString()} עד ${pctText(stats.coordinationAboveRate)} מס`,
   };
 };
 

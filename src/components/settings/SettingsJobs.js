@@ -161,7 +161,7 @@ export default function SettingsJobs({
                               </View>
                             </View>
                             <View style={styles.switchRow}>
-                              <Text style={styles.label}>עד ברוטו חודשי (לא חובה)</Text>
+                              <Text style={styles.label}>עד ברוטו מצטבר (לא חובה)</Text>
                               <View style={styles.pctBox}>
                                 <Text style={styles.suffix}>₪</Text>
                                 <TextInput
@@ -175,6 +175,20 @@ export default function SettingsJobs({
                               </View>
                             </View>
                             {Number(job.coordinationThreshold) > 0 ? (
+                              <>
+                              <View style={styles.switchRow}>
+                                <Text style={styles.label}>חודש תחילת התיאום (1-12)</Text>
+                                <View style={styles.pctBox}>
+                                  <TextInput
+                                    style={styles.pctInput}
+                                    value={String(job.coordinationStartMonth ?? "1")}
+                                    onChangeText={(v) => update(job.id, { coordinationStartMonth: v })}
+                                    keyboardType="number-pad"
+                                    placeholder="1"
+                                    placeholderTextColor={T.textPlaceholder}
+                                  />
+                                </View>
+                              </View>
                               <View style={styles.switchRow}>
                                 <Text style={styles.label}>שיעור מס מעל הסכום</Text>
                                 <View style={styles.pctBox}>
@@ -189,9 +203,13 @@ export default function SettingsJobs({
                                   />
                                 </View>
                               </View>
+                              </>
                             ) : null}
                             <Text style={styles.helper}>
-                              אם באישור כתוב שיעור אחר מעל סכום מסוים, מלא את הסכום ואת השיעור שמעליו.
+                              {Number(job.coordinationThreshold) > 0 &&
+                              String(job.coordinationAboveRate ?? "").trim() !== ""
+                                ? `מס ${job.coordinatedTaxRate || 0}% עד שהברוטו מעבודה זו, מצטבר מחודש ${job.coordinationStartMonth || 1} ועד סוף השנה, מגיע ל-₪${Math.round(Number(job.coordinationThreshold)).toLocaleString()}. אחר כך ${job.coordinationAboveRate}%.`
+                                : "אם באישור כתוב שיעור אחר מעל סכום מסוים, מלא את הסכום המלא בשקלים (למשל 24000) ואת השיעור שמעליו."}
                             </Text>
                           </>
                         ) : (

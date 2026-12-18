@@ -325,6 +325,9 @@ export const calculateAllJobsSummary = (config, shiftsByJob, displayDate) => {
       },
       stats,
       bonuses: Math.round(shiftBonuses + stats.monthlyBonus),
+      // The month's shifts and the job's settings, for the combined charts.
+      shifts: monthly,
+      config: jobConfig,
     };
   });
 
@@ -341,6 +344,9 @@ export const calculateAllJobsSummary = (config, shiftsByJob, displayDate) => {
       net: sum((j) => j.stats.net),
       totalHours: sum((j) => Number(j.stats.totalHours)),
       shiftCount: sum((j) => j.stats.shiftCount),
+      pensionEmployer: sum((j) => j.stats.pensionEmployer),
+      severanceEmployer: sum((j) => j.stats.severanceEmployer),
+      extraEmployer: sum((j) => j.stats.extraEmployerTotal),
     },
   };
 };

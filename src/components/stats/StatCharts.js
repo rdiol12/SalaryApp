@@ -7,9 +7,14 @@ import { parseDateLocal } from "../../utils/shiftFilters.js";
 import { computeTieredBreakdown } from "../../utils/overtimeUtils.js";
 import { getHourlyRate, isGlobalWorker } from "../../utils/employment.js";
 
-export default function StatCharts({ monthlyShifts, config, chartWidth }) {
+/**
+ * `monthlyShifts` may mix jobs (the כל העבודות view): a shift that carries
+ * its own job settings in `_config` uses them for overtime. `hoursOnly`
+ * overrides the weekly chart's choice of hours over pay.
+ */
+export default function StatCharts({ monthlyShifts, config, chartWidth, hoursOnly: hoursOnlyProp }) {
   // Global (monthly salary) job: chart weekly hours, not weekly pay.
-  const hoursOnly = isGlobalWorker(config);
+  const hoursOnly = hoursOnlyProp ?? isGlobalWorker(config);
   const width =
     chartWidth || Math.max(Dimensions.get("window").width - 32, 280);
 
@@ -35,10 +40,11 @@ export default function StatCharts({ monthlyShifts, config, chartWidth }) {
 
       // Compute overtime for this shift using shared utility
       if (shift.type === "עבודה") {
-        const rate = getHourlyRate(config);
+        const shiftConfig = shift._config || config;
+        const rate = getHourlyRate(shiftConfig);
         const percent = shiftPayPercent(shift);
         const hours = Number(shift.totalHours || 0);
-        const breakdown = computeTieredBreakdown(hours, rate, percent, config);
+        const breakdown = computeTieredBreakdown(hours, rate, percent, shiftConfig);
         const overtimeHours = breakdown.reduce(
           (sum, b) => (b.multiplier > 1 ? sum + b.hours : sum),
           0,

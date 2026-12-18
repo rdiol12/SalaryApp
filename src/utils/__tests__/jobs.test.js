@@ -231,6 +231,15 @@ describe("calculateAllJobsSummary", () => {
     expect(s.total.bonuses).toBe(100);
     expect(s.total.net).toBe(s.jobs[0].stats.net + s.jobs[1].stats.net);
     expect(s.total.totalHours).toBe(12);
+    // For the combined charts and employer contributions.
+    expect(s.jobs.map((j) => j.shifts.length)).toEqual([1, 1]);
+    expect(s.jobs[1].config.hourlyRate).toBe("40");
+    expect(s.total.pensionEmployer).toBe(
+      s.jobs[0].stats.pensionEmployer + s.jobs[1].stats.pensionEmployer,
+    );
+    expect(s.total.severanceEmployer).toBe(
+      s.jobs[0].stats.severanceEmployer + s.jobs[1].stats.severanceEmployer,
+    );
   });
 });
 

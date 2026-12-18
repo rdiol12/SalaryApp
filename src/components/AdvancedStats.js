@@ -57,6 +57,25 @@ export default function AdvancedStats({
         : null,
     [allJobs, fullConfig, shiftsByJob, displayDate],
   );
+  // The previous month of every job together, for the comparison card.
+  const prevAllSummary = React.useMemo(() => {
+    if (!allSummary) return null;
+    const d = new Date(displayDate);
+    d.setDate(1);
+    d.setMonth(d.getMonth() - 1);
+    const prev = calculateAllJobsSummary(fullConfig, shiftsByJob, d);
+    return prev.total.shiftCount > 0 ? prev.total : null;
+  }, [allSummary, fullConfig, shiftsByJob, displayDate]);
+  // Every job's shifts of the month, each with its own job's settings.
+  const allJobsShifts = React.useMemo(
+    () =>
+      allSummary
+        ? allSummary.jobs.flatMap((j) =>
+            j.shifts.map((shift) => ({ ...shift, _config: j.config })),
+          )
+        : [],
+    [allSummary],
+  );
   const stats = React.useMemo(
     () => calculateNetSalary(monthlyShifts, config, monthKeyOf(displayDate)),
     [monthlyShifts, config, displayDate],
@@ -125,6 +144,10 @@ export default function AdvancedStats({
   // "כל העבודות" chip: one card with what reaches the bank from every job.
   if (allSummary) {
     const { total } = allSummary;
+    // The monthly goal is one setting for the whole app: here it is
+    // measured against what every job pays together.
+    const allGoal = Number(fullConfig?.monthlyGoal ?? config.monthlyGoal) || 0;
+    const allRemaining = Math.max(allGoal - total.net, 0);
     return (
       <ScrollView style={styles.container} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: bottomPad }}>
         <Text style={styles.headerTitle}>סיכום כל העבודות</Text>
@@ -163,6 +186,79 @@ export default function AdvancedStats({
           shiftsByJob={shiftsByJob}
           displayDate={displayDate}
         />
+
+        {prevAllSummary && (
+          <Animated.View
+            entering={FadeInUp.delay(200).duration(600)}
+            style={styles.section}
+          >
+            <ComparisonInsight current={total} previous={prevAllSummary} />
+          </Animated.View>
+        )}
+
+        <Animated.View
+          entering={FadeInUp.delay(300).duration(600)}
+          style={[styles.section, T.shadows.sm]}
+        >
+          <View style={styles.sectionHeader}>
+            <Ionicons name="flag-outline" size={16} color={T.textSecondary} />
+            <Text style={styles.sectionTitle}>יעד חודשי · כל העבודות</Text>
+          </View>
+          <GoalProgressBar current={total.net} goal={allGoal} />
+          <View style={styles.goalRow}>
+            <Text style={styles.goalText}>נותרו</Text>
+            <Text style={styles.goalValue}>₪{safeLocale(allRemaining)}</Text>
+          </View>
+          <View style={styles.goalRowSecondary}>
+            <Text style={styles.goalMeta}>ימים נותרו: {daysLeft}</Text>
+            <Text style={styles.goalMeta}>
+              נדרש ליום: ₪{safeLocale(daysLeft > 0 ? Math.ceil(allRemaining / daysLeft) : 0)}
+            </Text>
+          </View>
+        </Animated.View>
+
+        {allJobsShifts.length > 0 && (
+          <View style={[styles.section, { overflow: "hidden" }]}>
+            <View style={styles.sectionHeader}>
+              <Ionicons name="pulse-outline" size={16} color={T.textSecondary} />
+              <Text style={styles.sectionTitle}>גרפים חודשיים · כל העבודות</Text>
+            </View>
+            <StatCharts
+              monthlyShifts={allJobsShifts}
+              config={config}
+              chartWidth={chartWidth}
+              hoursOnly={allSummary.jobs.some((j) => isGlobalWorker(j.config))}
+            />
+          </View>
+        )}
+
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Ionicons name="shield-checkmark-outline" size={16} color={T.accent} />
+            <Text style={[styles.sectionTitle, { color: T.accent }]}>
+              הפרשות מעסיק · כל העבודות
+            </Text>
+          </View>
+          {allSummary.jobs.map((j) => (
+            <DetailRow
+              key={j.id}
+              label={j.name}
+              value={`₪${safeLocale(
+                j.stats.pensionEmployer +
+                  j.stats.severanceEmployer +
+                  (j.stats.extraEmployerTotal || 0),
+              )}`}
+              color={T.accent}
+            />
+          ))}
+          <View style={[styles.divider, { backgroundColor: T.accentLight }]} />
+          <DetailRow
+            label="סה״כ הפרשות סוציאליות"
+            value={`₪${safeLocale(total.pensionEmployer + total.severanceEmployer + total.extraEmployer)}`}
+            color={T.accent}
+            isBold
+          />
+        </View>
       </ScrollView>
     );
   }

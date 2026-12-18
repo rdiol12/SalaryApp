@@ -10,12 +10,11 @@ Pod::Spec.new do |s|
   s.license        = package['license']
   s.author         = package['author']
   s.homepage       = package['homepage']
-  s.platform       = :ios, '13.4'
+  s.platform       = :ios, '16.4'
   s.swift_version  = '5.4'
   s.source         = { git: 'https://github.com/rdiol12/SalaryApp.git' }
   s.static_framework = true
-  # WidgetKit exists from iOS 14; the app still runs on 13.4.
-  s.weak_frameworks = 'WidgetKit'
+  s.frameworks     = 'WidgetKit'
 
   s.dependency 'ExpoModulesCore'
 

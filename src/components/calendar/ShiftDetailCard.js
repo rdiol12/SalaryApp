@@ -2,7 +2,7 @@ import React from "react";
 import { shiftPayPercent } from "../../utils/shiftUtils.js";
 import { View, Text, StyleSheet, TouchableOpacity, Alert } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
-import { Swipeable } from "react-native-gesture-handler";
+import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import { darkTheme as T } from "../../constants/theme.js";

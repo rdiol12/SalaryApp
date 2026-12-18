@@ -12,7 +12,8 @@ const setHandler = () => {
   // Show alerts even while the app is open.
   Notifications.setNotificationHandler({
     handleNotification: async () => ({
-      shouldShowAlert: true,
+      shouldShowBanner: true,
+      shouldShowList: true,
       shouldPlaySound: true,
       shouldSetBadge: false,
     }),
@@ -86,7 +87,11 @@ export async function scheduleAt(id, date, title, body) {
     await Notifications.scheduleNotificationAsync({
       identifier: id,
       content: { title, body, sound: true },
-      trigger: { date, channelId: "default" },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.DATE,
+        date,
+        channelId: "default",
+      },
     });
   } catch (e) {
     console.warn("Scheduling notification failed", e);

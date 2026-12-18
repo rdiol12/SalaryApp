@@ -416,7 +416,7 @@ export default function AdvancedStats({
             />
           ))}
 
-        <TaxBracketVisualizer taxInfo={stats.taxInfo} />
+        <TaxBracketVisualizer taxInfo={stats.taxInfo} stats={stats} />
 
         <TouchableOpacity
           style={styles.fullPayslipBtn}

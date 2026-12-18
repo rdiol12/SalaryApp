@@ -3,8 +3,54 @@ import { View, Text, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { darkTheme as T } from "../../constants/theme.js";
 
-export default function TaxBracketVisualizer({ taxInfo }) {
+/**
+ * Where this month's income sits in the job's tax rates. A main job uses the
+ * regular brackets. An additional job is withheld at a flat rate, or at the
+ * tax coordination's rates (one rate up to a monthly amount, another above).
+ */
+const pctText = (r) => `${Math.round((r || 0) * 1000) / 10}%`;
+
+const flatRates = (stats) => {
+  const taxable = stats.taxInfo.taxable;
+  const label = stats.taxMode === "coordinated" ? " (תיאום מס)" : " (עבודה נוספת)";
+  const threshold = stats.coordinationThreshold;
+  if (!(threshold > 0)) {
+    return {
+      title: `שיעור מס: ${pctText(stats.flatTaxRate)}${label}`,
+      progress: 1,
+      footer: "שיעור קבוע על כל ההכנסה מעבודה זו",
+    };
+  }
+  const above = taxable > threshold;
+  return {
+    title: `שיעור מס: ${pctText(above ? stats.coordinationAboveRate : stats.flatTaxRate)}${label}`,
+    progress: Math.min(taxable / threshold, 1),
+    footer: above
+      ? `₪${Math.round(taxable - threshold).toLocaleString()} מעל ₪${Math.round(threshold).toLocaleString()}, ממוסים ב-${pctText(stats.coordinationAboveRate)}`
+      : `עוד ₪${Math.round(threshold - taxable).toLocaleString()} עד ${pctText(stats.coordinationAboveRate)} מס`,
+  };
+};
+
+export default function TaxBracketVisualizer({ taxInfo, stats }) {
   if (!taxInfo || !taxInfo.taxable) return null;
+
+  if (stats && stats.taxMode && stats.taxMode !== "regular") {
+    const { title, progress, footer } = flatRates(stats);
+    return (
+      <View style={styles.container}>
+        <View style={styles.header}>
+          <Ionicons name="receipt-outline" size={16} color={T.textSecondary} />
+          <Text style={styles.title}>{title}</Text>
+        </View>
+        <View style={styles.progressTrack}>
+          <View style={[styles.progressBar, { width: `${progress * 100}%` }]} />
+        </View>
+        <View style={styles.footer}>
+          <Text style={styles.footerText}>{footer}</Text>
+        </View>
+      </View>
+    );
+  }
 
   const { taxable, currentBracketIndex, nextBracketLimit, brackets } = taxInfo;
   const currentBracket =

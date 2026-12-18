@@ -6,15 +6,43 @@ import {
   FlatList,
   TouchableOpacity,
   Alert,
-  Animated as RNAnimated,
   Platform,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Animated, { FadeInDown } from "react-native-reanimated";
-import { Swipeable } from "react-native-gesture-handler";
+import Animated, {
+  FadeInDown,
+  interpolate,
+  Extrapolation,
+  useAnimatedStyle,
+} from "react-native-reanimated";
+import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 import { Ionicons } from "@expo/vector-icons";
 import { darkTheme as T } from "../constants/theme.js";
 import { parseDateLocal } from "../utils/shiftFilters.js";
+
+/** Delete button behind a row; slides in with the swipe. */
+function DeleteAction({ dragX, onPress }) {
+  const style = useAnimatedStyle(() => ({
+    transform: [
+      {
+        translateX: interpolate(
+          dragX.value,
+          [-100, 0],
+          [0, 100],
+          Extrapolation.CLAMP,
+        ),
+      },
+    ],
+  }));
+  return (
+    <TouchableOpacity style={styles.deleteButton} onPress={onPress}>
+      <Animated.View style={[styles.deleteInner, style]}>
+        <Ionicons name="trash-outline" size={20} color="#fff" />
+        <Text style={styles.deleteText}>מחיקה</Text>
+      </Animated.View>
+    </TouchableOpacity>
+  );
+}
 
 const TYPE_STYLES = {
   עבודה: { color: T.accent, strip: T.accent },
@@ -38,36 +66,21 @@ export default function ListView({
     .reduce((sum, s) => sum + Number(s.totalHours || 0), 0);
   const insets = useSafeAreaInsets();
   const bottomPad = (Platform.OS === "ios" ? insets.bottom || 20 : 20) + 68;
-  const renderRightActions = (progress, dragX, date) => {
-    const trans = dragX.interpolate({
-      inputRange: [-100, 0],
-      outputRange: [0, 100],
-      extrapolate: "clamp",
-    });
-
-    return (
-      <TouchableOpacity
-        style={styles.deleteButton}
-        onPress={() => {
-          Alert.alert("מחיקה", "האם למחוק משמרת זו?", [
-            { text: "ביטול", style: "cancel" },
-            {
-              text: "מחק",
-              style: "destructive",
-              onPress: () => onDelete(date),
-            },
-          ]);
-        }}
-      >
-        <RNAnimated.View
-          style={[styles.deleteInner, { transform: [{ translateX: trans }] }]}
-        >
-          <Ionicons name="trash-outline" size={20} color="#fff" />
-          <Text style={styles.deleteText}>מחיקה</Text>
-        </RNAnimated.View>
-      </TouchableOpacity>
-    );
-  };
+  const renderRightActions = (progress, dragX, date) => (
+    <DeleteAction
+      dragX={dragX}
+      onPress={() => {
+        Alert.alert("מחיקה", "האם למחוק משמרת זו?", [
+          { text: "ביטול", style: "cancel" },
+          {
+            text: "מחק",
+            style: "destructive",
+            onPress: () => onDelete(date),
+          },
+        ]);
+      }}
+    />
+  );
 
   const formatDate = (dateStr) => {
     const parts = (dateStr || "").split("-");

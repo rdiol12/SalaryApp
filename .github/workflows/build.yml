@@ -11,12 +11,12 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Install dependencies
         # npm ci installs exactly what package-lock.json lists. `npx expo`
@@ -43,11 +43,10 @@ jobs:
         run: |
           rm -rf ios/Pods ios/Podfile.lock build dist
           mkdir -p dist
-      - name: Patch Podfile & Install CocoaPods
+      # The deployment target (16.4) comes from expo-build-properties in
+      # app.json, so the Podfile needs no patching.
+      - name: Install CocoaPods
         run: |
-          if [ -f ios/Podfile ]; then
-            sed -i '' "s/platform :ios, .*/platform :ios, '13.4'/g" ios/Podfile
-          fi
           cd ios
           pod install --repo-update
           cd ..
@@ -90,7 +89,7 @@ jobs:
           cp -R "$APP_PATH" dist/Payload/
           python3 scripts/pack_ipa.py dist dist/SalaryApp.ipa
       - name: Upload IPA
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: SalaryApp-iOS
           path: dist/SalaryApp.ipa
@@ -100,21 +99,21 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Setup Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: 'temurin'
           java-version: '17'
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
         with:
           # The default also installs the legacy "tools" package, which no
           # longer exists in cmdline-tools 16+ and makes sdkmanager exit 1.
@@ -128,41 +127,6 @@ jobs:
 
       - name: Generate Android folder
         run: npx expo prebuild --platform android --no-install
-
-      - name: Fix Expo modules for AGP 8 compatibility
-        run: |
-          # 1. Fix expo-modules-core: "from components.release" fails on AGP 8
-          #    The previous patch used Kotlin syntax (return@afterEvaluate) in a Groovy file.
-          #    Use try-catch which is valid Groovy.
-          python3 - <<'PYEOF'
-          import glob
-          files = glob.glob('node_modules/expo-modules-core/android/**/*.gradle', recursive=True)
-          for f in files:
-              with open(f, 'r') as fh:
-                  content = fh.read()
-              if 'from components.release' in content:
-                  patched = content.replace(
-                      'from components.release',
-                      'try { from components.release } catch (Exception e) { logger.warn("Skipped components.release: " + e.message) }'
-                  )
-                  with open(f, 'w') as fh:
-                      fh.write(patched)
-                  print(f"Patched components.release: {f}")
-          PYEOF
-
-          # 2. Force compileSdkVersion for all library subprojects that lack it.
-          #    expo-build-properties only sets it for the app module, not library modules.
-          #    Use plugins.withId callback (fires at plugin apply time, avoids afterEvaluate timing issues).
-          cat >> android/build.gradle << 'GRADLE'
-
-          subprojects { sub ->
-              sub.plugins.withId("com.android.library") {
-                  sub.android {
-                      compileSdkVersion rootProject.ext.has("compileSdkVersion") ? rootProject.ext.compileSdkVersion : 34
-                  }
-              }
-          }
-          GRADLE
 
       - name: Make gradlew executable
         run: chmod +x android/gradlew
@@ -178,7 +142,7 @@ jobs:
           cp "$APK_PATH" dist/SalaryApp.apk
 
       - name: Upload APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: SalaryApp-Android
           path: dist/SalaryApp.apk
@@ -192,16 +156,16 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Download iOS artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: SalaryApp-iOS
           path: release-assets
 
       - name: Download Android artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: SalaryApp-Android
           path: release-assets
@@ -214,7 +178,7 @@ jobs:
           echo "tag=v${VERSION}-build.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.version.outputs.tag }}
           name: "SalaryPro ${{ steps.version.outputs.tag }}"

@@ -30,8 +30,6 @@ export default function SideDrawer({
   config,
   shifts,
 }) {
-  if (!isOpen) return null;
-
   const triggerHaptic = () => {
     try {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -63,7 +61,15 @@ export default function SideDrawer({
   return (
     // Above the bottom tab bar (zIndex 1000), which otherwise covered the
     // bottom of the menu.
-    <View style={[StyleSheet.absoluteFill, styles.layer]} pointerEvents="box-none">
+    // The layer stays mounted while closed, so the backdrop and the drawer
+    // can play their exiting animations (unmounting the whole layer made the
+    // menu vanish at once instead of sliding out).
+    <View
+      style={[StyleSheet.absoluteFill, styles.layer]}
+      pointerEvents={isOpen ? "box-none" : "none"}
+    >
+      {isOpen && (
+      <>
       {/* Backdrop */}
       <Animated.View
         entering={FadeIn.duration(300)}
@@ -204,6 +210,8 @@ export default function SideDrawer({
           </View>
         </LinearGradient>
       </Animated.View>
+      </>
+      )}
     </View>
   );
 }

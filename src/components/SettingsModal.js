@@ -167,6 +167,8 @@ export default function SettingsModal({
     <BottomSheetModal
       ref={sheetRef}
       snapPoints={snapPoints}
+      // bottom-sheet v5 sizes to content by default; keep the fixed height.
+      enableDynamicSizing={false}
       onDismiss={onClose}
       backgroundStyle={styles.sheetBackground}
       handleIndicatorStyle={styles.sheetHandle}

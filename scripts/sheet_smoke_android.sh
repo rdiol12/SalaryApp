@@ -11,7 +11,7 @@ adb logcat -c
 adb logcat -v time ReactNativeJS:V ReactNative:V AndroidRuntime:E '*:S' > smoke/log.txt &
 LOGPID=$!
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
-for t in $(seq 1 17); do
+for t in $(seq 1 18); do
   sleep 3
   adb exec-out screencap -p > "smoke/t$(printf %02d $t).png" || true
 done

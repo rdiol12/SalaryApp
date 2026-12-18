@@ -60,7 +60,6 @@ import useWidgetSync from "./src/hooks/useWidgetSync.js";
 import useWidgetLinks from "./src/hooks/useWidgetLinks.js";
 import OnboardingScreen from "./src/screens/OnboardingScreen.js";
 import { SHEET_SMOKE, smokeLog, SmokeOverlay } from "./src/debug/sheetSmoke.js";
-import SmokeProbeSheet from "./src/debug/SmokeProbeSheet.js";
 import AuthScreen from "./src/components/AuthScreen.js";
 import JobSwitcher from "./src/components/JobSwitcher.js";
 import { MAIN_JOB_ID, getJobs } from "./src/utils/jobs.js";
@@ -372,23 +371,19 @@ export default function App() {
   useEffect(() => {
     if (!SHEET_SMOKE || !settingsLoaded || onboardingDone !== true) return;
     smokeLog("app ready, opening settings in 4s");
+    const step = (ms, label, patch) =>
+      setTimeout(() => {
+        smokeLog(label);
+        setModals((m) => ({ ...m, ...patch }));
+      }, ms);
     const t = [
-      setTimeout(() => {
-        smokeLog("setModals settings:true");
-        setModals((m) => ({ ...m, settings: true }));
-      }, 4000),
-      setTimeout(() => {
-        smokeLog("setModals settings:false");
-        setModals((m) => ({ ...m, settings: false }));
-      }, 14000),
-      setTimeout(() => {
-        smokeLog("setModals add:true");
-        setModals((m) => ({ ...m, add: true }));
-      }, 18000),
-      setTimeout(() => {
-        smokeLog("setModals add:false");
-        setModals((m) => ({ ...m, add: false }));
-      }, 24000),
+      step(4000, "open settings", { settings: true }),
+      step(12000, "close settings", { settings: false }),
+      step(16000, "reopen settings", { settings: true }),
+      step(23000, "close settings", { settings: false }),
+      step(27000, "open shift details", { add: true }),
+      step(35000, "close shift details", { add: false }),
+      step(39000, "open quick add", { quickAdd: true }),
     ];
     return () => t.forEach(clearTimeout);
   }, [settingsLoaded, onboardingDone]);
@@ -664,7 +659,6 @@ export default function App() {
               }}
             />
           </SafeAreaView>
-          <SmokeProbeSheet />
         </BottomSheetModalProvider>
         {appLockOn && locked && (
           <AuthScreen isEnabled onAuthenticated={() => setLocked(false)} />

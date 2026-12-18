@@ -9,7 +9,7 @@ jobs:
   # TEMPORARY: diagnoses the gorhom sheets that do not open since Expo 58.
   # Runs only when a branch build is dispatched; remove before merging.
   sheet-smoke:
-    if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+    if: false
     # macos-latest (arm64) had no free runners; the Intel image is separate.
     runs-on: macos-15-intel
     env:

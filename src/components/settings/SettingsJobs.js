@@ -145,20 +145,55 @@ export default function SettingsJobs({
                           />
                         </View>
                         {job.taxCoordination ? (
-                          <View style={styles.switchRow}>
-                            <Text style={styles.label}>שיעור מס מהאישור</Text>
-                            <View style={styles.pctBox}>
-                              <Text style={styles.suffix}>%</Text>
-                              <TextInput
-                                style={styles.pctInput}
-                                value={String(job.coordinatedTaxRate ?? "")}
-                                onChangeText={(v) => update(job.id, { coordinatedTaxRate: v })}
-                                keyboardType="decimal-pad"
-                                placeholder="10"
-                                placeholderTextColor={T.textPlaceholder}
-                              />
+                          <>
+                            <View style={styles.switchRow}>
+                              <Text style={styles.label}>שיעור מס מהאישור</Text>
+                              <View style={styles.pctBox}>
+                                <Text style={styles.suffix}>%</Text>
+                                <TextInput
+                                  style={styles.pctInput}
+                                  value={String(job.coordinatedTaxRate ?? "")}
+                                  onChangeText={(v) => update(job.id, { coordinatedTaxRate: v })}
+                                  keyboardType="decimal-pad"
+                                  placeholder="10"
+                                  placeholderTextColor={T.textPlaceholder}
+                                />
+                              </View>
                             </View>
-                          </View>
+                            <View style={styles.switchRow}>
+                              <Text style={styles.label}>עד ברוטו חודשי (לא חובה)</Text>
+                              <View style={styles.pctBox}>
+                                <Text style={styles.suffix}>₪</Text>
+                                <TextInput
+                                  style={styles.pctInput}
+                                  value={String(job.coordinationThreshold ?? "")}
+                                  onChangeText={(v) => update(job.id, { coordinationThreshold: v })}
+                                  keyboardType="decimal-pad"
+                                  placeholder="24000"
+                                  placeholderTextColor={T.textPlaceholder}
+                                />
+                              </View>
+                            </View>
+                            {Number(job.coordinationThreshold) > 0 ? (
+                              <View style={styles.switchRow}>
+                                <Text style={styles.label}>שיעור מס מעל הסכום</Text>
+                                <View style={styles.pctBox}>
+                                  <Text style={styles.suffix}>%</Text>
+                                  <TextInput
+                                    style={styles.pctInput}
+                                    value={String(job.coordinationAboveRate ?? "")}
+                                    onChangeText={(v) => update(job.id, { coordinationAboveRate: v })}
+                                    keyboardType="decimal-pad"
+                                    placeholder="31"
+                                    placeholderTextColor={T.textPlaceholder}
+                                  />
+                                </View>
+                              </View>
+                            ) : null}
+                            <Text style={styles.helper}>
+                              אם באישור כתוב שיעור אחר מעל סכום מסוים, מלא את הסכום ואת השיעור שמעליו.
+                            </Text>
+                          </>
                         ) : (
                           <Text style={styles.helper}>
                             עבודה נוספת בלי תיאום מס: {flatPct}% מס הכנסה, בלי נקודות זיכוי.

@@ -6,6 +6,7 @@
  *     userName, creditPoints, monthlyGoal, enabledModules, defaultView, ...
  *     jobs: [
  *       { id, name, isPrimary, taxCoordination, coordinatedTaxRate,
+ *         coordinationThreshold, coordinationAboveRate,
  *         settings: { employmentType, hourlyRate, travelDaily, ... } },
  *     ],
  *     activeJobId,
@@ -122,6 +123,8 @@ export const createJob = ({ name, isPrimary = false, settings = {} } = {}) => ({
   isPrimary,
   taxCoordination: false,
   coordinatedTaxRate: "",
+  coordinationThreshold: "",
+  coordinationAboveRate: "",
   // A new job counts the calendar month (1st to last day) until the worker
   // picks other dates in settings. The 25–24 default pulled the previous
   // month's last days into a job's month without the worker noticing.
@@ -164,6 +167,8 @@ export const migrateConfig = (config = {}) => {
         isPrimary: true,
         taxCoordination: false,
         coordinatedTaxRate: "",
+        coordinationThreshold: "",
+        coordinationAboveRate: "",
         settings: { ...DEFAULT_JOB_SETTINGS, ...pickJobFields(config) },
       },
     ];
@@ -174,6 +179,8 @@ export const migrateConfig = (config = {}) => {
   jobs = jobs.map((j, i) => ({
     taxCoordination: false,
     coordinatedTaxRate: "",
+    coordinationThreshold: "",
+    coordinationAboveRate: "",
     ...j,
     name: j.name || `עבודה ${i + 1}`,
     isPrimary: i === primaryIdx,
@@ -208,6 +215,8 @@ export const getJobConfig = (config, jobId = config?.activeJobId) => {
     isPrimaryJob: !!job.isPrimary,
     taxCoordination: !!job.taxCoordination,
     coordinatedTaxRate: job.coordinatedTaxRate,
+    coordinationThreshold: job.coordinationThreshold,
+    coordinationAboveRate: job.coordinationAboveRate,
     hasMultipleJobs: getJobs(config).length > 1,
   };
 };
@@ -218,6 +227,8 @@ const DERIVED_KEYS = [
   "isPrimaryJob",
   "taxCoordination",
   "coordinatedTaxRate",
+  "coordinationThreshold",
+  "coordinationAboveRate",
   "hasMultipleJobs",
 ];
 

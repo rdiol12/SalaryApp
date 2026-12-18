@@ -19,9 +19,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
  * it with a second animation, which looked like a jump. This sheet does the
  * drag and the close in JS instead.
  *
- * `children` is a function that receives the pan handlers: spread them on
- * the area that should drag the sheet (handle + header), so that scrolling
- * the content does not fight the drag.
+ * `children` is a function that receives ({ dragHandlers, scrollProps }):
+ *  - dragHandlers: spread on the handle/header; they always drag the sheet.
+ *  - scrollProps: spread on the content ScrollView. While it is scrolled to
+ *    the top, pulling down anywhere on the content drags the sheet too (as
+ *    the native sheet did); otherwise the content scrolls.
  */
 export default function SwipeSheet({ visible, onClose, children, backgroundColor = "#fff" }) {
   const { height } = useWindowDimensions();
@@ -30,10 +32,12 @@ export default function SwipeSheet({ visible, onClose, children, backgroundColor
   const [mounted, setMounted] = useState(visible);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const atTop = useRef(true);
 
   useEffect(() => {
     if (visible) {
       setMounted(true);
+      atTop.current = true;
       translateY.setValue(height);
       Animated.spring(translateY, {
         toValue: 0,
@@ -53,22 +57,46 @@ export default function SwipeSheet({ visible, onClose, children, backgroundColor
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
 
+  const release = (_, g) => {
+    if (g.dy > 120 || g.vy > 0.8) {
+      onCloseRef.current?.();
+    } else {
+      Animated.spring(translateY, {
+        toValue: 0,
+        useNativeDriver: true,
+        damping: 26,
+        stiffness: 260,
+      }).start();
+    }
+  };
+
+  // Content: claims the drag only when the content is at the top and the
+  // finger moves down, so normal scrolling keeps working.
+  const contentPan = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (_, g) =>
+        atTop.current && g.dy > 6 && Math.abs(g.dy) > Math.abs(g.dx) * 1.2,
+      onPanResponderMove: (_, g) => translateY.setValue(Math.max(0, g.dy)),
+      onPanResponderRelease: (...a) => release(...a),
+      onPanResponderTerminate: () =>
+        Animated.spring(translateY, { toValue: 0, useNativeDriver: true }).start(),
+    }),
+  ).current;
+
+  const scrollProps = {
+    onScroll: (e) => {
+      atTop.current = e.nativeEvent.contentOffset.y <= 0;
+    },
+    scrollEventThrottle: 16,
+    // No rubber-band at the top: pulling down there moves the sheet.
+    bounces: false,
+  };
+
   const pan = useRef(
     PanResponder.create({
       onMoveShouldSetPanResponder: (_, g) => g.dy > 4 && Math.abs(g.dy) > Math.abs(g.dx),
       onPanResponderMove: (_, g) => translateY.setValue(Math.max(0, g.dy)),
-      onPanResponderRelease: (_, g) => {
-        if (g.dy > 120 || g.vy > 0.8) {
-          onCloseRef.current?.();
-        } else {
-          Animated.spring(translateY, {
-            toValue: 0,
-            useNativeDriver: true,
-            damping: 26,
-            stiffness: 260,
-          }).start();
-        }
-      },
+      onPanResponderRelease: (...a) => release(...a),
       onPanResponderTerminate: () =>
         Animated.spring(translateY, { toValue: 0, useNativeDriver: true }).start(),
     }),
@@ -99,7 +127,9 @@ export default function SwipeSheet({ visible, onClose, children, backgroundColor
           { marginTop: insets.top + 10, backgroundColor, transform: [{ translateY }] },
         ]}
       >
-        <View style={styles.content}>{children(pan.panHandlers)}</View>
+        <View style={styles.content} {...contentPan.panHandlers}>
+          {children({ dragHandlers: pan.panHandlers, scrollProps })}
+        </View>
       </Animated.View>
     </Modal>
   );

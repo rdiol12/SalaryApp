@@ -358,7 +358,7 @@ export default function PayslipModal({
 
   return (
     <SwipeSheet visible={visible} onClose={onClose} backgroundColor="#EAEEF3">
-      {(dragHandlers) => (
+      {({ dragHandlers, scrollProps }) => (
       <>
       <View style={styles.animatedWrapper}>
       <SafeAreaView style={styles.wrapper}>
@@ -384,6 +384,7 @@ export default function PayslipModal({
         </View>
 
         <ScrollView
+          {...scrollProps}
           contentContainerStyle={styles.scroll}
           showsVerticalScrollIndicator={false}
         >

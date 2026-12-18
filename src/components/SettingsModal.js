@@ -6,9 +6,8 @@ import {
   TouchableOpacity,
   Switch,
   TextInput,
-  ScrollView,
 } from "react-native";
-import SwipeSheet from "./common/SwipeSheet.js";
+import { BottomSheetModal, BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import { Ionicons } from "@expo/vector-icons";
 import { darkTheme as T } from "../constants/theme.js";
 import { calculateNetSalary } from "../utils/calculations.js";
@@ -51,6 +50,8 @@ export default function SettingsModal({
   onRestore,
   backupPayload,
 }) {
+  const sheetRef = useRef(null);
+  const snapPoints = useMemo(() => ["95%"], []);
   // The whole config (all jobs) is edited; the pay sections below show the
   // job chosen in "העבודות שלי".
   const [localFull, setLocalFull] = useState(fullConfig);
@@ -60,6 +61,9 @@ export default function SettingsModal({
     if (visible) {
       setLocalFull(fullConfig);
       setEditingJobId(fullConfig.activeJobId);
+      sheetRef.current?.present();
+    } else {
+      sheetRef.current?.dismiss();
     }
   }, [visible, fullConfig]);
 
@@ -160,13 +164,18 @@ export default function SettingsModal({
   }, [canSave, shiftsByJob, displayDate, localConfig, editingJob?.id]);
 
   return (
-    <SwipeSheet
-      visible={visible}
-      onClose={onClose}
-      backgroundColor={StyleSheet.flatten(styles.sheetBackground)?.backgroundColor}
+    <BottomSheetModal
+      ref={sheetRef}
+      snapPoints={snapPoints}
+      // bottom-sheet v5 sizes to content by default; keep the fixed height.
+      enableDynamicSizing={false}
+      onDismiss={onClose}
+      backgroundStyle={styles.sheetBackground}
+      handleIndicatorStyle={styles.sheetHandle}
+      keyboardBehavior="interactive"
+      keyboardBlurBehavior="restore"
+      android_keyboardInputMode="adjustResize"
     >
-      {({ scrollProps: sheetScroll }) => (
-      <>
       <View style={styles.container}>
         <View style={styles.header}>
             <TouchableOpacity onPress={onClose} activeOpacity={0.6}>
@@ -191,8 +200,7 @@ export default function SettingsModal({
             </TouchableOpacity>
           </View>
 
-          <ScrollView
-            {...sheetScroll}
+          <BottomSheetScrollView
             contentContainerStyle={styles.content}
             showsVerticalScrollIndicator={false}
           >
@@ -449,12 +457,10 @@ export default function SettingsModal({
             />
 
             <View style={{ height: 30 }} />
-          </ScrollView>
+          </BottomSheetScrollView>
 
       </View>
-      </>
-      )}
-    </SwipeSheet>
+    </BottomSheetModal>
   );
 }
 

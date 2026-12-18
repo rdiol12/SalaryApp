@@ -11,7 +11,6 @@ import {
   Image,
   Dimensions,
   Animated,
-  ScrollView,
 } from "react-native";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { Picker } from "@react-native-picker/picker";
@@ -23,7 +22,11 @@ import * as WebBrowser from "expo-web-browser";
 import { WebView } from "react-native-webview";
 import * as FileSystem from "expo-file-system/legacy";
 import * as IntentLauncher from "expo-intent-launcher";
-import SwipeSheet, { mergeScrollProps } from "./common/SwipeSheet.js";
+import {
+  BottomSheetModal,
+  BottomSheetScrollView,
+  BottomSheetTextInput,
+} from "@gorhom/bottom-sheet";
 import { BlurView } from "expo-blur";
 import ReAnimated from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
@@ -47,6 +50,7 @@ import {
   applyTemplate,
   formatTime,
 } from "../utils/shiftUtils.js";
+import SwipeSheet from "./common/SwipeSheet.js";
 
 export default function ShiftDetailsModal({
   visible,
@@ -77,8 +81,10 @@ export default function ShiftDetailsModal({
   const [pdfViewerUri, setPdfViewerUri] = useState(null);
 
   const isIOS = Platform.OS === "ios";
+  const sheetRef = useRef(null);
   const { scrollProps, keyboardHeight, revealField } = useSheetKeyboard();
   const notesRef = useRef(null);
+  const snapPoints = useMemo(() => ["92%"], []);
 
   // Drag-to-close for dup modal (raw touch events — works inside Modal on iOS)
   const dupTranslateY = useRef(new Animated.Value(0)).current;
@@ -154,6 +160,11 @@ export default function ShiftDetailsModal({
     }
     setLocalDate(date ? parseDateLocal(date) : new Date());
   }, [visible, existingData, date]);
+
+  useEffect(() => {
+    if (visible) sheetRef.current?.present();
+    else sheetRef.current?.dismiss();
+  }, [visible]);
 
   const handleSave = () => {
     const totalHours = isTimedShift(shift.type)
@@ -301,13 +312,18 @@ export default function ShiftDetailsModal({
 
   return (
     <>
-    <SwipeSheet
-      visible={visible}
-      onClose={onClose}
-      backgroundColor={StyleSheet.flatten(styles.sheetBackground)?.backgroundColor}
+    <BottomSheetModal
+      ref={sheetRef}
+      snapPoints={snapPoints}
+      // bottom-sheet v5 sizes to content by default; keep the fixed height.
+      enableDynamicSizing={false}
+      onDismiss={onClose}
+      backgroundStyle={styles.sheetBackground}
+      handleIndicatorStyle={styles.sheetHandle}
+      keyboardBehavior="extend"
+      keyboardBlurBehavior="restore"
+      android_keyboardInputMode="adjustResize"
     >
-      {({ scrollProps: sheetScroll }) => (
-      <>
       <SafeAreaView style={styles.container}>
         <LinearGradient
           colors={T.gradients.accent}
@@ -329,8 +345,8 @@ export default function ShiftDetailsModal({
           </TouchableOpacity>
         </LinearGradient>
 
-        <ScrollView
-          {...mergeScrollProps(sheetScroll, scrollProps)}
+        <BottomSheetScrollView
+          {...scrollProps}
           contentContainerStyle={[
             styles.content,
             keyboardHeight > 0 && { paddingBottom: 16 + keyboardHeight },
@@ -402,7 +418,7 @@ export default function ShiftDetailsModal({
           <View style={styles.section}>
             <Text style={styles.sectionLabel}>הערות מהשטח</Text>
             <View style={styles.notesCard}>
-              <TextInput
+              <BottomSheetTextInput
                 style={styles.notesInput}
                 value={shift.notes ?? ""}
                 onChangeText={(v) => setShift((prev) => ({ ...prev, notes: v }))}
@@ -497,7 +513,7 @@ export default function ShiftDetailsModal({
           </View>
 
           <View style={{ height: 60 }} />
-        </ScrollView>
+        </BottomSheetScrollView>
 
         {showPicker.visible &&
           (showPicker.field === "date" || showPicker.field === "type") && (
@@ -553,11 +569,9 @@ export default function ShiftDetailsModal({
           )}
 
       </SafeAreaView>
-      </>
-      )}
-    </SwipeSheet>
+    </BottomSheetModal>
 
-    {/* Duplicate date picker — separate Modal so it renders above the sheet */}
+    {/* Duplicate date picker — separate Modal so it renders above BottomSheet */}
     <Modal
       visible={dupPickerVisible}
       transparent

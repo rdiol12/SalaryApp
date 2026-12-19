@@ -3,7 +3,7 @@
  * a test run that points at the line with the error, and a help page with
  * the whole api and examples.
  */
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { View, TextInput, TouchableOpacity, ScrollView, Modal, StyleSheet } from "react-native";
 import Text from "../../i18n/Text";
 import Ionicons from "../../i18n/Ionicons";
@@ -107,6 +107,34 @@ export default function CodeEditor({ value, onCommit, onDraft, onTest, onCheck, 
     setTest({ text: t("התחביר תקין ✓") });
   };
 
+  // Checks the syntax a moment after typing stops (not on first open).
+  const typed = useRef(false);
+  const hadError = useRef(false);
+  useEffect(() => {
+    if (!onCheck || lang === "html") return undefined;
+    if (!typed.current) {
+      typed.current = true;
+      return undefined;
+    }
+    let live = true;
+    const timer = setTimeout(async () => {
+      const answer = await onCheck(draft);
+      if (!live) return;
+      if (!answer.ok) {
+        hadError.current = true;
+        setTest({ error: answer.error, line: answer.module ? null : answer.line, module: answer.module, moduleLine: answer.line });
+      } else if (hadError.current) {
+        // Say so once the mistake is fixed.
+        hadError.current = false;
+        setTest({ text: t("התחביר תקין ✓") });
+      }
+    }, 800);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [draft]);
+
   const L = ltr();
   const [forceSel, setForceSel] = useState(null);
   const badLine = test?.line;
@@ -163,7 +191,7 @@ export default function CodeEditor({ value, onCommit, onDraft, onTest, onCheck, 
             <Text style={styles.actionText}>{t("בדיקת תחביר")}</Text>
           </TouchableOpacity>
         ) : null}
-        {onTest && lang !== "html" ? (
+        {onTest && lang !== "html" && lang !== "jsx" ? (
           <TouchableOpacity style={styles.actionBtn} onPress={runTest} disabled={test?.running}>
             <Ionicons name="play-outline" size={16} color={T.accent} />
             <Text style={styles.actionText}>{test?.running ? t("רץ…") : t("הרצת בדיקה")}</Text>

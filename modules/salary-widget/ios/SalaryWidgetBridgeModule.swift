@@ -1,3 +1,4 @@
+import Foundation
 import ExpoModulesCore
 #if canImport(WidgetKit)
 import WidgetKit
@@ -37,6 +38,26 @@ public class SalaryWidgetBridgeModule: Module {
     /// The App Group in use, or nil: shows whether the widget can get data.
     Function("getAppGroup") { () -> String? in
       SalarySharedGroup.resolve()
+    }
+
+    /// A file opened with "Open with SalaryPro" (from the Files app it is
+    /// opened in place, so it needs security-scoped access). Copies it into
+    /// the caches folder and returns the copy's file:// URL, or nil.
+    Function("copyOpenedFile") { (urlString: String) -> String? in
+      guard let url = URL(string: urlString), url.isFileURL else { return nil }
+      let scoped = url.startAccessingSecurityScopedResource()
+      defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+      let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("opened", isDirectory: true)
+      try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+      let target = dir.appendingPathComponent(url.lastPathComponent)
+      try? FileManager.default.removeItem(at: target)
+      var copied = false
+      var coordError: NSError?
+      NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &coordError) { readURL in
+        copied = (try? FileManager.default.copyItem(at: readURL, to: target)) != nil
+      }
+      return copied ? target.absoluteString : nil
     }
   }
 

@@ -40,14 +40,19 @@ const cardStyle = (bg) => ({
 
 // ---------- Containers ----------
 
-function ScrollBlock({ children }) {
+function ScrollBlock({ children, block }) {
   const insets = useSafeAreaInsets();
   // Room for the floating tab bar, like the built-in screens.
   const bottomPad = (Platform.OS === "ios" ? insets.bottom || 20 : 20) + 68;
+  // A page that is one full-size React screen: it scrolls itself.
+  const shown = (block?.children || []).filter((c) => !c.hidden);
+  if (shown.length === 1 && shown[0].type === "react" && !(Number(shown[0].props?.height) > 0)) {
+    return <View style={{ flex: 1, backgroundColor: T.bg, paddingBottom: bottomPad - 20 }}>{children}</View>;
+  }
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: T.bg }}
-      contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: bottomPad }}
+      contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: bottomPad, flexGrow: 1 }}
       showsVerticalScrollIndicator={false}
     >
       {children}

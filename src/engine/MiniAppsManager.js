@@ -31,8 +31,7 @@ import {
   setModule,
   removeModule,
   EXAMPLE_MODULES,
-  parseMiniAppFile,
-  MiniAppFileError,
+  appsFromFiles,
   langFromFileName,
   miniAppLink,
 } from "./miniApps.js";
@@ -49,6 +48,7 @@ import {
 } from "./homeScreen.js";
 import { plainIconBase64 } from "./iconPng.js";
 import CodeEditor from "./editor/CodeEditor.js";
+import { exampleReact } from "./blocks/reactApp.js";
 import { useScriptHost } from "./scripts/ScriptHost.js";
 
 // ---------- small pieces ----------
@@ -99,12 +99,19 @@ const ColorDots = ({ colors, selected, onSelect, allowNone }) => (
   </ScrollView>
 );
 
-const Row = ({ icon, label, onPress, color, last, right }) => (
+const Row = ({ icon, label, sub, onPress, color, last, right }) => (
   <TouchableOpacity style={[styles.row, !last && styles.rowBorder]} onPress={onPress} disabled={!onPress}>
     {icon ? <Ionicons name={icon} size={20} color={color || T.accent} /> : null}
-    <Text style={[styles.rowLabel, color ? { color } : null]} numberOfLines={1}>
-      {label}
-    </Text>
+    {sub ? (
+      <View style={{ flex: 1 }}>
+        <Text style={styles.rowLabel} numberOfLines={1}>{label}</Text>
+        <Text style={styles.sub}>{sub}</Text>
+      </View>
+    ) : (
+      <Text style={[styles.rowLabel, color ? { color } : null]} numberOfLines={1}>
+        {label}
+      </Text>
+    )}
     {right || (onPress ? <Ionicons name="chevron-back" size={16} color={T.textSecondary} /> : null)}
   </TouchableOpacity>
 );
@@ -299,6 +306,47 @@ function HomeScreenSheet({ app, visible, onClose, onAdded }) {
 }
 
 const ImageView = ({ uri }) => <Image source={{ uri }} style={{ width: "100%", height: "100%" }} />;
+
+/**
+ * Picked or opened files (see readOutsideFile) into new apps. With
+ * intoApp, loose code files are returned as modules for the open app.
+ */
+export function importPicked(picked, { intoApp = false, now = Date.now() } = {}) {
+  const apps = [];
+  const modules = [];
+  const problems = [];
+  const loose = [];
+  for (const f of picked) {
+    if (f.zip) {
+      const r = appsFromFiles(f.files, { name: f.name.replace(/\.zip$/i, ""), isKnownType: isKnownBlockType, now: now + apps.length });
+      apps.push(...r.apps);
+      problems.push(...r.problems.map((p) => `${p.file}: ${t(p.message)}`));
+      if (!r.apps.length) modules.push(...r.modules);
+      if (!r.apps.length && !r.modules.length && !r.problems.length) problems.push(t("{0}: אין בו אפליקציה", f.name));
+    } else loose.push(f);
+  }
+  if (loose.length) {
+    if (intoApp) {
+      // Code goes into the open app; app files still become apps.
+      for (const f of loose) {
+        const lang = langFromFileName(f.name);
+        if (lang) modules.push({ name: cleanModuleName(f.name), lang, code: f.text });
+      }
+      const r = appsFromFiles(loose.filter((f) => !langFromFileName(f.name)), { isKnownType: isKnownBlockType, now: now + apps.length });
+      apps.push(...r.apps);
+      problems.push(...r.problems.map((p) => `${p.file}: ${t(p.message)}`));
+    } else {
+      const r = appsFromFiles(loose, { isKnownType: isKnownBlockType, now: now + apps.length });
+      apps.push(...r.apps);
+      modules.push(...r.modules);
+      problems.push(...r.problems.map((p) => `${p.file}: ${t(p.message)}`));
+    }
+  }
+  for (const a of apps) {
+    if (a.name === "אפליקציה חדשה") a.name = t(a.name);
+  }
+  return { apps, modules, problems };
+}
 
 // ---------- a code module ----------
 
@@ -558,6 +606,13 @@ function AppDetail({ draft, setDraft, dirty, onSave, onDelete, onOpen, onEditScr
           label={t("שורת כותרת")}
           right={<Switch value={behavior.header !== false} onValueChange={(v) => setBehavior({ header: v })} trackColor={{ true: T.accent }} />}
         />
+        {behavior.header === false ? (
+          <Row
+            label={t("כפתור קטן לחזרה ל-SalaryApp")}
+            sub={t("בלעדיו יוצאים רק מהקוד (api.close()), כמו באפליקציה נפרדת")}
+            right={<Switch value={behavior.closeButton !== false} onValueChange={(v) => setBehavior({ closeButton: v })} trackColor={{ true: T.accent }} />}
+          />
+        ) : null}
         <Row
           label={t("סרגל לשוניות (כשיש כמה מסכים)")}
           right={<Switch value={behavior.tabBar !== "hidden"} onValueChange={(v) => setBehavior({ tabBar: v ? "auto" : "hidden" })} trackColor={{ true: T.accent }} />}
@@ -705,53 +760,47 @@ export default function MiniAppsManager({
     ]);
   };
 
-  const newApp = () => {
-    const app = createMiniApp({ name: t("אפליקציה חדשה"), emoji: MINI_APP_EMOJIS[(apps.length + 1) % MINI_APP_EMOJIS.length], color: MINI_APP_COLORS[apps.length % MINI_APP_COLORS.length] });
+  // react: start from a React screen (code) instead of blocks.
+  const newApp = (react = false) => {
+    const app = createMiniApp({
+      name: t(react ? "אפליקציית React" : "אפליקציה חדשה"),
+      emoji: MINI_APP_EMOJIS[(apps.length + 1) % MINI_APP_EMOJIS.length],
+      color: MINI_APP_COLORS[apps.length % MINI_APP_COLORS.length],
+      react: react ? exampleReact() : null,
+    });
     app.layout.pages.home.title = t(app.layout.pages.home.title);
     app.layout.pages.home.tabLabel = t(app.layout.pages.home.tabLabel);
-    app.layout.pages.home.root.children[0].props.text = t(app.layout.pages.home.root.children[0].props.text);
+    const first = app.layout.pages.home.root.children[0];
+    if (first.props.text) first.props.text = t(first.props.text);
     onSaveApp(app);
     setDraft(app);
   };
 
-  // Loads app files (shared .salaryapp.json) and code files (.js .ts .py .lua).
+  // Loads app files (shared .salaryapp.json), code files (.js .ts .py .lua
+  // .jsx .tsx) and whole apps in a .zip.
   const openFiles = async () => {
     setMessage(null);
-    let files;
+    let picked;
     try {
-      files = await pickTextFiles();
+      picked = await pickTextFiles();
     } catch (e) {
       setMessage({ error: true, text: String(e?.message || e) });
       return;
     }
-    if (!files.length) return;
-    const added = [];
-    const problems = [];
-    let target = draft;
+    if (!picked.length) return;
+    const { apps: added, modules, problems } = importPicked(picked, { intoApp: !!draft });
     let modulesAdded = 0;
-    for (const f of files) {
-      const lang = langFromFileName(f.name);
-      if (lang) {
-        if (!target) {
-          problems.push(t("{0}: קובץ קוד נטען לתוך אפליקציה. פתחו קודם אפליקציה.", f.name));
-          continue;
-        }
-        target = setModule(target, { name: cleanModuleName(f.name), lang, code: f.text });
-        modulesAdded += 1;
-        continue;
-      }
-      try {
-        const { app } = parseMiniAppFile(f.text, isKnownBlockType, Date.now() + added.length);
-        added.push(app);
-      } catch (e) {
-        problems.push(`${f.name}: ${e instanceof MiniAppFileError ? t(e.message) : t("הקובץ לא נקרא")}`);
-      }
+    if (modules.length && draft) {
+      setDraft(modules.reduce((a, m) => setModule(a, m), draft));
+      modulesAdded = modules.length;
+    } else if (modules.length) {
+      problems.push(t("קובצי קוד נטענים לתוך אפליקציה. פתחו קודם אפליקציה, או צרפו App.jsx."));
     }
     if (added.length) onAddApps(added);
-    if (modulesAdded && target) setDraft(target);
     const parts = [];
     if (added.length) parts.push(added.length === 1 ? t("נטענה האפליקציה {0}", added[0].name) : t("נטענו {0} אפליקציות", added.length));
     if (modulesAdded) parts.push(t("נוספו {0} מודולי קוד (שמרו כדי לשמור אותם)", modulesAdded));
+    if (!parts.length && !problems.length) problems.push(t("לא נמצאה אפליקציה בקבצים"));
     setMessage({ error: !!problems.length && !parts.length, text: [...parts, ...problems].join("\n") });
   };
 
@@ -807,9 +856,13 @@ export default function MiniAppsManager({
                   </TouchableOpacity>
                 </View>
               ))}
-              <Row icon="add-circle" label={t("אפליקציה חדשה")} onPress={newApp} />
+              <Row icon="add-circle" label={t("אפליקציה חדשה")} onPress={() => newApp(false)} />
+              <Row icon="logo-react" label={t("אפליקציה חדשה בקוד React")} onPress={() => newApp(true)} />
               <Row icon="folder-open-outline" label={t("טעינת קבצים")} onPress={openFiles} last />
             </View>
+            <Text style={styles.hint}>
+              {t("אפשר לטעון קובץ אפליקציה, קובצי קוד (.js .ts .py .lua .jsx .tsx), או קובץ ‎.zip עם App.jsx. אפשר גם לפתוח קובץ כזה מכל אפליקציה אחרת עם \"פתיחה ב-SalaryPro\".")}
+            </Text>
             {MINI_APPS_DIR && Platform.OS === "ios" ? (
               <Text style={styles.hint}>
                 {t("כל אפליקציה נשמרת גם כתיקייה בקבצים ← בטלפון שלי ← SalaryPro ← miniapps. קבצים שמעתיקים לשם נטענים כשהאפליקציה נפתחת.")}

@@ -14,7 +14,38 @@
       "infoPlist": {
         "CADisableMinimumFrameDurationOnPhone": true,
         "UIFileSharingEnabled": true,
-        "LSSupportsOpeningDocumentsInPlace": true
+        "LSSupportsOpeningDocumentsInPlace": true,
+        "CFBundleDocumentTypes": [
+          {
+            "CFBundleTypeName": "SalaryApp mini app files",
+            "CFBundleTypeRole": "Viewer",
+            "LSHandlerRank": "Alternate",
+            "LSItemContentTypes": [
+              "public.zip-archive",
+              "public.json",
+              "public.plain-text",
+              "public.source-code",
+              "public.script",
+              "com.salarypro.react-source"
+            ]
+          }
+        ],
+        "UTImportedTypeDeclarations": [
+          {
+            "UTTypeIdentifier": "com.salarypro.react-source",
+            "UTTypeDescription": "React source (JSX)",
+            "UTTypeConformsTo": [
+              "public.source-code",
+              "public.plain-text"
+            ],
+            "UTTypeTagSpecification": {
+              "public.filename-extension": [
+                "jsx",
+                "tsx"
+              ]
+            }
+          }
+        ]
       }
     },
     "android": {
@@ -28,6 +59,41 @@
         "CAMERA",
         "READ_EXTERNAL_STORAGE",
         "WRITE_EXTERNAL_STORAGE"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "category": [
+            "DEFAULT",
+            "BROWSABLE"
+          ],
+          "data": [
+            {
+              "scheme": "content",
+              "mimeType": "application/zip"
+            },
+            {
+              "scheme": "content",
+              "mimeType": "application/json"
+            },
+            {
+              "scheme": "content",
+              "mimeType": "text/*"
+            },
+            {
+              "scheme": "file",
+              "mimeType": "application/zip"
+            },
+            {
+              "scheme": "file",
+              "mimeType": "application/json"
+            },
+            {
+              "scheme": "file",
+              "mimeType": "text/*"
+            }
+          ]
+        }
       ]
     },
     "plugins": [

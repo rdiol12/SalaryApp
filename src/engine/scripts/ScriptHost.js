@@ -8,6 +8,9 @@
  *
  * Each script block keeps its own small storage (api.storage), saved on
  * the phone under "script_storage".
+ *
+ * session(start, onMessage) starts a React mini app page that keeps
+ * running (see sandboxHtml.js) and returns { send(msg), stop() }.
  */
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -28,6 +31,7 @@ export function ScriptHostProvider({ children }) {
   const pending = useRef(new Map());
   const [generation, setGeneration] = useState(0);
   const storage = useRef({});
+  const sessions = useRef(new Map());
 
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY)
@@ -47,6 +51,12 @@ export function ScriptHostProvider({ children }) {
     if (msg?.ready) {
       ready.current = true;
       queue.current.splice(0).forEach((t) => frame.current?.post(t));
+      // A reloaded sandbox lost its running pages: start them again.
+      sessions.current.forEach((s) => s.restart?.());
+      return;
+    }
+    if (msg?.session) {
+      sessions.current.get(msg.session)?.onMessage(msg);
       return;
     }
     const waiting = pending.current.get(msg?.id);
@@ -81,7 +91,37 @@ export function ScriptHostProvider({ children }) {
     AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(storage.current)).catch(() => {});
   }, []);
 
-  const value = useRef({ run, getStorage, saveStorage }).current;
+  const post = useCallback((msg) => {
+    const text = JSON.stringify(msg);
+    if (ready.current) frame.current?.post(text);
+    else queue.current.push(text);
+  }, []);
+
+  const session = useCallback(
+    (start, onMessage) => {
+      const sid = `s${nextId++}`;
+      let started = false;
+      const entry = {
+        onMessage,
+        restart: () => {
+          if (started) post({ ...start, session: sid, type: "start" });
+        },
+      };
+      sessions.current.set(sid, entry);
+      post({ ...start, session: sid, type: "start" });
+      started = true;
+      return {
+        send: (msg) => post({ ...msg, session: sid }),
+        stop: () => {
+          sessions.current.delete(sid);
+          post({ session: sid, type: "stop" });
+        },
+      };
+    },
+    [post],
+  );
+
+  const value = useRef({ run, session, getStorage, saveStorage }).current;
 
   return (
     <ScriptHostContext.Provider value={value}>

@@ -176,11 +176,40 @@
 ### מה אפשר לבנות
 
 - **מסכים**: כל הבלוקים של עורך המסכים (כרטיסים, גרפים, כללים, סקריפטים), ועוד בלוק תמונה ובלוק HTML/CSS חופשי.
-- **קוד בכמה שפות**: JavaScript, TypeScript, Python ו-Lua. כל השפות כלולות באפליקציה ורצות בארגז חול סגור, בלי רשת. מודולים נטענים עם `api.require("שם")`, וב-Python עם `import שם`.
+- **קוד בכמה שפות**: JavaScript, TypeScript, Python, Lua ו-React (JSX/TSX). כל השפות כלולות באפליקציה ורצות בארגז חול סגור, בלי רשת. מודולים נטענים עם `api.require("שם")`, וב-Python עם `import שם`.
 - **בדיקת תחביר**: כל מודול נבדק בזמן הכתיבה ולפני שמירה. שגיאה מראה את השורה ואת שם המודול.
 - **יכולות הטלפון**: רטט, התראות, שיתוף, הדפסה ל-PDF, שמירת קובץ, בחירת תמונה, ונתונים שנשמרים לאפליקציה (`api.store`).
 - **עיצוב**: מצב בהיר או כהה, צבע ראשי, רקע, כרטיסים, טקסט, 8 גופנים, גודל טקסט ופינות.
 - **קבצים**: כל אפליקציה נשמרת גם כתיקייה `miniapps/<id>/` עם `app.json` וקובצי קוד (`.js` `.ts` `.py` `.lua`). אפשר להעתיק לשם קבצים מאפליקציית הקבצים, או לטעון אותם מ"טעינת קבצים", והאפליקציה טוענת כל אחד מהם. אפשר גם לשתף אפליקציה שלמה כקובץ.
+
+### אפליקציות בקוד React
+
+<div align="center">
+<img src="docs/screenshots/react-apps.gif" alt="טעינת אפליקציית React מקובץ zip, שימוש בה ועריכת הקוד עם בדיקת תחביר" width="320">
+</div>
+
+אפשר לכתוב אפליקציה שלמה ב-React (JSX או TSX) עם רכיבי React Native: `View`, `Text`, `Image`, `ScrollView`, `TextInput`, `Switch`, `Pressable`, `Button` ועוד, וכל ה-hooks של React. הקוד רץ בארגז החול הסגור, והאפליקציה מציירת את מה שהוא מחזיר ברכיבים האמיתיים של הטלפון.
+
+```jsx
+import { useState } from "react";
+import { View, Text, Pressable } from "react-native";
+import { useData, useStore, api } from "salaryapp";
+import Stat from "./Stat"; // קובץ נוסף באותה אפליקציה
+
+export default function App() {
+  const data = useData();                       // נטו, שעות, משמרות, יעד – חי
+  const [tips, setTips] = useStore("tips", []); // נשמר בטלפון ובגיבוי
+  ...
+}
+```
+
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="docs/screenshots/react-apps-zip.png" alt="טעינה מקובץ zip" width="200"><br><b>מקובץ ‎.zip</b><br><sub>App.jsx וכל הקבצים שלידו, או "פתיחה ב-SalaryPro" מכל אפליקציה</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/react-apps-open.png" alt="אפליקציית React פתוחה" width="200"><br><b>רכיבים אמיתיים</b><br><sub>מסך מלא, בלי החלקים של SalaryApp</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/react-apps-code.png" alt="שגיאת תחביר בקוד React" width="200"><br><b>עריכה בטלפון</b><br><sub>התחביר נבדק תוך כדי כתיבה, עם השורה</sub></td>
+  </tr>
+</table>
 
 ### אייקון במסך הבית
 

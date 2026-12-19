@@ -29,7 +29,7 @@ const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v)
 const clean = (s, max = 40) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 
 /** A new mini app with one empty page. */
-export function createMiniApp({ name, emoji, color, now = Date.now() } = {}) {
+export function createMiniApp({ name, emoji, color, now = Date.now(), react = null } = {}) {
   const id = `m${now.toString(36)}`;
   const pageId = "home";
   return {
@@ -50,11 +50,14 @@ export function createMiniApp({ name, emoji, color, now = Date.now() } = {}) {
             id: `${id}-home-root`,
             type: "scroll",
             children: [
-              {
-                id: `${id}-hello`,
-                type: "text",
-                props: { text: "המסך הראשון של האפליקציה. פותחים את העריכה ומוסיפים רכיבים, מסכים וסקריפטים." },
-              },
+              typeof react === "string"
+                ? // A React app: one screen that fills the page, drawn by its code.
+                  { id: `${id}-react`, type: "react", props: { code: react, height: 0, lang: "jsx" } }
+                : {
+                    id: `${id}-hello`,
+                    type: "text",
+                    props: { text: "המסך הראשון של האפליקציה. פותחים את העריכה ומוסיפים רכיבים, מסכים וסקריפטים." },
+                  },
             ],
           },
         },
@@ -62,7 +65,8 @@ export function createMiniApp({ name, emoji, color, now = Date.now() } = {}) {
     },
     tabsShown: {},
     theme: null,
-    behavior: null,
+    // A React app draws its own top: no header, like an app of its own.
+    behavior: typeof react === "string" ? { header: false } : null,
     modules: [],
     savedAt: now,
   };
@@ -288,10 +292,12 @@ export const CODE_LANGS = [
   { id: "ts", label: "TypeScript", ext: "ts" },
   { id: "python", label: "Python", ext: "py" },
   { id: "lua", label: "Lua", ext: "lua" },
+  { id: "jsx", label: "React", ext: "jsx" },
 ];
 export const langLabel = (id) => (CODE_LANGS.find((l) => l.id === id) || CODE_LANGS[0]).label;
 export const langFromFileName = (name) => {
   const ext = String(name).split(".").pop().toLowerCase();
+  if (ext === "tsx") return "jsx";
   return (CODE_LANGS.find((l) => l.ext === ext) || {}).id || null;
 };
 /** A module name usable in api.require("name"): letters, digits, _ and -. */
@@ -313,8 +319,61 @@ export const EXAMPLE_MODULES = {
   js: "// api.require(\"{name}\") נותן את מה שבתוך module.exports\nmodule.exports.perHour = (net, hours) => (hours ? Math.round(net / hours) : 0);\n",
   ts: "// TypeScript: הסוגים נבדקים בתחביר ומוסרים לפני ההרצה\nexport function perHour(net: number, hours: number): number {\n  return hours ? Math.round(net / hours) : 0;\n}\n",
   python: "# api.require(\"{name}\") נותן את מה שהקוד מחזיר בסוף (משתנה result)\ndef per_hour(net, hours):\n    return round(net / hours) if hours else 0\n\nresult = {\"per_hour\": per_hour}\n",
+  jsx: "// רכיב React: import {name} from \"./{name}\"\nimport { View, Text } from \"react-native\";\n\nexport default function {name}({ title, value }) {\n  return (\n    <View style={{ padding: 12, borderRadius: 12, backgroundColor: \"#F2F2F7\" }}>\n      <Text style={{ color: \"#8E8E93\" }}>{title}</Text>\n      <Text style={{ fontSize: 24, fontWeight: \"700\" }}>{value}</Text>\n    </View>\n  );\n}\n",
   lua: "-- api.require(\"{name}\") נותן את מה שהקוד מחזיר (return)\nlocal M = {}\nfunction M.per_hour(net, hours)\n  if hours == 0 then return 0 end\n  return math.floor(net / hours + 0.5)\nend\nreturn M\n",
 };
+
+// ---- Files from outside (the picker, "Open with", a .zip) -----------------
+
+const baseName = (path) => String(path || "").split("/").pop();
+const MAIN_FILE = /^(app|index|main)\.(jsx|tsx)$/i;
+
+/**
+ * Turns files into new mini apps. `files` is [{ name, text }] (a path for
+ * files from a .zip). An app file (.salaryapp.json or a folder's app.json)
+ * becomes an app, with the code files next to it as its modules. Code with
+ * a React main file (App.jsx / App.tsx, or the only .jsx) and no app file
+ * becomes a new React app, with the other code files as its modules.
+ * Returns { apps, modules (code files nobody took), problems: [{ file, message }] }.
+ */
+export function appsFromFiles(files, { name, isKnownType, now = Date.now() } = {}) {
+  const apps = [];
+  const problems = [];
+  const code = [];
+  let appFiles = 0;
+  for (const f of files || []) {
+    const lang = langFromFileName(f.name);
+    if (lang) {
+      code.push({ ...f, lang });
+      continue;
+    }
+    if (!/\.json$/i.test(f.name)) continue;
+    appFiles += 1;
+    try {
+      apps.push(parseMiniAppFile(f.text, isKnownType, now + apps.length).app);
+    } catch (e) {
+      problems.push({ file: baseName(f.name), message: e instanceof MiniAppFileError ? e.message : "הקובץ לא נקרא" });
+    }
+  }
+  const toModule = (f) => ({ name: cleanModuleName(baseName(f.name)), lang: f.lang, code: String(f.text ?? "") });
+  let rest = code;
+  if (apps.length === 1 && code.length) {
+    // Code next to one app file: that app's modules.
+    apps[0] = code.reduce((a, f) => setModule(a, toModule(f)), apps[0]);
+    rest = [];
+  } else if (!apps.length && !appFiles) {
+    const jsx = code.filter((f) => f.lang === "jsx");
+    const main = jsx.find((f) => MAIN_FILE.test(baseName(f.name))) || (jsx.length === 1 ? jsx[0] : null);
+    if (main) {
+      const appName = name || (MAIN_FILE.test(baseName(main.name)) ? "אפליקציה חדשה" : cleanModuleName(baseName(main.name)));
+      let app = createMiniApp({ name: appName, now, react: String(main.text ?? "") });
+      app = code.filter((f) => f !== main).reduce((a, f) => setModule(a, toModule(f)), app);
+      apps.push(app);
+      rest = [];
+    }
+  }
+  return { apps, modules: rest.map(toModule), problems };
+}
 
 // ---- Files on the phone ----------------------------------------------------
 // Each mini app is also kept as its own folder of files:

@@ -50,6 +50,8 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
     var add = function (l) { if (l && l !== "js" && out.indexOf(l) < 0) out.push(l); };
     add(req.lang);
     (req.modules || []).forEach(function (m) { add(m && m.lang); });
+    // React (JSX) compiles with the TypeScript compiler.
+    if (out.indexOf("jsx") >= 0) add("ts");
     return out.sort();
   }
   function send(msg) {
@@ -290,9 +292,127 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
     worker.postMessage(req);
   }
 
+  // ---- React mini apps: a long-lived worker per open page ----
+  // Runs inside the worker (copied as text).
+  function sessionMain() {
+    function plain(value) {
+      if (value === undefined || typeof value === "function") return null;
+      try { return JSON.parse(JSON.stringify(value)); } catch (e) { return String(value); }
+    }
+    var session = null;
+    function makeApi(h) {
+      var pending = [];
+      function flush() {
+        if (!pending.length) return;
+        var a = pending;
+        pending = [];
+        postMessage({ type: "actions", actions: a });
+      }
+      var api = {
+        action: function (name, args) {
+          pending.push({ action: String(name), args: plain(args) || {} });
+          Promise.resolve().then(flush);
+        },
+        saveShift: function (date, shift) { api.action("saveShift", { date: date, shift: shift }); },
+        deleteShift: function (date) { api.action("deleteShift", { date: date }); },
+        setSetting: function (key, value) { api.action("setSetting", { key: key, value: value }); },
+        goTo: function (page) { api.action("goToPage", { page: page }); },
+        haptic: function (style) { api.action("haptic", { style: style || "light" }); },
+        notify: function (title, body, inSeconds) { api.action("notify", { title: title, body: body, inSeconds: inSeconds || 0 }); },
+        share: function (text) { api.action("share", { text: String(text) }); },
+        print: function (html) { api.action("print", { html: String(html) }); },
+        saveFile: function (name, text) { api.action("saveFile", { name: String(name), text: String(text) }); },
+        pickImage: function (key) { api.action("pickImage", { key: String(key) }); },
+        openUrl: function (url) { api.action("openUrl", { url: String(url) }); },
+        close: function () { api.action("closeMiniApp", {}); },
+        alert: function (message) { postMessage({ type: "alert", message: String(message) }); },
+        store: {
+          get: function (key) { return h.store()[key]; },
+          set: function (key, value) { h.store()[key] = plain(value); h.storeChanged(); },
+          remove: function (key) { delete h.store()[key]; h.storeChanged(); },
+          all: function () { return plain(h.store()); },
+        },
+      };
+      Object.defineProperty(api, "data", { get: h.data });
+      Object.defineProperty(api, "shifts", { get: function () { return h.data().shifts || {}; } });
+      return api;
+    }
+    onmessage = function (e) {
+      var m = e.data || {};
+      if (m.type === "ping") return postMessage({ type: "pong" });
+      try {
+        if (m.type === "start") {
+          if (self.__installLang) self.__installLang("jsx");
+          session = self.__sandboxLangs.jsx.session(m, function (msg) { postMessage(msg); }, makeApi);
+        } else if (session && m.type === "event") session.event(m.h, m.args);
+        else if (session && m.type === "data") session.data(m.data, m.appStore);
+        else if (session && m.type === "stop") session.stop();
+      } catch (err) {
+        postMessage({ type: "error", error: String((err && err.message) || err), line: (err && err.__line) || null, module: (err && err.__module) || null });
+      }
+    };
+  }
+  var sessionUrls = {};
+  function getSessionUrl(langs) {
+    var key = langs.join(",");
+    if (!sessionUrls[key]) {
+      var src = installerSource(langs) + "(" + sessionMain.toString() + ")();";
+      sessionUrls[key] = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
+    }
+    return sessionUrls[key];
+  }
+  var sessions = {};
+  function onSession(m) {
+    var sid = m.session;
+    var s = sessions[sid];
+    if (m.type === "start") {
+      if (s) { clearInterval(s.timer); s.worker.terminate(); }
+      var worker;
+      try {
+        worker = new Worker(getSessionUrl(langsOf({ lang: "jsx", modules: m.modules })));
+      } catch (e) {
+        return send({ session: sid, type: "error", fatal: true, error: String(e && e.message || e) });
+      }
+      // Started late: the first render may load the language runtimes.
+      s = sessions[sid] = { worker: worker, lastPong: Date.now() + 3000 };
+      worker.onmessage = function (e) {
+        if (e.data && e.data.type === "pong") { s.lastPong = Date.now(); return; }
+        send(Object.assign({ session: sid }, e.data));
+      };
+      worker.onerror = function (e) {
+        if (e && e.preventDefault) e.preventDefault();
+        send({ session: sid, type: "error", error: String((e && e.message) || "שגיאה") });
+      };
+      // A page stuck in a loop stops answering: stop it.
+      s.timer = setInterval(function () {
+        worker.postMessage({ type: "ping" });
+        if (Date.now() - s.lastPong > TIMEOUT_MS + 1000) {
+          clearInterval(s.timer);
+          worker.terminate();
+          delete sessions[sid];
+          send({ session: sid, type: "error", fatal: true,
+            error: "האפליקציה נתקעה יותר מ-" + (TIMEOUT_MS / 1000) + " שניות ונעצרה" });
+        }
+      }, 1000);
+      var start = Object.assign({}, m);
+      delete start.session;
+      worker.postMessage(start);
+      return;
+    }
+    if (!s) return;
+    if (m.type === "stop") {
+      clearInterval(s.timer);
+      s.worker.terminate();
+      delete sessions[sid];
+      return;
+    }
+    s.worker.postMessage({ type: m.type, h: m.h, args: m.args, data: m.data, appStore: m.appStore });
+  }
+
   function onMessage(event) {
     var req;
     try { req = JSON.parse(event.data); } catch (e) { return; }
+    if (req && req.session) return onSession(req);
     if (!req || typeof req.code !== "string") return;
     if (workersWork) runInWorker(req);
     else runInPage(req);

@@ -318,7 +318,9 @@ const JSX = String.raw`
   // What user code gets from "react-native". Components are only names:
   // the app decides what each one draws.
   var COMPONENTS = ["View", "Text", "Image", "ScrollView", "TextInput", "Switch", "Pressable",
-    "TouchableOpacity", "Button", "ActivityIndicator", "SafeAreaView", "KeyboardAvoidingView"];
+    "TouchableOpacity", "Button", "ActivityIndicator", "SafeAreaView", "KeyboardAvoidingView",
+    "Modal", "Icon", "LinearGradient", "AnimatedView",
+    "Svg", "Path", "Circle", "Rect", "Line", "Polyline", "Polygon", "G", "SvgText", "Ellipse"];
   // Web tags work too: they become the native component closest to them.
   var WEB = {
     div: "View", section: "View", main: "View", header: "View", footer: "View", nav: "View",
@@ -352,6 +354,13 @@ const JSX = String.raw`
   }
   function fakeEvent(extra) {
     return Object.assign({ preventDefault: function () {}, stopPropagation: function () {}, target: {}, currentTarget: {} }, extra || {});
+  }
+  // style={({ pressed }) => ...}: drawn as not pressed.
+  function pressStyle(props) {
+    if (typeof props.style !== "function") return props;
+    var out = Object.assign({}, props);
+    try { out.style = props.style({ pressed: false }); } catch (e) { out.style = undefined; }
+    return out;
   }
   function translate(type, props) {
     var to = WEB[type];
@@ -421,8 +430,149 @@ const JSX = String.raw`
     rn.Alert = { alert: function (title, message) { api.alert([title, message].filter(Boolean).join("\n")); } };
     rn.Vibration = { vibrate: function () { api.haptic("medium"); } };
     rn.Share = { share: function (o) { api.share((o && (o.message || o.url)) || ""); return Promise.resolve({}); } };
+    rn.FlatList = FlatList;
+    rn.SectionList = FlatList;
+    rn.Animated = { View: AnimatedView, Text: "Text", ScrollView: "ScrollView", Image: "Image" };
+    rn.LayoutAnimation = { configureNext: function () {}, Presets: {} };
+    rn.I18nManager = { isRTL: !!start.rtl };
     return rn;
   }
+
+  // ---- Richer parts, built from the native ones (all run here) ----
+  var h = React.createElement;
+  function renderPart(c, props) {
+    if (!c) return null;
+    return typeof c === "function" ? h(c, props || null) : c;
+  }
+  function omit(o, keys) {
+    var out = {};
+    for (var k in o) if (keys.indexOf(k) < 0) out[k] = o[k];
+    return out;
+  }
+  // FlatList: every item, in a ScrollView (fine for hundreds of rows).
+  function FlatList(p) {
+    var data = p.data || (p.sections ? [].concat.apply([], p.sections.map(function (s) { return s.data || []; })) : []);
+    var items = data.map(function (item, i) {
+      var key = p.keyExtractor ? p.keyExtractor(item, i) : item && item.key != null ? item.key : item && item.id != null ? item.id : i;
+      return h(React.Fragment, { key: String(key) },
+        p.renderItem({ item: item, index: i }),
+        p.ItemSeparatorComponent && i < data.length - 1 ? renderPart(p.ItemSeparatorComponent) : null);
+    });
+    var rest = omit(p, ["data", "sections", "renderItem", "keyExtractor", "ItemSeparatorComponent", "ListEmptyComponent",
+      "ListHeaderComponent", "ListFooterComponent", "numColumns", "extraData", "renderSectionHeader"]);
+    return h("ScrollView", rest,
+      renderPart(p.ListHeaderComponent),
+      data.length ? items : renderPart(p.ListEmptyComponent),
+      renderPart(p.ListFooterComponent));
+  }
+  // An animated box: entering = "fade" | "slide" | "zoom" | "up" | "down", layout = true to animate changes.
+  function AnimatedView(p) { return h("AnimatedView", p); }
+  function Icon(p) { return h("Icon", p); }
+
+  // Screens with a back button: <Stack screens={{ home: Home, item: Item }} />,
+  // and in a screen: const nav = useNav(); nav.push("item", { id }); nav.back().
+  var NavContext = React.createContext(null);
+  function makeStack(start) {
+    return function Stack(props) {
+      var screens = props.screens || {};
+      var names = Object.keys(screens);
+      var st = React.useState([{ name: props.initial || names[0], params: props.initialParams || {} }]);
+      var stack = st[0];
+      var setStack = st[1];
+      var top = stack[stack.length - 1];
+      var nav = {
+        name: top.name,
+        params: top.params || {},
+        canGoBack: stack.length > 1,
+        depth: stack.length,
+        push: function (name, params) { setStack(function (s) { return s.concat([{ name: name, params: params || {} }]); }); },
+        back: function () { setStack(function (s) { return s.length > 1 ? s.slice(0, -1) : s; }); },
+        replace: function (name, params) { setStack(function (s) { return s.slice(0, -1).concat([{ name: name, params: params || {} }]); }); },
+        reset: function (name) { setStack([{ name: name || names[0], params: {} }]); },
+      };
+      var Screen = screens[top.name];
+      var opts = (props.options || {})[top.name] || {};
+      var title = typeof opts.title === "function" ? opts.title(top.params || {}) : opts.title !== undefined ? opts.title : top.name;
+      var tint = props.tint || "#007AFF";
+      var showHeader = props.header !== false && opts.header !== false;
+      var header = showHeader
+        ? h("View", { style: Object.assign({ flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingTop: 14, paddingBottom: 8, gap: 6, minHeight: 56 }, props.headerStyle || {}) },
+            nav.canGoBack
+              ? h("Pressable", { onPress: nav.back, hitSlop: 12, style: { flexDirection: "row", alignItems: "center" } },
+                  h("Icon", { name: start.rtl ? "chevron-forward" : "chevron-back", size: 26, color: tint }),
+                  h("Text", { style: { color: tint, fontSize: 17 } }, props.backLabel || (start.rtl ? "חזרה" : "Back")))
+              : null,
+            h("Text", { style: Object.assign({ flex: 1, fontSize: nav.canGoBack ? 18 : 30, fontWeight: "800" }, props.titleStyle || {}), numberOfLines: 1 }, title),
+            renderPart(opts.right, { nav: nav }))
+        : null;
+      return h(NavContext.Provider, { value: nav },
+        h("View", { style: { flex: 1 } },
+          header,
+          h("AnimatedView", { key: stack.length + ":" + top.name, entering: stack.length > 1 ? "slide" : "fade", style: { flex: 1 } },
+            Screen ? h(Screen, { nav: nav, params: nav.params }) : h("Text", null, "?" + top.name))));
+    };
+  }
+  function useNav() { return React.useContext(NavContext); }
+
+  // Charts drawn with SVG. data: [{ label, value, color? }].
+  function chartWidth(start, p) { return p.width || ((start.window && start.window.width) || 390) - 72; }
+  function makeCharts(start) {
+    function BarChart(p) {
+      var data = p.data || [];
+      var w = chartWidth(start, p);
+      var ht = p.height || 160;
+      var max = Math.max.apply(null, data.map(function (d) { return Number(d.value) || 0; }).concat([1]));
+      var bw = w / Math.max(data.length, 1);
+      var color = p.color || "#007AFF";
+      return h("Svg", { width: w, height: ht + 22 },
+        data.map(function (d, i) {
+          var bh = Math.max(2, ((Number(d.value) || 0) / max) * (ht - 16));
+          return h("G", { key: i },
+            h("Rect", { x: i * bw + bw * 0.18, y: ht - bh, width: bw * 0.64, height: bh, rx: Math.min(8, bw * 0.2), fill: d.color || color }),
+            p.values === false ? null : h("SvgText", { x: i * bw + bw / 2, y: ht - bh - 5, fontSize: 10, fill: "#8E8E93", textAnchor: "middle" }, p.format ? p.format(d.value) : String(Math.round(d.value))),
+            h("SvgText", { x: i * bw + bw / 2, y: ht + 16, fontSize: 11, fill: "#8E8E93", textAnchor: "middle" }, String(d.label == null ? "" : d.label)));
+        }));
+    }
+    function LineChart(p) {
+      var data = p.data || [];
+      var w = chartWidth(start, p);
+      var ht = p.height || 160;
+      var vals = data.map(function (d) { return Number(d.value) || 0; });
+      var max = Math.max.apply(null, vals.concat([1]));
+      var min = Math.min.apply(null, vals.concat([0]));
+      var step = data.length > 1 ? (w - 20) / (data.length - 1) : 0;
+      var pts = vals.map(function (v, i) { return [10 + i * step, 10 + (ht - 30) * (1 - (v - min) / (max - min || 1))]; });
+      var line = pts.map(function (q) { return q[0] + "," + q[1]; }).join(" ");
+      var area = pts.length ? "M" + pts[0][0] + "," + (ht - 20) + " L" + pts.map(function (q) { return q[0] + "," + q[1]; }).join(" L") + " L" + pts[pts.length - 1][0] + "," + (ht - 20) + " Z" : "";
+      var color = p.color || "#34C759";
+      return h("Svg", { width: w, height: ht },
+        h("Path", { d: area, fill: color, fillOpacity: 0.15 }),
+        h("Polyline", { points: line, fill: "none", stroke: color, strokeWidth: 3, strokeLinejoin: "round", strokeLinecap: "round" }),
+        pts.map(function (q, i) {
+          return h("G", { key: i },
+            h("Circle", { cx: q[0], cy: q[1], r: 4, fill: "#fff", stroke: color, strokeWidth: 2 }),
+            h("SvgText", { x: q[0], y: ht - 4, fontSize: 10, fill: "#8E8E93", textAnchor: "middle" }, String(data[i].label == null ? "" : data[i].label)));
+        }));
+    }
+    // A ring that fills to value (0..1), with children in the middle.
+    function ProgressRing(p) {
+      var size = p.size || 140;
+      var sw = p.strokeWidth || 14;
+      var r = (size - sw) / 2;
+      var c = 2 * Math.PI * r;
+      var v = Math.max(0, Math.min(1, Number(p.value) || 0));
+      return h("View", { style: { width: size, height: size, alignItems: "center", justifyContent: "center" } },
+        h("Svg", { width: size, height: size, style: { position: "absolute" } },
+          h("Circle", { cx: size / 2, cy: size / 2, r: r, stroke: p.track || "#E5E5EA", strokeWidth: sw, fill: "none" }),
+          h("Circle", { cx: size / 2, cy: size / 2, r: r, stroke: p.color || "#007AFF", strokeWidth: sw, fill: "none",
+            strokeDasharray: c + " " + c, strokeDashoffset: c * (1 - v), strokeLinecap: "round",
+            transform: "rotate(-90 " + size / 2 + " " + size / 2 + ")" })),
+        p.children);
+    }
+    return { BarChart: BarChart, LineChart: LineChart, ProgressRing: ProgressRing };
+  }
+  var SVG = { __esModule: true, default: "Svg", Svg: "Svg", Path: "Path", Circle: "Circle", Rect: "Rect", Line: "Line",
+    Polyline: "Polyline", Polygon: "Polygon", G: "G", Text: "SvgText", Ellipse: "Ellipse" };
 
   self.__sandboxLangs.jsx = {
     check: function (code, isModule) {
@@ -490,7 +640,7 @@ const JSX = String.raw`
         getPublicInstance: function (i) { return i; },
         shouldSetTextContent: function () { return false; },
         createInstance: function (type, props) {
-          var tr = translate(type, props);
+          var tr = translate(type, pressStyle(props));
           if (typeof tr.type !== "string" || COMPONENTS.indexOf(tr.type) < 0) {
             throw new Error("אין רכיב בשם " + type + ". אפשר: " + COMPONENTS.join(", ") + ", או תגיות כמו div, span, p, img, button, input");
           }
@@ -509,7 +659,7 @@ const JSX = String.raw`
         removeChild: function (p, c) { remove(p.children, c); },
         removeChildFromContainer: function (p, c) { remove(p.children, c); },
         clearContainer: function (p) { p.children.length = 0; },
-        commitUpdate: function (inst, type, oldProps, newProps) { inst.props = translate(type, newProps).props; },
+        commitUpdate: function (inst, type, oldProps, newProps) { inst.props = translate(type, pressStyle(newProps)).props; },
         commitTextUpdate: function (inst, oldText, text) { inst.text = String(text); },
         commitMount: function () {},
         resetTextContent: function () {},
@@ -622,7 +772,11 @@ const JSX = String.raw`
       var builtins = {
         react: React,
         "react-native": nativeModule(start, api),
-        salaryapp: { api: api, useData: useData, useStore: useStore },
+        salaryapp: Object.assign({ api: api, useData: useData, useStore: useStore, Icon: Icon, Stack: makeStack(start), useNav: useNav, AnimatedView: AnimatedView }, makeCharts(start)),
+        "react-native-svg": SVG,
+        "expo-linear-gradient": { LinearGradient: "LinearGradient" },
+        "@expo/vector-icons": { Ionicons: Icon },
+        "react-native-reanimated": { __esModule: true, default: { View: AnimatedView, Text: "Text", ScrollView: "ScrollView" } },
       };
       // Bundled packages (lodash, dayjs, zustand): no network needed.
       var PKGS = self.__sandboxPackages || {};

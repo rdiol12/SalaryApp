@@ -40,14 +40,18 @@ const cardStyle = (bg) => ({
 
 // ---------- Containers ----------
 
+/** False inside an app with no tab bar: its full-size React screen can use the whole height. */
+export const TabBarContext = React.createContext(true);
+
 function ScrollBlock({ children, block }) {
   const insets = useSafeAreaInsets();
+  const hasTabBar = React.useContext(TabBarContext);
   // Room for the floating tab bar, like the built-in screens.
   const bottomPad = (Platform.OS === "ios" ? insets.bottom || 20 : 20) + 68;
   // A page that is one full-size React screen: it scrolls itself.
   const shown = (block?.children || []).filter((c) => !c.hidden);
   if (shown.length === 1 && shown[0].type === "react" && !(Number(shown[0].props?.height) > 0)) {
-    return <View style={{ flex: 1, backgroundColor: T.bg, paddingBottom: bottomPad - 20 }}>{children}</View>;
+    return <View style={{ flex: 1, backgroundColor: T.bg, paddingBottom: hasTabBar ? bottomPad - 20 : 0 }}>{children}</View>;
   }
   return (
     <ScrollView

@@ -193,7 +193,7 @@
 ```jsx
 import { useState } from "react";
 import { View, Text, Pressable } from "react-native";
-import { useData, useStore, api } from "salaryapp";
+import { useData, useStore, api, Stack, useNav, Icon, LineChart } from "salaryapp";
 import Stat from "./Stat"; // קובץ נוסף באותה אפליקציה
 
 export default function App() {
@@ -215,7 +215,7 @@ export default function App() {
 
 <img src="docs/screenshots/react-examples.png" alt="חמש אפליקציות לדוגמה: טיפים, תקציב, כמה הרווחתי עכשיו, משימות, חיסכון ליעד" width="100%">
 
-ב"האפליקציות שלי" ← "דוגמאות מוכנות" יש חמש אפליקציות שכתובות ב-React: **הטיפים שלי**, **תקציב החודש**, **כמה הרווחתי עכשיו** (שעון שסופר שקלים), **משימות לעבודה** (כתובה בתגיות HTML) ו**חיסכון ליעד**. הקוד שלהן נמצא ב-[`docs/examples`](docs/examples), וכל אחת גם כקובץ ‎.zip שאפשר לפתוח בטלפון עם "פתיחה ב-SalaryPro".
+ב"האפליקציות שלי" ← "דוגמאות מוכנות" יש חמש אפליקציות שכתובות ב-React: **הטיפים שלי**, **תקציב החודש**, **כמה הרווחתי עכשיו** (שעון שסופר שקלים), **משימות לעבודה** (כתובה בתגיות HTML) ו**חיסכון ליעד**. יש בהן מסכים עם כפתור חזרה, חלונות קופצים, גרפים, אייקונים ומעברי צבע. הקוד שלהן נמצא ב-[`docs/examples`](docs/examples), וכל אחת גם כקובץ ‎.zip שאפשר לפתוח בטלפון עם "פתיחה ב-SalaryPro".
 
 ### עוד יכולות לאפליקציות בקוד React
 
@@ -223,6 +223,9 @@ export default function App() {
 |---|---|
 | אינטרנט | `fetch()` או `api.fetch()`, ותמונות מ-https. רק לאפליקציה שאישרתם: היא שואלת פעם אחת, ואפשר לכבות ב"הרשאות". SalaryApp עצמה נשארת בלי אינטרנט. |
 | יכולות הטלפון | `api.device.location()`, `takePhoto()`, `pickContact()`, `addToCalendar({...})`, `motion()`, `clipboard.get/set`. כל אחת מבקשת הרשאה בפעם הראשונה. |
+| מסכים | `<Stack screens={{ home: Home, item: Item }} />` ו-`useNav()`: `nav.push("item", { id })` פותח מסך עם כפתור חזרה, `nav.back()` חוזר. |
+| עיצוב | אייקונים (`Icon` או `Ionicons` מ-`@expo/vector-icons`), מעברי צבע (`LinearGradient` מ-`expo-linear-gradient`), ציור ב-SVG (`react-native-svg`), חלונות קופצים (`Modal`), רשימות (`FlatList`) ואנימציות (`<AnimatedView entering="up" layout>`). בעברית המסך מסודר מימין לשמאל. |
+| גרפים | `BarChart`, `LineChart` ו-`ProgressRing` מ-`salaryapp`, ציור SVG אמיתי. |
 | חבילות | `lodash`, `dayjs` ו-`zustand` כלולות באפליקציה. קוד ארוז משלכם (קובץ ‎.js) נטען כמודול. |
 | תגיות HTML | `div`, `span`, `p`, `h1`–`h6`, `img`, `button`, `input` (גם checkbox), `textarea` הופכות לרכיבים של הטלפון, ו-`"12px"` הופך ל-12. |
 | עבודה כבדה | `await api.longTask(fn, args, seconds)` מריץ את `fn` בנפרד (עד דקה), בלי לתקוע את המסך. |

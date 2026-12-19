@@ -8,6 +8,8 @@
  */
 import React, { useEffect, useRef, useState } from "react";
 import {
+  Modal,
+  Platform,
   View,
   Image,
   ScrollView,
@@ -20,8 +22,24 @@ import {
   Text as RNText,
 } from "react-native";
 import Text from "../../i18n/Text";
+import { Ionicons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
+import Svg, { Path, Circle, Rect, Line, Polyline, Polygon, G, Text as SvgTextBase, Ellipse } from "react-native-svg";
+import Animated, { FadeIn, FadeInUp, FadeInDown, SlideInRight, SlideInLeft, ZoomIn, FadeOut, LinearTransition } from "react-native-reanimated";
+import { isRTL } from "../../i18n";
+
+const SVG_PARTS = { Svg, Path, Circle, Rect, Line, Polyline, Polygon, G, Ellipse };
+const ENTERING = {
+  fade: () => FadeIn.duration(220),
+  up: () => FadeInUp.duration(260),
+  down: () => FadeInDown.duration(260),
+  zoom: () => ZoomIn.duration(220),
+  // A new screen comes in from where "forward" is.
+  slide: () => (isRTL() ? SlideInLeft : SlideInRight).duration(260),
+};
 
 const NetContext = React.createContext(false);
+const DirContext = React.createContext("ltr");
 
 // Only pictures already on the phone, or inside the code: no network.
 // Pictures from the internet only for apps the user allowed it.
@@ -87,8 +105,18 @@ function renderChildren(children, send, inText) {
   );
 }
 
+// A pop-up window is a new root: it gets the app's direction again.
+function ModalBody({ style, children }) {
+  const dir = React.useContext(DirContext);
+  return <View style={[{ flex: 1, direction: dir }, style]}>{children}</View>;
+}
+
 export function MiniNode({ node, send, inText = false }) {
   const allowNet = React.useContext(NetContext);
+  const dir = React.useContext(DirContext);
+  // On the phone, text starts at the right in a right-to-left app; the web
+  // decides by the first letter, so "₪210" would start at the left there.
+  const webRtlText = (style) => (Platform.OS === "web" && dir === "rtl" ? [{ textAlign: "right" }, style] : style);
   const { __text, ...props } = node.props || {};
   const events = eventProps(node, send);
   switch (node.type) {
@@ -98,7 +126,7 @@ export function MiniNode({ node, send, inText = false }) {
           {node.children ? renderChildren(node.children, send, true) : __text}
         </RNText>
       ) : (
-        <Text {...props} {...events}>
+        <Text {...props} style={webRtlText(props.style)} {...events}>
           {node.children ? renderChildren(node.children, send, true) : __text}
         </Text>
       );
@@ -132,7 +160,58 @@ export function MiniNode({ node, send, inText = false }) {
       return <Button title={String(props.title ?? "")} color={props.color} disabled={props.disabled} onPress={events.onPress || (() => {})} />;
     case "ActivityIndicator":
       return <ActivityIndicator {...props} />;
+    case "Icon":
+      return <Ionicons name={String(props.name || "ellipse")} size={Number(props.size) || 22} color={props.color} style={props.style} {...events} />;
+    case "LinearGradient":
+      return (
+        <LinearGradient
+          {...props}
+          colors={Array.isArray(props.colors) && props.colors.length >= 2 ? props.colors : ["#000", "#000"]}
+        >
+          {renderChildren(node.children, send)}
+        </LinearGradient>
+      );
+    case "Modal":
+      return (
+        <Modal
+          visible={!!props.visible}
+          transparent={!!props.transparent}
+          animationType={props.animationType || "slide"}
+          presentationStyle={props.presentationStyle}
+          onRequestClose={events.onRequestClose || (() => {})}
+        >
+          <ModalBody style={props.style}>{renderChildren(node.children, send)}</ModalBody>
+        </Modal>
+      );
+    case "AnimatedView": {
+      const { entering, layout, ...rest } = props;
+      return (
+        <Animated.View
+          {...rest}
+          {...events}
+          entering={ENTERING[entering] ? ENTERING[entering]() : undefined}
+          exiting={entering ? FadeOut.duration(150) : undefined}
+          layout={layout ? LinearTransition : undefined}
+        >
+          {renderChildren(node.children, send)}
+        </Animated.View>
+      );
+    }
+    case "SvgText":
+      return (
+        <SvgTextBase {...props} {...events}>
+          {(node.children || []).filter((c) => typeof c === "string").join("")}
+        </SvgTextBase>
+      );
     default:
+      if (SVG_PARTS[node.type]) {
+        const Part = SVG_PARTS[node.type];
+        return (
+          <Part {...props} {...events}>
+            {(node.children || []).filter((c) => typeof c !== "string").map((c) => <MiniNode key={c.id} node={c} send={send} />)}
+          </Part>
+        );
+      }
       // View, SafeAreaView, KeyboardAvoidingView.
       return (
         <View {...props} {...events}>
@@ -142,6 +221,17 @@ export function MiniNode({ node, send, inText = false }) {
   }
 }
 
-export default function ReactTree({ tree, send, allowNet = false }) {
-  return <NetContext.Provider value={allowNet}>{renderChildren(tree, send)}</NetContext.Provider>;
+/**
+ * In Hebrew the app's own screens are laid out by hand, but a user's app
+ * gets real right-to-left layout, like any Hebrew app: rows start at the
+ * right and the back arrow points right.
+ */
+export default function ReactTree({ tree, send, allowNet = false, rtl = false }) {
+  return (
+    <NetContext.Provider value={allowNet}>
+      <DirContext.Provider value={rtl ? "rtl" : "ltr"}>
+        <View style={{ flex: 1, direction: rtl ? "rtl" : "ltr" }}>{renderChildren(tree, send)}</View>
+      </DirContext.Provider>
+    </NetContext.Provider>
+  );
 }

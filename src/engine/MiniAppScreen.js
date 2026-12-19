@@ -16,6 +16,7 @@ import BottomTabs from "../components/BottomTabs.js";
 import FloatingButton from "../components/FloatingButton.js";
 import { EngineContext, PageView } from "./Renderer.js";
 import { miniAppTabs } from "./miniApps.js";
+import { TabBarContext } from "./blocks/basic.js";
 import { darkTheme as T, flip } from "../constants/theme.js";
 import { t } from "../i18n";
 
@@ -117,7 +118,9 @@ export default function MiniAppScreen({ app, layout, miniEngine, pageId, setPage
       )}
       <View style={{ flex: 1 }}>
         <EngineContext.Provider value={miniEngine}>
-          <PageView page={page} />
+          <TabBarContext.Provider value={showTabs}>
+            <PageView page={page} />
+          </TabBarContext.Provider>
         </EngineContext.Provider>
       </View>
       <FloatingButton isVisible={!!page?.fab} onPress={() => miniEngine.runAction(page?.fab)} />

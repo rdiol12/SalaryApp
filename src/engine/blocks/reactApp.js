@@ -20,7 +20,7 @@ import { useScriptHost } from "../scripts/ScriptHost.js";
 import { explainError } from "../explainError.js";
 import { handleAppRequest } from "../appRequests.js";
 import ReactTree from "../react/ReactTree.js";
-import { t } from "../../i18n";
+import { t, isRTL } from "../../i18n";
 
 export const EXAMPLE_REACT = `import { useState } from "react";
 import { View, Text, Pressable, TextInput, StyleSheet } from "react-native";
@@ -157,6 +157,7 @@ function ReactAppBlock({ code, height, engine }) {
         os: Platform.OS,
         window: Dimensions.get("window"),
         scheme: getThemeName?.() === "light" ? "light" : "dark",
+        rtl: isRTL(),
       },
       (msg) => {
         if (msg.type === "tree") {
@@ -213,7 +214,7 @@ function ReactAppBlock({ code, height, engine }) {
 
   return (
     <View style={fill ? { flex: 1, minHeight: 300 } : { height: Number(height) }}>
-      {tree ? <ReactTree tree={tree} send={send} allowNet={mini?.permissions?.internet === true} /> : null}
+      {tree ? <ReactTree tree={tree} send={send} allowNet={mini?.permissions?.internet === true} rtl={isRTL()} /> : null}
       {errorText ? (
         <TouchableOpacity
           onPress={() => setError(null)}

@@ -272,3 +272,81 @@ export default function App() {
     expect(lastTree()[0].children).toEqual(["32.1,34.8"]);
   });
 });
+
+describe("richer parts", () => {
+  test("Stack screens: push shows the next screen with a back button, back returns", async () => {
+    start(`import { Text, Pressable } from "react-native";
+import { Stack, useNav } from "salaryapp";
+function Home() {
+  const nav = useNav();
+  return <Pressable testID="go" onPress={() => nav.push("item", { id: 7 })}><Text>home</Text></Pressable>;
+}
+function Item({ params }) { return <Text testID="item">item {params.id}</Text>; }
+export default () => <Stack screens={{ home: Home, item: Item }} options={{ home: { title: "Main" }, item: { title: "Detail" } }} />;`, { rtl: true });
+    await wait();
+    let tree = lastTree();
+    expect(find(tree, (n) => n.type === "Text" && n.children?.[0] === "Main")).toBeTruthy();
+    expect(find(tree, (n) => n.type === "Icon")).toBeNull();
+    send({ type: "event", h: `${find(tree, (n) => n.props?.testID === "go").id}:onPress`, args: [] });
+    await wait();
+    tree = lastTree();
+    expect(find(tree, (n) => n.props?.testID === "item").children).toEqual(["item ", "7"]);
+    expect(find(tree, (n) => n.type === "Icon").props.name).toBe("chevron-forward");
+    expect(find(tree, (n) => n.type === "AnimatedView").props.entering).toBe("slide");
+    const back = find(tree, (n) => n.type === "Pressable" && find(n.children, (c) => c.type === "Icon"));
+    send({ type: "event", h: `${back.id}:onPress`, args: [] });
+    await wait();
+    expect(find(lastTree(), (n) => n.props?.testID === "go")).toBeTruthy();
+  });
+
+  test("FlatList draws every row, with separators and an empty message", async () => {
+    start(`import { FlatList, Text, View } from "react-native";
+export default () => (
+  <View>
+    <FlatList testID="a" data={[{ id: "x", t: "one" }, { id: "y", t: "two" }]} renderItem={({ item }) => <Text>{item.t}</Text>}
+      ItemSeparatorComponent={() => <View testID="sep" />} />
+    <FlatList testID="b" data={[]} renderItem={() => null} ListEmptyComponent={<Text>empty</Text>} />
+  </View>
+);`);
+    await wait();
+    const tree = lastTree();
+    const a = find(tree, (n) => n.props?.testID === "a");
+    expect(a.type).toBe("ScrollView");
+    expect(a.children.map((c) => c.children?.[0] ?? c.props?.testID)).toEqual(["one", "sep", "two"]);
+    expect(find(tree, (n) => n.props?.testID === "b").children[0].children).toEqual(["empty"]);
+  });
+
+  test("charts, icons, gradients, SVG and modals come through as parts", async () => {
+    start(`import { View, Text, Modal, Pressable } from "react-native";
+import Svg, { Circle } from "react-native-svg";
+import { LinearGradient } from "expo-linear-gradient";
+import { Ionicons } from "@expo/vector-icons";
+import { BarChart, LineChart, ProgressRing, Icon } from "salaryapp";
+export default () => (
+  <LinearGradient colors={["#000", "#333"]}>
+    <Ionicons name="cash" size={20} color="#fff" />
+    <Icon name="star" />
+    <Svg width={10} height={10}><Circle cx={5} cy={5} r={4} fill="red" /></Svg>
+    <BarChart data={[{ label: "א", value: 3 }, { label: "ב", value: 6 }]} />
+    <LineChart data={[{ label: "1", value: 1 }, { label: "2", value: 4 }]} />
+    <ProgressRing value={0.5}><Text>50%</Text></ProgressRing>
+    <Modal visible transparent><Text>pop</Text></Modal>
+    <Pressable style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}><Text>p</Text></Pressable>
+  </LinearGradient>
+);`);
+    await wait();
+    expect(out.filter((m) => m.type === "error")).toEqual([]);
+    const tree = lastTree();
+    expect(tree[0]).toMatchObject({ type: "LinearGradient", props: { colors: ["#000", "#333"] } });
+    expect(find(tree, (n) => n.type === "Icon").props).toMatchObject({ name: "cash", size: 20 });
+    expect(find(tree, (n) => n.type === "Circle").props.fill).toBe("red");
+    const rects = [];
+    find(tree, (n) => { if (n.type === "Rect") rects.push(n); return false; });
+    expect(rects).toHaveLength(2);
+    expect(rects[1].props.height).toBeGreaterThan(rects[0].props.height);
+    expect(find(tree, (n) => n.type === "Polyline")).toBeTruthy();
+    expect(find(tree, (n) => n.type === "SvgText" && n.children?.[0] === "ב")).toBeTruthy();
+    expect(find(tree, (n) => n.type === "Modal").props).toMatchObject({ visible: true, transparent: true });
+    expect(find(tree, (n) => n.type === "Pressable").props.style).toEqual({ opacity: 1 });
+  });
+});

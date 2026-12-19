@@ -51,8 +51,32 @@ export default function SettingsModal({
   displayDate,
   onRestore,
   backupPayload,
+  initialSection,
 }) {
   const sheet = useModalSheet(visible, onClose);
+  // Opened from a side menu shortcut: scroll to that part once it is laid out.
+  const scrollRef = useRef(null);
+  const anchors = useRef({});
+  const pendingSection = useRef(null);
+  const scrollToSection = (key) => {
+    const y = anchors.current[key];
+    if (y == null || !scrollRef.current) return false;
+    scrollRef.current.scrollTo({ y: Math.max(0, y - 8), animated: false });
+    return true;
+  };
+  const anchor = (key) => (e) => {
+    anchors.current[key] = e.nativeEvent.layout.y;
+    if (pendingSection.current === key && scrollToSection(key)) {
+      pendingSection.current = null;
+    }
+  };
+  useEffect(() => {
+    if (!visible) return;
+    pendingSection.current = initialSection || null;
+    if (initialSection && scrollToSection(initialSection)) {
+      pendingSection.current = null;
+    }
+  }, [visible, initialSection]);
   const snapPoints = useMemo(() => ["95%"], []);
   // The whole config (all jobs) is edited; the pay sections below show the
   // job chosen in "העבודות שלי".
@@ -199,9 +223,11 @@ export default function SettingsModal({
           </View>
 
           <BottomSheetScrollView
+            ref={scrollRef}
             contentContainerStyle={styles.content}
             showsVerticalScrollIndicator={false}
           >
+            <View onLayout={anchor("profile")} />
             <GroupLabel title="בסיסי" />
             <SettingsProfile
               config={localConfig}
@@ -311,6 +337,7 @@ export default function SettingsModal({
               )}
             </Section>
 
+            <View onLayout={anchor("salary")} />
             <GroupLabel title="שכר" />
             <SettingsSalary
               config={localConfig}
@@ -431,6 +458,7 @@ export default function SettingsModal({
               )}
             </Section>
 
+            <View onLayout={anchor("notifications")} />
             <GroupLabel title="התראות" />
             <SettingsNotificationPermission />
             <SettingsWorkAlert
@@ -438,6 +466,7 @@ export default function SettingsModal({
               onChange={handleConfigChange}
             />
 
+            <View onLayout={anchor("display")} />
             <GroupLabel title="תצוגה" />
             <SettingsModules
               config={localConfig}

@@ -1246,4 +1246,7 @@ export default {
   "זה עובד רק בטלפון": "This only works on a phone",
   "צריך גרסה חדשה של SalaryApp פעם אחת, עם הגישה הישירה לטלפון": "SalaryApp needs one new version, with direct phone access",
   "לא הייתה תשובה": "There was no answer",
+  "צריך גרסה חדשה של SalaryApp פעם אחת, עם תצוגות של הטלפון": "SalaryApp needs one new version, with phone views",
+  "SalaryApp נסגרה בגלל {0}": "SalaryApp closed because of {0}",
+  "זה קרה בקריאה ישירה לטלפון ({0}). הגישה הישירה של האפליקציה כובתה. אפשר להפעיל אותה שוב ב\"האפליקציות שלי\".": "It happened in a direct phone call ({0}). The app's direct access was turned off. You can turn it on again in \"My apps\".",
 };

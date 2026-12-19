@@ -319,7 +319,7 @@ const JSX = String.raw`
   // the app decides what each one draws.
   var COMPONENTS = ["View", "Text", "Image", "ScrollView", "TextInput", "Switch", "Pressable",
     "TouchableOpacity", "Button", "ActivityIndicator", "SafeAreaView", "KeyboardAvoidingView",
-    "Modal", "Icon", "LinearGradient", "AnimatedView",
+    "Modal", "Icon", "LinearGradient", "AnimatedView", "NativeObjectView",
     "Svg", "Path", "Circle", "Rect", "Line", "Polyline", "Polygon", "G", "SvgText", "Ellipse"];
   // Web tags work too: they become the native component closest to them.
   var WEB = {
@@ -468,6 +468,8 @@ const JSX = String.raw`
   // An animated box: entering = "fade" | "slide" | "zoom" | "up" | "down", layout = true to animate changes.
   function AnimatedView(p) { return h("AnimatedView", p); }
   function Icon(p) { return h("Icon", p); }
+  // A native view the bridge made (objc / java): <NativeView object={mapView} style={{ height: 300 }} />.
+  function NativeView(p) { return h("NativeObjectView", { refId: p.object && p.object.__ref ? p.object.__ref : null, style: p.style }); }
 
   // Screens with a back button: <Stack screens={{ home: Home, item: Item }} />,
   // and in a screen: const nav = useNav(); nav.push("item", { id }); nav.back().
@@ -781,7 +783,7 @@ const JSX = String.raw`
       var builtins = {
         react: React,
         "react-native": nativeModule(start, api),
-        salaryapp: Object.assign({ api: api, objc: api.objc, java: api.java, useData: useData, useStore: useStore, db: appDb, useQuery: useQuery, Icon: Icon, Stack: makeStack(start), useNav: useNav, AnimatedView: AnimatedView }, makeCharts(start)),
+        salaryapp: Object.assign({ api: api, objc: api.objc, java: api.java, NativeView: NativeView, useData: useData, useStore: useStore, db: appDb, useQuery: useQuery, Icon: Icon, Stack: makeStack(start), useNav: useNav, AnimatedView: AnimatedView }, makeCharts(start)),
         "react-native-svg": SVG,
         "expo-linear-gradient": { LinearGradient: "LinearGradient" },
         "@expo/vector-icons": { Ionicons: Icon },

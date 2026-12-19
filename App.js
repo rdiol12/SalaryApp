@@ -688,6 +688,22 @@ export default function App() {
   useEffect(() => {
     if (miniFilesLoaded) writeMiniAppFiles(miniApps);
   }, [miniFilesLoaded, fullConfig.miniApps]);
+  // Crash guard: if SalaryApp crashed inside an app's direct phone call last
+  // time, that app's direct access is turned off and the user is told.
+  useEffect(() => {
+    if (!miniFilesLoaded) return;
+    require("./src/engine/native/runtime.js")
+      .lastNativeCrash()
+      .then((crash) => {
+        const app = crash && findMiniApp(fullConfigRef.current, crash.owner);
+        if (!app) return;
+        changeMiniApp(app.id, (a) => ({ ...a, permissions: { ...(a.permissions || {}), native: false } }));
+        Alert.alert(
+          tr("SalaryApp נסגרה בגלל {0}", app.name),
+          tr("זה קרה בקריאה ישירה לטלפון ({0}). הגישה הישירה של האפליקציה כובתה. אפשר להפעיל אותה שוב ב\"האפליקציות שלי\".", crash.call || ""),
+        );
+      });
+  }, [miniFilesLoaded]);
   // Each app's database is read once, so a backup includes it.
   useEffect(() => {
     if (miniFilesLoaded) loadAllAppDbs(miniApps.map((a) => a.id));

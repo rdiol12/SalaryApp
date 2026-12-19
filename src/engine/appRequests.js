@@ -143,7 +143,7 @@ export async function handleAppRequest(kind, args = {}, ctx = {}) {
       const { cleanRuntimeRequest, runRuntime, runtimeLang } = require("./native/runtime.js");
       cleanRuntimeRequest(args, runtimeLang());
       if (!(await ctx.allowNative?.())) throw new Error(t("לאפליקציה הזו אין גישה ישירה לטלפון"));
-      return runRuntime(args, ctx.appId);
+      return runRuntime(args, ctx.appId, ctx.onNativeEvent);
     }
     case "native": {
       // A native package compiled into this build (see engine/native).

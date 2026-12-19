@@ -71,6 +71,24 @@ describe("the phone's own classes (objc / java)", () => {
     expect(() => cleanRuntimeRequest({ lang: "objc", op: "call", target: { file: "/etc" }, name: "x" }, "objc")).toThrow();
   });
 
+  test("callbacks, frameworks and their checks", () => {
+    expect(cleanRuntimeRequest({ lang: "objc", op: "block", callback: "cb_1_abc", shape: "B@", extra: 1 }, "objc")).toEqual({ op: "block", callback: "cb_1_abc", shape: "B@" });
+    expect(
+      cleanRuntimeRequest({ lang: "objc", op: "delegate", callback: "cb_2", protocols: ["CLLocationManagerDelegate"], selectors: ["a:b:"], returns: { "a:b:": true }, types: { x: 1 } }, "objc"),
+    ).toEqual({ op: "delegate", callback: "cb_2", protocols: ["CLLocationManagerDelegate"], selectors: ["a:b:"], returns: { "a:b:": true }, types: { x: "1" } });
+    expect(cleanRuntimeRequest({ lang: "java", op: "proxy", callback: "cb_3", interfaces: ["android.hardware.SensorEventListener"] }, "java")).toEqual({
+      op: "proxy",
+      callback: "cb_3",
+      interfaces: ["android.hardware.SensorEventListener"],
+    });
+    expect(cleanRuntimeRequest({ lang: "objc", op: "loadFramework", name: "MapKit" }, "objc")).toEqual({ op: "loadFramework", name: "MapKit" });
+    // A callback id that could reach another app's callbacks, the wrong phone, the crash guard.
+    expect(() => cleanRuntimeRequest({ lang: "objc", op: "block", callback: "../x", shape: "@" }, "objc")).toThrow();
+    expect(() => cleanRuntimeRequest({ lang: "java", op: "block", callback: "cb_1" }, "java")).toThrow();
+    expect(() => cleanRuntimeRequest({ lang: "objc", op: "proxy", callback: "cb_1" }, "objc")).toThrow();
+    expect(() => cleanRuntimeRequest({ lang: "objc", op: "lastCrash" }, "objc")).toThrow();
+  });
+
   test("an app that isn't allowed never reaches the native side", async () => {
     let asked = 0;
     await expect(

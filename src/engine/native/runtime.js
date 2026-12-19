@@ -15,7 +15,14 @@ import { t } from "../../i18n";
 const onPhone = Platform.OS === "ios" || Platform.OS === "android";
 const Native = onPhone ? requireOptionalNativeModule("NativePlugins") : null;
 
-export const RUNTIME_OPS = ["call", "new", "get", "set", "methods", "exists", "symbol", "release", "releaseAll", "context", "activity"];
+export const RUNTIME_OPS = [
+  "call", "new", "get", "set", "methods", "exists", "symbol", "release", "releaseAll", "context", "activity",
+  "block", "delegate", "loadFramework", "proxy",
+];
+const OBJC_ONLY = ["symbol", "block", "delegate", "loadFramework"];
+const JAVA_ONLY = ["context", "activity", "proxy"];
+const CALLBACK_ID = /^cb_[A-Za-z0-9_]{1,40}$/;
+const strings = (a, max = 40) => (Array.isArray(a) ? a.slice(0, max).map(String) : []);
 export const runtimeLang = () => (Platform.OS === "ios" ? "objc" : Platform.OS === "android" ? "java" : null);
 
 /** Checks and cleans one request from an app. Pure (given the platform's language). */
@@ -25,9 +32,24 @@ export function cleanRuntimeRequest(args = {}, lang = runtimeLang()) {
   if (want !== lang) throw new Error(want === "objc" ? t("objc עובד רק באייפון") : t("java עובד רק באנדרואיד"));
   const op = String(args.op || "");
   if (!RUNTIME_OPS.includes(op)) throw new Error(t("פעולה לא מוכרת: {0}", op));
-  if (op === "symbol" && lang !== "objc") throw new Error(t("objc עובד רק באייפון"));
+  if (OBJC_ONLY.includes(op) && lang !== "objc") throw new Error(t("objc עובד רק באייפון"));
+  if (JAVA_ONLY.includes(op) && lang !== "java") throw new Error(t("java עובד רק באנדרואיד"));
   const req = { op };
-  if ((op === "context" || op === "activity") && lang !== "java") throw new Error(t("java עובד רק באנדרואיד"));
+  if (["block", "delegate", "proxy"].includes(op)) {
+    // A callback: calls from the phone go back to the app under this id.
+    if (!CALLBACK_ID.test(String(args.callback || ""))) throw new Error(t("חסר על מה לקרוא"));
+    req.callback = String(args.callback);
+    if (op === "block") req.shape = String(args.shape || "");
+    if (op === "delegate") {
+      req.protocols = strings(args.protocols);
+      req.selectors = strings(args.selectors, 200);
+      if (args.types && typeof args.types === "object") req.types = Object.fromEntries(Object.entries(args.types).map(([k, v]) => [k, String(v)]));
+    }
+    if (op === "proxy") req.interfaces = strings(args.interfaces);
+    if (args.returns && typeof args.returns === "object") req.returns = args.returns;
+    return req;
+  }
+  if (op === "loadFramework") return { op, name: String(args.name || "") };
   if (args.target != null) {
     const tg = args.target;
     if (tg && typeof tg.class === "string") req.target = { class: tg.class };
@@ -59,6 +81,25 @@ export function cleanRuntimeRequest(args = {}, lang = runtimeLang()) {
 
 /** Refs each app holds, to release when it closes. */
 const owned = new Map();
+/** Callbacks: id -> { appId, deliver(event) }. */
+const callbacks = new Map();
+let listening = false;
+function listen() {
+  if (listening || !Native?.addListener) return;
+  listening = true;
+  Native.addListener("runtimeEvent", (e) => {
+    let msg = null;
+    try {
+      msg = JSON.parse(e?.json || "null");
+    } catch {
+      return;
+    }
+    const cb = msg && callbacks.get(msg.callback);
+    if (!cb) return;
+    remember(cb.appId, msg.args);
+    cb.deliver({ id: msg.callback, name: msg.selector || msg.method || null, args: msg.args || [] });
+  });
+}
 function remember(appId, value, seen = 0) {
   if (!appId || value == null || typeof value !== "object" || seen > 4) return;
   if (typeof value.__ref === "string") {
@@ -71,11 +112,17 @@ function remember(appId, value, seen = 0) {
 
 export const runtimeSupported = () => !!Native?.runtime;
 
-/** Runs one request from an app (already allowed by the user). */
-export async function runRuntime(args, appId) {
+/** Runs one request from an app (already allowed by the user). deliver: sends a callback's calls to the app. */
+export async function runRuntime(args, appId, deliver) {
   if (!onPhone) throw new Error(t("זה עובד רק בטלפון"));
   if (!Native?.runtime) throw new Error(t("צריך גרסה חדשה של SalaryApp פעם אחת, עם הגישה הישירה לטלפון"));
   const req = cleanRuntimeRequest(args);
+  if (req.callback) {
+    if (typeof deliver !== "function") throw new Error(t("לא הייתה תשובה"));
+    listen();
+    callbacks.set(req.callback, { appId, deliver });
+  }
+  req.owner = String(appId || "");
   const out = JSON.parse(await Native.runtime(JSON.stringify(req)));
   if (!out || !out.ok) throw new Error(out?.error || t("לא הייתה תשובה"));
   remember(appId, out.value);
@@ -84,6 +131,7 @@ export async function runRuntime(args, appId) {
 
 /** Lets go of every native object an app still holds (when it closes). */
 export async function releaseApp(appId) {
+  for (const [id, cb] of callbacks) if (cb.appId === appId) callbacks.delete(id);
   const refs = owned.get(appId);
   owned.delete(appId);
   if (!refs?.size || !Native?.runtime) return;
@@ -91,5 +139,19 @@ export async function releaseApp(appId) {
     await Native.runtime(JSON.stringify({ op: "release", refs: [...refs] }));
   } catch {
     // Nothing to do: the objects stay until SalaryApp restarts.
+  }
+}
+
+/**
+ * If SalaryApp crashed inside a native call last time: { owner (app id), call }.
+ * Asked once at launch; the app's direct access is then turned off.
+ */
+export async function lastNativeCrash() {
+  if (!Native?.runtime) return null;
+  try {
+    const out = JSON.parse(await Native.runtime(JSON.stringify({ op: "lastCrash" })));
+    return out?.ok && out.value && out.value.owner ? out.value : null;
+  } catch {
+    return null;
   }
 }

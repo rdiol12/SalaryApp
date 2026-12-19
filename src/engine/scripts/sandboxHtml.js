@@ -316,6 +316,14 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
     // which asks the user once): objc.UIDevice.currentDevice() on iPhone,
     // java.cls("android.os.Build").get("MODEL") on Android. Every call is
     // async. Objects come back as handles you can call again.
+    // Callbacks the phone calls (blocks, delegates, listeners), by id.
+    var nativeCallbacks = {};
+    var nextCallback = 1;
+    function addCallback(fn) {
+      var id = "cb_" + (nextCallback++) + "_" + Math.random().toString(36).slice(2, 8);
+      nativeCallbacks[id] = fn;
+      return id;
+    }
     function makeBridge(lang) {
       function enc(v) {
         if (v && v.__isHandle) return { __ref: v.__ref };
@@ -415,16 +423,50 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
         classes[name] = callable(base, target);
         return classes[name];
       }
+      // Method names of an implementation object, as the phone names them.
+      function implNames(impl) {
+        var out = [];
+        for (var k in impl) if (typeof impl[k] === "function") out.push(k);
+        return out;
+      }
       var root = {
         cls: cls,
         lang: lang,
         available: function () { return api0.os === (lang === "objc" ? "ios" : "android"); },
         releaseAll: function () { return ask("releaseAll", {}); },
       };
-      if (lang === "objc") root.symbol = function (name) { return ask("symbol", { name: String(name) }); };
+      if (lang === "objc") {
+        root.symbol = function (name) { return ask("symbol", { name: String(name) }); };
+        // A block (completion handler): objc.block("B@", (ok, error) => ...). Shape letters:
+        // @ object, B bool, i/l/q integer, d double, f float; up to 4 objects/integers and 4 doubles.
+        root.block = function (shape, fn) {
+          var id = addCallback({ fn: fn, decode: dec });
+          return ask("block", { callback: id, shape: String(shape || "") });
+        };
+        // A delegate: objc.delegate(["CLLocationManagerDelegate"], { locationManager_didUpdateLocations_(m, locs) {} }).
+        // Keys are selectors with _ for :, like calls. opts: { returns: { selector: value }, types: { selector: "v@:@" } }.
+        root.delegate = function (protocols, impl, opts) {
+          var o = opts || {};
+          var map = {};
+          implNames(impl).forEach(function (k) { map[k.indexOf(":") >= 0 ? k : k.indexOf("_") >= 0 ? k.split("_").join(":") : k] = k; });
+          var id = addCallback({ impl: impl, map: map, decode: dec });
+          return ask("delegate", { callback: id, protocols: [].concat(protocols || []), selectors: Object.keys(map), returns: o.returns || null, types: o.types || null });
+        };
+        // An Apple framework the app doesn't load by itself: objc.loadFramework("MapKit").
+        root.loadFramework = function (name) { return ask("loadFramework", { name: String(name) }); };
+      }
       if (lang === "java") {
         root.context = function () { return ask("context", {}); };
         root.activity = function () { return ask("activity", {}); };
+        // A listener: java.proxy("android.hardware.SensorEventListener", { onSensorChanged(e) {} }).
+        root.proxy = function (interfaces, impl, opts) {
+          var o = opts || {};
+          var map = {};
+          if (typeof impl === "function") map["*"] = "*";
+          else implNames(impl).forEach(function (k) { map[k] = k; });
+          var id = addCallback({ impl: impl, map: map, decode: dec });
+          return ask("proxy", { callback: id, interfaces: [].concat(interfaces || []), returns: o.returns || null });
+        };
       }
       // objc.UIDevice is objc.cls("UIDevice").
       return new Proxy(root, {
@@ -512,6 +554,23 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
     onmessage = function (e) {
       var m = e.data || {};
       if (m.type === "ping") return postMessage({ type: "pong" });
+      if (m.type === "nativeEvent") {
+        // The phone called a block, delegate or listener of this app.
+        var cb = nativeCallbacks[m.id];
+        if (!cb) return;
+        try {
+          var args = (m.args || []).map(cb.decode);
+          if (cb.fn) cb.fn.apply(null, args);
+          else if (typeof cb.impl === "function") cb.impl.apply(null, [m.name].concat(args));
+          else {
+            var key = cb.map[m.name] || cb.map[String(m.name || "").split(":").join("_")];
+            if (key && typeof cb.impl[key] === "function") cb.impl[key].apply(cb.impl, args);
+          }
+        } catch (err) {
+          postMessage({ type: "error", error: String((err && err.message) || err), line: (err && err.__line) || null });
+        }
+        return;
+      }
       if (m.type === "response") {
         var w = waiting[m.rid];
         delete waiting[m.rid];

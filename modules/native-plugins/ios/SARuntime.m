@@ -14,12 +14,23 @@
 //   exists   {class}
 //   symbol   {name}                           a global object constant, such as AVMediaTypeVideo
 //   release  {refs:[...]}  /  releaseAll
+//   block    {callback, shape}               a block (callback) the phone can call: shape lists its
+//                                            arguments, such as "@" or "B@" (up to 4 objects/integers
+//                                            and 4 doubles); each call is sent as an event
+//   delegate {callback, protocols, selectors, returns?, types?}
+//                                            an object that answers a delegate protocol; each call
+//                                            of one of its selectors is sent as an event
+//   loadFramework {name}                     loads an Apple system framework (MapKit, CoreMotion, ...)
+//   lastCrash                                what was running if SalaryApp crashed during a call
 //
 // Values: strings, numbers, booleans, null, arrays and dictionaries pass as
 // JSON. Other objects stay here and go back as {"__ref","class","description"};
 // pass {"__ref":"o3"} to use one again, and {"__class":"NSString"} for a class.
-// Structs CGRect, CGPoint, CGSize, NSRange and UIEdgeInsets are dictionaries.
-// Objective-C exceptions come back as errors. Blocks (callbacks) are not supported.
+// Structs CGRect, CGPoint, CGSize, NSRange and UIEdgeInsets are dictionaries;
+// any other struct comes back as {"__struct", "__bytes", "values"?} and can be
+// passed back as is, or as {"values":[...]} when its fields are all numbers.
+// An NSError ** argument passed as null is filled, and a failed call (nil / NO)
+// becomes an error with its message. Objective-C exceptions come back as errors.
 #import <Foundation/Foundation.h>
 #import <CoreGraphics/CoreGraphics.h>
 #import <objc/runtime.h>
@@ -27,13 +38,21 @@
 
 @interface SARuntime : NSObject
 + (NSString *)handle:(NSString *)json;
++ (void)setEmitter:(id)block;
++ (id)objectForRef:(NSString *)ref;
++ (id)jsonFrom:(id)o depth:(int)depth;
++ (id)jsonFromBuffer:(void *)buf type:(const char *)type selector:(NSString *)sel;
++ (BOOL)fill:(void *)buf type:(const char *)type value:(id)v keep:(NSMutableArray *)keep error:(NSError **)error;
++ (void)emit:(NSDictionary *)event;
 @end
 
 typedef struct { CGFloat top, left, bottom, right; } SAEdgeInsets;
 
+static void (^sEmit)(NSString *json);
 static NSMutableDictionary<NSString *, id> *sObjects;
 static NSUInteger sNext;
 static NSLock *sLock;
+static NSString *sOwner;  // the app making the current request, for the crash guard
 
 static NSError *SAError(NSString *text) {
   return [NSError errorWithDomain:@"SARuntime" code:1 userInfo:@{NSLocalizedDescriptionKey: text}];
@@ -43,6 +62,31 @@ static NSError *SAError(NSString *text) {
 static const char *SAType(const char *t) {
   while (*t && strchr("rnNoORV", *t)) t++;
   return t;
+}
+
+// The fields of a flat struct of numbers ("{CMAcceleration=ddd}" -> "ddd"), or nil.
+static NSString *SAFlatFields(const char *t) {
+  const char *eq = strchr(t, '=');
+  if (!eq) return nil;
+  NSMutableString *f = [NSMutableString string];
+  for (const char *c = eq + 1; *c && *c != '}'; c++) {
+    if (!strchr("cCsSiIlLqQfdB", *c)) return nil;
+    [f appendFormat:@"%c", *c];
+  }
+  return f.length ? f : nil;
+}
+
+static size_t SAFieldSize(char c) {
+  char enc[2] = { c, 0 };
+  NSUInteger size = 0, align = 0;
+  NSGetSizeAndAlignment(enc, &size, &align);
+  return size;
+}
+
+// Where the crash guard notes the call that is running.
+static NSString *SAInflightPath(void) {
+  NSString *dir = NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).firstObject ?: NSTemporaryDirectory();
+  return [dir stringByAppendingPathComponent:@"salaryapp-native-inflight.json"];
 }
 
 @implementation SARuntime
@@ -162,9 +206,14 @@ static double SANum(id v) {
       return YES;
     }
     case '^': {
-      // Only null pointers, such as NSError ** you don't need.
+      // Only null pointers. An NSError ** gets a slot, read after the call.
       if (!isNull) { if (error) *error = SAError(@"Pointer arguments can only be null"); return NO; }
       void *p = NULL;
+      if (t[1] == '@') {
+        NSMutableData *slot = [NSMutableData dataWithLength:sizeof(void *)];
+        [keep addObject:@{@"__outSlot": slot}];
+        p = slot.mutableBytes;
+      }
       memcpy(buf, &p, sizeof p);
       return YES;
     }
@@ -186,8 +235,29 @@ static double SANum(id v) {
         SAEdgeInsets e = { SANum(d[@"top"]), SANum(d[@"left"] ?: d[@"leading"]), SANum(d[@"bottom"]), SANum(d[@"right"] ?: d[@"trailing"]) };
         memcpy(buf, &e, sizeof e);
       } else {
-        if (error) *error = SAError([NSString stringWithFormat:@"Unsupported struct argument %s", t]);
-        return NO;
+        NSUInteger size = 0, align = 0;
+        NSGetSizeAndAlignment(t, &size, &align);
+        NSString *fields = SAFlatFields(t);
+        if ([d[@"__bytes"] isKindOfClass:[NSString class]]) {
+          // A struct that came from an earlier call, passed back.
+          NSData *bytes = [[NSData alloc] initWithBase64EncodedString:d[@"__bytes"] options:0];
+          if (bytes.length != size) { if (error) *error = SAError(@"The struct has the wrong size"); return NO; }
+          memcpy(buf, bytes.bytes, size);
+        } else if (fields && ([d[@"values"] isKindOfClass:[NSArray class]] || [v isKindOfClass:[NSArray class]])) {
+          NSArray *vals = [v isKindOfClass:[NSArray class]] ? v : d[@"values"];
+          size_t off = 0;
+          for (NSUInteger i = 0; i < fields.length; i++) {
+            char c = (char)[fields characterAtIndex:i];
+            size_t fs = SAFieldSize(c);
+            off = (off + fs - 1) / fs * fs;
+            id x = i < vals.count ? vals[i] : @0;
+            if (![self fill:(char *)buf + off type:(char[]){c, 0} value:x keep:keep error:error]) return NO;
+            off += fs;
+          }
+        } else {
+          if (error) *error = SAError([NSString stringWithFormat:@"Unsupported struct argument %s: pass back one you got, or {values:[...]}", t]);
+          return NO;
+        }
       }
       return YES;
     }
@@ -204,7 +274,7 @@ static double SANum(id v) {
   if (object_isClass(o)) return @{@"__class": NSStringFromClass(o)};
   if ([o isKindOfClass:[NSString class]]) return [o copy];
   if ([o isKindOfClass:[NSNumber class]]) {
-    if (o == (id)kCFBooleanTrue || o == (id)kCFBooleanFalse) return o;
+    if (o == (__bridge id)kCFBooleanTrue || o == (__bridge id)kCFBooleanFalse) return o;
     double d = [o doubleValue];
     return (isnan(d) || isinf(d)) ? [NSNull null] : o;
   }
@@ -267,7 +337,24 @@ static double SANum(id v) {
       if (strncmp(t, "{CGSize", 7) == 0) { CGSize s; memcpy(&s, buf, sizeof s); return @{@"width": @(s.width), @"height": @(s.height)}; }
       if (strncmp(t, "{_NSRange", 9) == 0) { NSRange r; memcpy(&r, buf, sizeof r); return @{@"location": @(r.location), @"length": @(r.length)}; }
       if (strncmp(t, "{UIEdgeInsets", 13) == 0) { SAEdgeInsets e; memcpy(&e, buf, sizeof e); return @{@"top": @(e.top), @"left": @(e.left), @"bottom": @(e.bottom), @"right": @(e.right)}; }
-      return @{@"__struct": [NSString stringWithUTF8String:t]};
+      NSUInteger size = 0, align = 0;
+      NSGetSizeAndAlignment(t, &size, &align);
+      NSMutableDictionary *out = [@{@"__struct": [NSString stringWithUTF8String:t],
+                                    @"__bytes": [[NSData dataWithBytes:buf length:size] base64EncodedStringWithOptions:0]} mutableCopy];
+      NSString *fields = SAFlatFields(t);
+      if (fields) {
+        NSMutableArray *vals = [NSMutableArray array];
+        size_t off = 0;
+        for (NSUInteger i = 0; i < fields.length; i++) {
+          char c = (char)[fields characterAtIndex:i];
+          size_t fs = SAFieldSize(c);
+          off = (off + fs - 1) / fs * fs;
+          [vals addObject:[self jsonFromBuffer:(char *)buf + off type:(char[]){c, 0} selector:@""]];
+          off += fs;
+        }
+        out[@"values"] = vals;
+      }
+      return out;
     }
     default:
       return @{@"__unsupported": [NSString stringWithUTF8String:t]};
@@ -332,15 +419,36 @@ static double SANum(id v) {
   NSUInteger rsize = 0, ralign = 0;
   NSGetSizeAndAlignment(rtype, &rsize, &ralign);
   NSMutableData *rbuf = [NSMutableData dataWithLength:MAX(rsize, 16)];
+  // Crash guard: if SalaryApp dies inside this call, the next launch knows which app did it.
+  NSString *what = [NSString stringWithFormat:@"%@ %@", object_isClass(target) ? NSStringFromClass(target) : NSStringFromClass([target class]), selName];
+  NSData *mark = [NSJSONSerialization dataWithJSONObject:@{@"owner": sOwner ?: @"", @"call": what} options:0 error:nil];
+  [mark writeToFile:SAInflightPath() atomically:NO];
   @try {
     [inv invoke];
   } @catch (NSException *e) {
+    [[NSFileManager defaultManager] removeItemAtPath:SAInflightPath() error:nil];
     *error = SAError([NSString stringWithFormat:@"%@: %@", e.name, e.reason ?: @""]);
     return nil;
   }
+  [[NSFileManager defaultManager] removeItemAtPath:SAInflightPath() error:nil];
   if (sig.methodReturnLength > 0) [inv getReturnValue:rbuf.mutableBytes];
   // An init method returns a retained object.
-  return [self jsonFromBuffer:rbuf.mutableBytes type:rtype selector:isInit ? @"new" : selName];
+  id result = [self jsonFromBuffer:rbuf.mutableBytes type:rtype selector:isInit ? @"new" : selName];
+  // A failed call (nil / NO / 0) that filled an NSError ** becomes an error.
+  BOOL failed = result == [NSNull null] || ([result isKindOfClass:[NSNumber class]] && [result doubleValue] == 0);
+  if (failed) {
+    for (id k in keep) {
+      if (![k isKindOfClass:[NSDictionary class]] || !k[@"__outSlot"]) continue;
+      void *p = *(void **)[k[@"__outSlot"] mutableBytes];
+      if (!p) continue;
+      id e = (__bridge id)p;
+      if ([e isKindOfClass:[NSError class]]) {
+        *error = SAError([e localizedDescription] ?: @"Error");
+        return nil;
+      }
+    }
+  }
+  return result;
 }
 
 + (NSDictionary *)methodsOf:(Class)cls {
@@ -404,6 +512,26 @@ static double SANum(id v) {
     return [self methodsOf:cls];
   }
   if ([op isEqualToString:@"exists"]) return @(NSClassFromString([req[@"class"] description]) != nil);
+  if ([op isEqualToString:@"block"]) return [self makeBlock:req error:error];
+  if ([op isEqualToString:@"delegate"]) return [self makeDelegate:req error:error];
+  if ([op isEqualToString:@"loadFramework"]) {
+    NSString *name = [req[@"name"] description];
+    NSRegularExpression *ok = [NSRegularExpression regularExpressionWithPattern:@"^[A-Za-z0-9]{2,60}$" options:0 error:nil];
+    if ([ok numberOfMatchesInString:name options:0 range:NSMakeRange(0, name.length)] != 1) { *error = SAError(@"Bad framework name"); return nil; }
+    NSString *path = [NSString stringWithFormat:@"/System/Library/Frameworks/%@.framework/%@", name, name];
+    if (!dlopen(path.UTF8String, RTLD_NOW | RTLD_GLOBAL)) {
+      const char *e = dlerror();
+      *error = SAError([NSString stringWithFormat:@"Could not load %@: %s", name, e ? e : "unknown"]);
+      return nil;
+    }
+    return @YES;
+  }
+  if ([op isEqualToString:@"lastCrash"]) {
+    NSData *d = [NSData dataWithContentsOfFile:SAInflightPath()];
+    if (!d) return [NSNull null];
+    [[NSFileManager defaultManager] removeItemAtPath:SAInflightPath() error:nil];
+    return [NSJSONSerialization JSONObjectWithData:d options:0 error:nil] ?: [NSNull null];
+  }
   if ([op isEqualToString:@"symbol"]) {
     NSString *name = [req[@"name"] description];
     // Only names that look like Apple's object constants (FooBarKey, AVMediaTypeVideo).
@@ -438,15 +566,97 @@ static double SANum(id v) {
   return [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
 }
 
++ (void)setEmitter:(id)block {
+  sEmit = [block copy];
+}
+
++ (void)emit:(NSDictionary *)event {
+  void (^e)(NSString *) = sEmit;
+  if (e) e([self reply:event]);
+}
+
+// A block the phone can call. All arguments are read as 4 integer/pointer
+// registers and 4 floating point registers (that's how arm64 passes them),
+// then picked by the shape: @ object, B bool, c char, i/l/q integer,
+// I/L/Q unsigned, d double, f float.
++ (id)makeBlock:(NSDictionary *)req error:(NSError **)error {
+  NSString *cb = [req[@"callback"] description];
+  NSString *shape = [req[@"shape"] isKindOfClass:[NSString class]] ? req[@"shape"] : @"";
+  NSUInteger ints = 0, floats = 0;
+  for (NSUInteger i = 0; i < shape.length; i++) {
+    unichar c = [shape characterAtIndex:i];
+    if (c == 'd' || c == 'f') floats++;
+    else if (c < 128 && strchr("@BciIlLqQ", (char)c)) ints++;
+    else { *error = SAError([NSString stringWithFormat:@"Unknown shape letter %C (use @ B c i l q I L Q d f)", c]); return nil; }
+  }
+  if (ints > 4 || floats > 4) { *error = SAError(@"A block can take up to 4 objects/integers and 4 doubles"); return nil; }
+  if (cb.length == 0) { *error = SAError(@"Missing callback"); return nil; }
+  NSString *shapeCopy = [shape copy];
+  void (^block)(void *, void *, void *, void *, double, double, double, double) =
+    ^(void *a0, void *a1, void *a2, void *a3, double d0, double d1, double d2, double d3) {
+      void *ps[4] = { a0, a1, a2, a3 };
+      double ds[4] = { d0, d1, d2, d3 };
+      NSUInteger pi = 0, di = 0;
+      NSMutableArray *args = [NSMutableArray array];
+      @autoreleasepool {
+        for (NSUInteger i = 0; i < shapeCopy.length; i++) {
+          unichar c = [shapeCopy characterAtIndex:i];
+          switch (c) {
+            case '@': [args addObject:[SARuntime jsonFrom:(__bridge id)ps[pi++] depth:0]]; break;
+            case 'B': case 'c': [args addObject:@(((uintptr_t)ps[pi++] & 0xff) != 0)]; break;
+            case 'i': [args addObject:@((int)(intptr_t)ps[pi++])]; break;
+            case 'I': [args addObject:@((unsigned int)(uintptr_t)ps[pi++])]; break;
+            case 'l': case 'q': [args addObject:@((long long)(intptr_t)ps[pi++])]; break;
+            case 'L': case 'Q': [args addObject:@((unsigned long long)(uintptr_t)ps[pi++])]; break;
+            case 'd': { double x = ds[di++]; [args addObject:(isnan(x) || isinf(x)) ? [NSNull null] : @(x)]; break; }
+            case 'f': { double raw = ds[di++]; float x; memcpy(&x, &raw, sizeof x); [args addObject:(isnan(x) || isinf(x)) ? [NSNull null] : @(x)]; break; }
+          }
+        }
+        [SARuntime emit:@{@"callback": cb, @"args": args}];
+      }
+    };
+  id heap = [block copy];
+  return @{@"__ref": [self keep:heap], @"class": @"NSBlock", @"description": [NSString stringWithFormat:@"block(%@)", shape]};
+}
+
++ (id)makeDelegate:(NSDictionary *)req error:(NSError **)error {
+  Class cls = NSClassFromString(@"SADelegate");
+  NSMutableArray *protocols = [NSMutableArray array];
+  for (id name in ([req[@"protocols"] isKindOfClass:[NSArray class]] ? req[@"protocols"] : @[])) {
+    Protocol *p = objc_getProtocol([[name description] UTF8String]);
+    if (!p) { *error = SAError([NSString stringWithFormat:@"No protocol named %@ (load its framework first)", name]); return nil; }
+    [protocols addObject:p];
+  }
+  NSArray *selectors = [req[@"selectors"] isKindOfClass:[NSArray class]] ? req[@"selectors"] : @[];
+  NSString *cb = [req[@"callback"] description];
+  if (cb.length == 0 || selectors.count == 0) { *error = SAError(@"Missing callback or selectors"); return nil; }
+  id d = [cls new];
+  [d setValue:cb forKey:@"callback"];
+  [d setValue:protocols forKey:@"protocols"];
+  [d setValue:[NSSet setWithArray:[selectors valueForKey:@"description"]] forKey:@"selectors"];
+  [d setValue:([req[@"returns"] isKindOfClass:[NSDictionary class]] ? req[@"returns"] : @{}) forKey:@"returns"];
+  [d setValue:([req[@"types"] isKindOfClass:[NSDictionary class]] ? req[@"types"] : @{}) forKey:@"types"];
+  // Every selector needs a signature, from a protocol or from "types".
+  for (NSString *sel in selectors) {
+    if (![d methodSignatureForSelector:NSSelectorFromString(sel)]) {
+      *error = SAError([NSString stringWithFormat:@"%@ is not in these protocols; give its types", sel]);
+      return nil;
+    }
+  }
+  return [self jsonFrom:d depth:0];
+}
+
 + (NSString *)handle:(NSString *)json {
   NSDictionary *req = [NSJSONSerialization JSONObjectWithData:[json dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
   if (![req isKindOfClass:[NSDictionary class]]) return [self reply:@{@"ok": @NO, @"error": @"Bad request"}];
+  NSString *owner = [req[@"owner"] isKindOfClass:[NSString class]] ? req[@"owner"] : @"";
   __block id value = nil;
   __block NSError *error = nil;
   void (^work)(void) = ^{
     @autoreleasepool {
       @try {
         NSError *e = nil;
+        sOwner = owner;
         value = [self run:req error:&e];
         error = e;
       } @catch (NSException *ex) {
@@ -460,6 +670,73 @@ static double SANum(id v) {
   else dispatch_sync(dispatch_get_main_queue(), work);
   if (error) return [self reply:@{@"ok": @NO, @"error": error.localizedDescription ?: @"Error"}];
   return [self reply:@{@"ok": @YES, @"value": value ?: [NSNull null]}];
+}
+
+@end
+
+// An object that answers a delegate protocol for an app: each call of one of
+// its selectors becomes an event; a return value comes from "returns" (or 0 / nil).
+@interface SADelegate : NSObject
+@property (nonatomic, copy) NSString *callback;
+@property (nonatomic, strong) NSArray *protocols;
+@property (nonatomic, strong) NSSet<NSString *> *selectors;
+@property (nonatomic, strong) NSDictionary *returns;
+@property (nonatomic, strong) NSDictionary *types;
+@end
+
+@implementation SADelegate
+
+- (BOOL)respondsToSelector:(SEL)s {
+  return [self.selectors containsObject:NSStringFromSelector(s)] || [super respondsToSelector:s];
+}
+
+- (BOOL)conformsToProtocol:(Protocol *)p {
+  for (Protocol *q in self.protocols) if (q == p || protocol_conformsToProtocol(q, p)) return YES;
+  return [super conformsToProtocol:p];
+}
+
+- (NSMethodSignature *)methodSignatureForSelector:(SEL)s {
+  NSMethodSignature *sig = [super methodSignatureForSelector:s];
+  if (sig) return sig;
+  for (Protocol *p in self.protocols) {
+    for (int required = 0; required < 2; required++) {
+      struct objc_method_description d = protocol_getMethodDescription(p, s, required == 1, YES);
+      if (d.types) return [NSMethodSignature signatureWithObjCTypes:d.types];
+    }
+  }
+  NSString *types = self.types[NSStringFromSelector(s)];
+  if ([types isKindOfClass:[NSString class]]) return [NSMethodSignature signatureWithObjCTypes:types.UTF8String];
+  return nil;
+}
+
+- (void)forwardInvocation:(NSInvocation *)inv {
+  NSString *name = NSStringFromSelector(inv.selector);
+  if (![self.selectors containsObject:name]) {
+    [super forwardInvocation:inv];
+    return;
+  }
+  NSMethodSignature *sig = inv.methodSignature;
+  NSMutableArray *args = [NSMutableArray array];
+  for (NSUInteger i = 2; i < sig.numberOfArguments; i++) {
+    const char *type = [sig getArgumentTypeAtIndex:i];
+    NSUInteger size = 0, align = 0;
+    NSGetSizeAndAlignment(type, &size, &align);
+    NSMutableData *buf = [NSMutableData dataWithLength:MAX(size, 16)];
+    [inv getArgument:buf.mutableBytes atIndex:i];
+    const char *t = SAType(type);
+    // Blocks and pointers can't be shown to the app.
+    if (t[0] == '@' && t[1] == '?') [args addObject:[NSNull null]];
+    else if (t[0] == '^') [args addObject:[NSNull null]];
+    else [args addObject:[SARuntime jsonFromBuffer:buf.mutableBytes type:type selector:@""]];
+  }
+  [SARuntime emit:@{@"callback": self.callback ?: @"", @"selector": name, @"args": args}];
+  if (sig.methodReturnLength > 0) {
+    NSMutableData *rbuf = [NSMutableData dataWithLength:MAX(sig.methodReturnLength, 16)];
+    id value = self.returns[name];
+    NSMutableArray *keep = [NSMutableArray array];
+    if (value) [SARuntime fill:rbuf.mutableBytes type:sig.methodReturnType value:value keep:keep error:nil];
+    [inv setReturnValue:rbuf.mutableBytes];
+  }
 }
 
 @end

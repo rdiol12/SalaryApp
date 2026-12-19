@@ -343,7 +343,7 @@ export default function SideDrawer({
                 icon="grid-outline"
                 color={T.textSecondary}
                 tint={T.tintStrong}
-                label="תצוגה ומודולים"
+                label="תצוגה ונתונים"
                 action="settings:display"
                 last
               />

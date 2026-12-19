@@ -42,6 +42,14 @@ import {
   calculateShiftEarned,
 } from "../utils/jobs.js";
 
+// Titles of the parts the side menu opens on their own.
+const SECTION_TITLES = {
+  profile: "פרופיל ומשרות",
+  salary: "שכר ושעות נוספות",
+  notifications: "התראות",
+  display: "תצוגה ונתונים",
+};
+
 export default function SettingsModal({
   visible,
   fullConfig,
@@ -54,29 +62,9 @@ export default function SettingsModal({
   initialSection,
 }) {
   const sheet = useModalSheet(visible, onClose);
-  // Opened from a side menu shortcut: scroll to that part once it is laid out.
-  const scrollRef = useRef(null);
-  const anchors = useRef({});
-  const pendingSection = useRef(null);
-  const scrollToSection = (key) => {
-    const y = anchors.current[key];
-    if (y == null || !scrollRef.current) return false;
-    scrollRef.current.scrollTo({ y: Math.max(0, y - 8), animated: false });
-    return true;
-  };
-  const anchor = (key) => (e) => {
-    anchors.current[key] = e.nativeEvent.layout.y;
-    if (pendingSection.current === key && scrollToSection(key)) {
-      pendingSection.current = null;
-    }
-  };
-  useEffect(() => {
-    if (!visible) return;
-    pendingSection.current = initialSection || null;
-    if (initialSection && scrollToSection(initialSection)) {
-      pendingSection.current = null;
-    }
-  }, [visible, initialSection]);
+  // Opened from a side menu shortcut: show only that part of the settings.
+  const show = (key) => !initialSection || initialSection === key;
+  const title = SECTION_TITLES[initialSection] || "הגדרות";
   const snapPoints = useMemo(() => ["95%"], []);
   // The whole config (all jobs) is edited; the pay sections below show the
   // job chosen in "העבודות שלי".
@@ -203,7 +191,7 @@ export default function SettingsModal({
             <TouchableOpacity onPress={onClose} activeOpacity={0.6}>
               <Text style={styles.headerBtnText}>ביטול</Text>
             </TouchableOpacity>
-            <Text style={styles.headerTitle}>הגדרות</Text>
+            <Text style={styles.headerTitle}>{title}</Text>
             <TouchableOpacity
               onPress={() => {
                 if (canSave) onSave(localFull);
@@ -223,11 +211,10 @@ export default function SettingsModal({
           </View>
 
           <BottomSheetScrollView
-            ref={scrollRef}
             contentContainerStyle={styles.content}
             showsVerticalScrollIndicator={false}
           >
-            <View onLayout={anchor("profile")} />
+            {show("profile") && (<>
             <GroupLabel title="בסיסי" />
             <SettingsProfile
               config={localConfig}
@@ -337,7 +324,17 @@ export default function SettingsModal({
               )}
             </Section>
 
-            <View onLayout={anchor("salary")} />
+            </>)}
+
+            {show("salary") && (<>
+            {initialSection === "salary" && jobs.length > 1 && (
+              <View style={styles.jobBanner}>
+                <Ionicons name="briefcase" size={14} color={T.accent} />
+                <Text style={styles.jobBannerText}>
+                  ההגדרות כאן הן של: {editingJob?.name}
+                </Text>
+              </View>
+            )}
             <GroupLabel title="שכר" />
             <SettingsSalary
               config={localConfig}
@@ -458,7 +455,9 @@ export default function SettingsModal({
               )}
             </Section>
 
-            <View onLayout={anchor("notifications")} />
+            </>)}
+
+            {show("notifications") && (<>
             <GroupLabel title="התראות" />
             <SettingsNotificationPermission />
             <SettingsWorkAlert
@@ -466,7 +465,9 @@ export default function SettingsModal({
               onChange={handleConfigChange}
             />
 
-            <View onLayout={anchor("display")} />
+            </>)}
+
+            {show("display") && (<>
             <GroupLabel title="תצוגה" />
             <SettingsModules
               config={localConfig}
@@ -486,6 +487,7 @@ export default function SettingsModal({
               backupPayload={backupPayload}
               onRestore={onRestore}
             />
+            </>)}
 
             <View style={{ height: 30 }} />
           </BottomSheetScrollView>

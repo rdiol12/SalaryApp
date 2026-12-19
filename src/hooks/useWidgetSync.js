@@ -1,7 +1,8 @@
 import { useEffect, useRef } from "react";
 import { AppState } from "react-native";
-import { buildWidgetSnapshot } from "../utils/widgetData.js";
-import { isWidgetSupported, setWidgetSnapshot } from "../utils/widgetBridge.js";
+import { buildWidgetSnapshot, buildShiftActivity } from "../utils/widgetData.js";
+import { isWidgetSupported, setWidgetSnapshot, setShiftActivity } from "../utils/widgetBridge.js";
+import { getJobs } from "../utils/jobs.js";
 
 const DEBOUNCE_MS = 400;
 
@@ -9,6 +10,8 @@ const DEBOUNCE_MS = 400;
  * Keeps the home screen widget up to date: rewrites its snapshot when
  * shifts, settings or the shift clock change, and when the app comes back
  * to the foreground (a new day or salary month may have started).
+ * On iOS it also shows a clocked-in shift as a Live Activity on the lock
+ * screen and in the Dynamic Island, and ends it on clock-out.
  */
 export default function useWidgetSync({ ready, fullConfig, shiftsByJob, clockStart, clockJobId }) {
   const latest = useRef({});
@@ -18,7 +21,11 @@ export default function useWidgetSync({ ready, fullConfig, shiftsByJob, clockSta
   const push = () => {
     const { fullConfig: c, shiftsByJob: s, clockStart: start, clockJobId: jobId } = latest.current;
     try {
-      setWidgetSnapshot(buildWidgetSnapshot(c, s, start, new Date(), jobId));
+      const snapshot = buildWidgetSnapshot(c, s, start, new Date(), jobId);
+      setWidgetSnapshot(snapshot);
+      const jobs = getJobs(c);
+      const job = jobs.length > 1 ? jobs.find((j) => j.id === jobId) : null;
+      setShiftActivity(buildShiftActivity(snapshot, job?.name || ""));
     } catch (e) {
       console.warn("widget: could not build snapshot", e);
     }

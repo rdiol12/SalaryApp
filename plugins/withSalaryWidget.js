@@ -3,9 +3,11 @@
  * to the Xcode project that `expo prebuild` generates.
  *
  * - The widget's sources live in /targets/widget and are copied to
- *   ios/SalaryWidget on every prebuild, together with SharedGroup.swift from
- *   the app-side module (modules/salary-widget), so both sides find the same
- *   App Group the same way.
+ *   ios/SalaryWidget on every prebuild, together with SharedGroup.swift and
+ *   ShiftActivityAttributes.swift from the app-side module
+ *   (modules/salary-widget), so both sides find the same App Group the same
+ *   way and share the running shift's Live Activity type.
+ * - The app's Info.plist gets NSSupportsLiveActivities.
  * - The app and the widget both get the App Group entitlement.
  */
 const fs = require("fs");
@@ -13,14 +15,20 @@ const path = require("path");
 const {
   withDangerousMod,
   withEntitlementsPlist,
+  withInfoPlist,
   withXcodeProject,
 } = require("expo/config-plugins");
 
 const TARGET = "SalaryWidget";
 const APP_GROUP = "group.com.salarypro.app";
 const SOURCES_DIR = path.join("targets", "widget");
-const SHARED_SWIFT = path.join("modules", "salary-widget", "ios", "SharedGroup.swift");
-const DEPLOYMENT_TARGET = "14.0";
+// Shared with the app-side module: the App Group lookup and the running
+// shift's Live Activity type (ActivityKit needs the same type on both sides).
+const SHARED_SWIFT = ["SharedGroup.swift", "ShiftActivityAttributes.swift"].map((name) =>
+  path.join("modules", "salary-widget", "ios", name),
+);
+// The app's own minimum (app.json); the Live Activity needs 16.1.
+const DEPLOYMENT_TARGET = "16.4";
 
 const withAppGroup = (config) =>
   withEntitlementsPlist(config, (cfg) => {
@@ -31,6 +39,12 @@ const withAppGroup = (config) =>
     return cfg;
   });
 
+const withLiveActivities = (config) =>
+  withInfoPlist(config, (cfg) => {
+    cfg.modResults.NSSupportsLiveActivities = true;
+    return cfg;
+  });
+
 /** Files copied into ios/SalaryWidget: [source, name in the target]. */
 const widgetFiles = (projectRoot) => {
   const dir = path.join(projectRoot, SOURCES_DIR);
@@ -38,7 +52,7 @@ const widgetFiles = (projectRoot) => {
     .readdirSync(dir)
     .filter((f) => !f.startsWith("."))
     .map((f) => [path.join(dir, f), f]);
-  files.push([path.join(projectRoot, SHARED_SWIFT), "SharedGroup.swift"]);
+  SHARED_SWIFT.forEach((file) => files.push([path.join(projectRoot, file), path.basename(file)]));
   return files;
 };
 
@@ -151,4 +165,4 @@ const withWidgetTarget = (config) =>
     return cfg;
   });
 
-module.exports = (config) => withWidgetTarget(withWidgetFiles(withAppGroup(config)));
+module.exports = (config) => withWidgetTarget(withWidgetFiles(withLiveActivities(withAppGroup(config))));

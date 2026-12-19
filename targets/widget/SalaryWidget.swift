@@ -714,6 +714,13 @@ extension WidgetSnapshot {
 // MARK: - Widget
 
 @main
+struct SalaryWidgets: WidgetBundle {
+  var body: some Widget {
+    SalaryWidget()
+    ShiftLiveActivity()
+  }
+}
+
 struct SalaryWidget: Widget {
   let kind = "SalaryWidget"
 

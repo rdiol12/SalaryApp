@@ -154,8 +154,24 @@ function ReactAppBlock({ code, height, engine }) {
       t("לאפשר ל-{0} לקרוא ישירות לקוד של הטלפון (פנס, מסך, חיישנים ועוד)? תנו את זה רק לאפליקציות שאתם סומכים עליהן. אפשר לבטל בכל רגע ב\"האפליקציות שלי\".", name),
     );
   };
+  // Tap timing (api.perf()): from a tap sent to the sandbox until the
+  // screen it answered with is on the phone. The salary app's speed test.
+  const perf = useRef({ taps: [], pending: null, nodes: 0 });
   const answer = async (msg) => {
     let reply;
+    if (msg.kind === "perf") {
+      const taps = perf.current.taps;
+      const sorted = [...taps].sort((a, b) => a - b);
+      const at = (q) => (sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] : null);
+      if (msg.args?.reset) perf.current.taps = [];
+      session.current?.send({
+        type: "response",
+        rid: msg.rid,
+        ok: true,
+        value: { count: taps.length, last: taps[taps.length - 1] ?? null, median: at(0.5), p90: at(0.9), nodes: perf.current.nodes },
+      });
+      return;
+    }
     try {
       const onNativeEvent = (ev) => session.current?.send({ type: "nativeEvent", ...ev });
       const value = await handleAppRequest(msg.kind, msg.args, { appId: engineRef.current?.miniApp?.id, allowInternet, allowNative, onNativeEvent });
@@ -195,6 +211,7 @@ function ReactAppBlock({ code, height, engine }) {
         },
         (msg) => {
           if (msg.type === "tree") {
+            if (perf.current.pending) perf.current.pending.tree = true;
             setTree(msg.tree);
             setError((e) => (e?.where === "start" || e?.fatal ? e : null));
           } else if (msg.type === "actions") runActions(msg.actions);
@@ -243,7 +260,26 @@ function ReactAppBlock({ code, height, engine }) {
     });
   }, [dataKey, storeJson]);
 
-  const send = useMemo(() => (msg) => session.current?.send(msg), []);
+  const send = useMemo(
+    () => (msg) => {
+      if (msg?.type === "event" && /:on(Press|PressIn|ValueChange|ChangeText)$/.test(String(msg.h))) {
+        perf.current.pending = { at: Date.now(), tree: false };
+      }
+      session.current?.send(msg);
+    },
+    [],
+  );
+  // The screen a tap asked for is drawn: note how long it took.
+  useEffect(() => {
+    const p = perf.current.pending;
+    if (!tree || !p?.tree) return;
+    perf.current.pending = null;
+    perf.current.taps = [...perf.current.taps.slice(-199), Date.now() - p.at];
+    let n = 0;
+    const count = (list) => (list || []).forEach((c) => { n++; if (c && typeof c === "object") count(c.children); });
+    count(tree);
+    perf.current.nodes = n;
+  }, [tree]);
   const fill = !(Number(height) > 0);
   const errorText = error
     ? (() => {

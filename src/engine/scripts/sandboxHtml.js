@@ -532,6 +532,8 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
         // The phone's own classes by name (see makeBridge).
         objc: makeBridge("objc"),
         java: makeBridge("java"),
+        // How fast taps come back drawn: { count, last, median, p90 } in ms, and the screen's size in nodes.
+        perf: function (reset) { return request("perf", { reset: !!reset }); },
         // A native package compiled into this build: pkg.path(...args), answered by the app.
         native: function (pkg, path, args) { return request("native", { pkg: String(pkg), path: String(path), args: args || [] }); },
         // Heavy work, away from the screen: fn runs in its own worker with

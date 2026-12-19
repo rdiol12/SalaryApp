@@ -413,7 +413,15 @@ export function mergeFromFiles(list, read, isKnownType) {
       continue;
     }
     const { layout } = validateLayout(src.layout, isKnownType);
-    const app = { ...src, id, layout, savedAt, modules: r.modules?.length ? r.modules : out[i]?.modules || [] };
+    // Permissions (like the internet) are only ever given in the app, never by a file.
+    const app = {
+      ...src,
+      id,
+      layout,
+      savedAt,
+      modules: r.modules?.length ? r.modules : out[i]?.modules || [],
+      permissions: out[i]?.permissions || {},
+    };
     if (i >= 0) out[i] = app;
     else out.push(app);
     changed = true;

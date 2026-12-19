@@ -49,6 +49,7 @@ import {
 import { plainIconBase64 } from "./iconPng.js";
 import CodeEditor from "./editor/CodeEditor.js";
 import { exampleReact } from "./blocks/reactApp.js";
+import { EXAMPLE_APPS } from "./examples.generated.js";
 import { useScriptHost } from "./scripts/ScriptHost.js";
 
 // ---------- small pieces ----------
@@ -627,6 +628,27 @@ function AppDetail({ draft, setDraft, dirty, onSave, onDelete, onOpen, onEditScr
         </View>
       </View>
 
+      <Text style={styles.groupTitle}>{t("הרשאות")}</Text>
+      <View style={styles.card}>
+        <Row
+          icon="globe-outline"
+          label={t("גישה לאינטרנט")}
+          sub={
+            draft.permissions?.internet === true
+              ? t("מותר: api.fetch ותמונות מהאינטרנט עובדים")
+              : t("כבוי. האפליקציה תשאל אם היא צריכה. SalaryApp עצמה תמיד בלי אינטרנט.")
+          }
+          right={
+            <Switch
+              value={draft.permissions?.internet === true}
+              onValueChange={(v) => setDraft({ ...draft, permissions: { ...(draft.permissions || {}), internet: v } })}
+              trackColor={{ true: T.accent }}
+            />
+          }
+          last
+        />
+      </View>
+
       <Text style={styles.groupTitle}>{t("מודולי קוד")}</Text>
       <Text style={styles.hint}>{t("קבצי קוד משותפים לכל הסקריפטים של האפליקציה. התחביר נבדק בכל שינוי.")}</Text>
       <View style={styles.card}>
@@ -715,6 +737,7 @@ export default function MiniAppsManager({
   onEditScreens,
   onAddApps,
 }) {
+  const [showExamples, setShowExamples] = useState(false);
   const insets = useSafeAreaInsets();
   const [draft, setDraft] = useState(null);
   const [homeFor, setHomeFor] = useState(null);
@@ -804,6 +827,16 @@ export default function MiniAppsManager({
     setMessage({ error: !!problems.length && !parts.length, text: [...parts, ...problems].join("\n") });
   };
 
+  // A ready example app (React code), added as a new app of the user's.
+  const addExample = (ex) => {
+    const { apps: made } = appsFromFiles(ex.files, { name: ex.name, isKnownType: isKnownBlockType });
+    if (!made.length) return;
+    const app = { ...made[0], emoji: ex.emoji, color: ex.color };
+    onAddApps([app]);
+    setShowExamples(false);
+    setMessage(t("נטענה האפליקציה {0}", app.name));
+  };
+
   const store = draft ? stores[draft.id] || {} : {};
 
   return (
@@ -819,7 +852,32 @@ export default function MiniAppsManager({
         {message ? (
           <Text style={[styles.message, message.error && { color: T.red }]}>{typeof message === "string" ? message : message.text}</Text>
         ) : null}
-        {draft ? (
+        {showExamples && !draft ? (
+          <ScrollView contentContainerStyle={styles.body}>
+            <TouchableOpacity onPress={() => setShowExamples(false)} hitSlop={8}>
+              <Text style={styles.done}>{t("חזרה")}</Text>
+            </TouchableOpacity>
+            <Text style={styles.hint}>
+              {t("אפליקציות לדוגמה, כתובות ב-React. מוסיפים, פותחים, ואפשר לשנות להן את הקוד.")}
+            </Text>
+            <View style={styles.card}>
+              {EXAMPLE_APPS.map((ex, i) => (
+                <TouchableOpacity
+                  key={ex.id}
+                  style={[styles.row, i < EXAMPLE_APPS.length - 1 && styles.rowBorder]}
+                  onPress={() => addExample(ex)}
+                >
+                  <AppTile app={ex} size={40} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.rowLabel} numberOfLines={1}>{ex.name}</Text>
+                    <Text style={styles.sub}>{ex.about}</Text>
+                  </View>
+                  <Ionicons name="add-circle" size={26} color={T.accent} />
+                </TouchableOpacity>
+              ))}
+            </View>
+          </ScrollView>
+        ) : draft ? (
           <AppDetail
             draft={draft}
             setDraft={setDraft}
@@ -858,6 +916,7 @@ export default function MiniAppsManager({
               ))}
               <Row icon="add-circle" label={t("אפליקציה חדשה")} onPress={() => newApp(false)} />
               <Row icon="logo-react" label={t("אפליקציה חדשה בקוד React")} onPress={() => newApp(true)} />
+              <Row icon="sparkles-outline" label={t("דוגמאות מוכנות")} onPress={() => setShowExamples(true)} />
               <Row icon="folder-open-outline" label={t("טעינת קבצים")} onPress={openFiles} last />
             </View>
             <Text style={styles.hint}>

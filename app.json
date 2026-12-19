@@ -118,7 +118,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "האפליקציה זקוקה לגישה לגלריה כדי לאפשר לך לצרף צילומי קבלות למשמרות."
+          "photosPermission": "האפליקציה זקוקה לגישה לגלריה כדי לאפשר לך לצרף צילומי קבלות למשמרות.",
+          "cameraPermission": "המצלמה משמשת לסריקת קוד QR של מסכים, ולצילום באפליקציות שבניתם, רק כשאתם מבקשים."
         }
       ],
       [
@@ -130,11 +131,36 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "האפליקציה משתמשת במצלמה רק כדי לסרוק קוד QR של מסכים ששיתפו איתך.",
+          "cameraPermission": "המצלמה משמשת לסריקת קוד QR של מסכים, ולצילום באפליקציות שבניתם, רק כשאתם מבקשים.",
           "recordAudioAndroid": false
         }
       ],
-      "./plugins/withSalaryWidget.js"
+      "./plugins/withSalaryWidget.js",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "אפליקציות שבניתם ב\"האפליקציות שלי\" יכולות לבקש את המיקום שלכם, רק כשאתם מאשרים."
+        }
+      ],
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "אפליקציות שבניתם ב\"האפליקציות שלי\" יכולות לבקש לבחור איש קשר, רק כשאתם מאשרים."
+        }
+      ],
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "אפליקציות שבניתם ב\"האפליקציות שלי\" יכולות להוסיף אירוע ליומן, רק כשאתם מאשרים."
+        }
+      ],
+      [
+        "expo-sensors",
+        {
+          "motionPermission": "אפליקציות שבניתם ב\"האפליקציות שלי\" יכולות לקרוא את חיישני התנועה."
+        }
+      ],
+      "expo-background-task"
     ]
   }
 }

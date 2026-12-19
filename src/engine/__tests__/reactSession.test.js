@@ -5,6 +5,7 @@
  * @jest-environment node
  */
 import { SANDBOX_HTML, LANG_SOURCES } from "../scripts/sandboxHtml.js";
+import { EXAMPLE_APPS } from "../examples.generated.js";
 
 const src = SANDBOX_HTML.slice(SANDBOX_HTML.indexOf("function sessionMain()"), SANDBOX_HTML.indexOf("  var sessionUrls"));
 const runRequestSrc = SANDBOX_HTML.slice(SANDBOX_HTML.indexOf("function runRequest(req)"), SANDBOX_HTML.indexOf("  var workerUrls"));
@@ -120,9 +121,9 @@ export default () => <Button title="go" onPress={() => api.haptic("heavy")} />;`
     start('export default () => { throw new Error("boom"); };');
     await wait();
     expect(out.find((m) => m.type === "error").error).toContain("boom");
-    start('export default () => <div />;');
+    start('export default () => <canvas />;');
     await wait();
-    expect(out.find((m) => m.type === "error").error).toContain("div");
+    expect(out.find((m) => m.type === "error").error).toContain("canvas");
   });
 });
 
@@ -157,5 +158,195 @@ describe("React (JSX) in the syntax check", () => {
   test("an unclosed tag is caught", async () => {
     const r = await runRequest({ id: 1, code: "export default () => (\n  <View>\n    <Text>hi</Text>\n);", lang: "jsx", check: true });
     expect(r).toMatchObject({ ok: false });
+  });
+});
+
+describe("web tags and packages", () => {
+  test("div, h2, button, input and checkbox become native parts that work", async () => {
+    start(`import { useState } from "react";
+export default function App() {
+  const [t, setT] = useState("");
+  const [on, setOn] = useState(false);
+  return (
+    <div style={{ padding: "12px" }}>
+      <h2>Hi</h2>
+      <input value={t} onChange={(e) => setT(e.target.value)} />
+      <input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} />
+      <button onClick={(e) => { e.preventDefault(); setT("clicked"); }}><span>go</span></button>
+      <p>{t}|{String(on)}</p>
+    </div>
+  );
+}`);
+    await wait();
+    let tree = lastTree();
+    expect(tree[0]).toMatchObject({ type: "View", props: { style: { padding: 12 } } });
+    expect(find(tree, (n) => n.type === "Text")).toMatchObject({ props: { style: { fontSize: 26 } }, children: ["Hi"] });
+    const input = find(tree, (n) => n.type === "TextInput");
+    const box = find(tree, (n) => n.type === "Switch");
+    send({ type: "event", h: `${input.id}:onChangeText`, args: ["abc"] });
+    send({ type: "event", h: `${box.id}:onValueChange`, args: [true] });
+    await wait();
+    tree = lastTree();
+    expect(find(tree, (n) => n.type === "Text" && n.children?.[1] === "|").children).toEqual(["abc", "|", "true"]);
+    const button = find(tree, (n) => n.type === "Pressable");
+    send({ type: "event", h: `${button.id}:onPress`, args: [] });
+    await wait();
+    expect(find(lastTree(), (n) => n.type === "Text" && n.children?.[1] === "|").children[0]).toBe("clicked");
+  });
+
+  test("lodash, dayjs and zustand are there, offline", async () => {
+    start(`import _ from "lodash";
+import dayjs from "dayjs";
+import { create } from "zustand";
+import { Text } from "react-native";
+const useCount = create((set) => ({ n: 2 }));
+export default () => <Text>{_.sum([1, 2, 3])}|{dayjs("2026-01-31").add(1, "day").format("DD/MM")}|{useCount((s) => s.n)}</Text>;`);
+    await wait();
+    expect(lastTree()[0].children).toEqual(["6", "|", "01/02", "|", "2"]);
+  });
+});
+
+describe("the example apps", () => {
+  const data = {
+    month: { net: 5114, hours: 120, shifts: [] },
+    year: { byMonth: [1, 2, 3, 4, 5, 6, 7].map((m) => ({ label: String(m), value: 4000 + m * 100 })) },
+    shift: {},
+  };
+  test.each(EXAMPLE_APPS.map((e) => [e.id, e]))("%s renders with no error", async (id, ex) => {
+    const [main, ...rest] = ex.files;
+    expect(main.name).toBe("App.jsx");
+    const modules = rest.map((f) => ({ name: f.name.replace(/\.\w+$/, ""), lang: "jsx", code: f.text }));
+    start(main.text, { modules, data });
+    await wait(120);
+    expect(out.filter((m) => m.type === "error")).toEqual([]);
+    expect(lastTree().length).toBeGreaterThan(0);
+  });
+});
+
+describe("asking the app (internet, phone features)", () => {
+  test("fetch() goes to the app as a request, and the answer comes back", async () => {
+    start(`import { useState } from "react";
+import { Text, Pressable } from "react-native";
+export default function App() {
+  const [v, setV] = useState("-");
+  const go = async () => {
+    try {
+      const r = await fetch("https://example.com/rate.json");
+      setV(String((await r.json()).rate) + "/" + r.status);
+    } catch (e) { setV("err " + e.message); }
+  };
+  return <Pressable onPress={go}><Text>{v}</Text></Pressable>;
+}`);
+    await wait();
+    const p = find(lastTree(), (n) => n.type === "Pressable");
+    send({ type: "event", h: `${p.id}:onPress`, args: [] });
+    await wait();
+    const req = out.find((m) => m.type === "request");
+    expect(req).toMatchObject({ kind: "fetch", args: { url: "https://example.com/rate.json", method: "GET" } });
+    send({ type: "response", rid: req.rid, ok: true, value: { status: 200, text: '{"rate":3.6}' } });
+    await wait();
+    expect(find(lastTree(), (n) => n.type === "Text").children).toEqual(["3.6/200"]);
+
+    send({ type: "event", h: `${p.id}:onPress`, args: [] });
+    await wait();
+    const req2 = out.filter((m) => m.type === "request")[1];
+    send({ type: "response", rid: req2.rid, ok: false, error: "no internet for this app" });
+    await wait();
+    expect(find(lastTree(), (n) => n.type === "Text").children).toEqual(["err no internet for this app"]);
+  });
+
+  test("phone features are requests too", async () => {
+    start(`import { useEffect, useState } from "react";
+import { Text } from "react-native";
+import { api } from "salaryapp";
+export default function App() {
+  const [v, setV] = useState("");
+  useEffect(() => { api.device.location().then((l) => setV(l.latitude + "," + l.longitude)); }, []);
+  return <Text>{v}</Text>;
+}`);
+    await wait();
+    const req = out.find((m) => m.type === "request");
+    expect(req.kind).toBe("location");
+    send({ type: "response", rid: req.rid, ok: true, value: { latitude: 32.1, longitude: 34.8 } });
+    await wait();
+    expect(lastTree()[0].children).toEqual(["32.1,34.8"]);
+  });
+});
+
+describe("richer parts", () => {
+  test("Stack screens: push shows the next screen with a back button, back returns", async () => {
+    start(`import { Text, Pressable } from "react-native";
+import { Stack, useNav } from "salaryapp";
+function Home() {
+  const nav = useNav();
+  return <Pressable testID="go" onPress={() => nav.push("item", { id: 7 })}><Text>home</Text></Pressable>;
+}
+function Item({ params }) { return <Text testID="item">item {params.id}</Text>; }
+export default () => <Stack screens={{ home: Home, item: Item }} options={{ home: { title: "Main" }, item: { title: "Detail" } }} />;`, { rtl: true });
+    await wait();
+    let tree = lastTree();
+    expect(find(tree, (n) => n.type === "Text" && n.children?.[0] === "Main")).toBeTruthy();
+    expect(find(tree, (n) => n.type === "Icon")).toBeNull();
+    send({ type: "event", h: `${find(tree, (n) => n.props?.testID === "go").id}:onPress`, args: [] });
+    await wait();
+    tree = lastTree();
+    expect(find(tree, (n) => n.props?.testID === "item").children).toEqual(["item ", "7"]);
+    expect(find(tree, (n) => n.type === "Icon").props.name).toBe("chevron-forward");
+    expect(find(tree, (n) => n.type === "AnimatedView").props.entering).toBe("slide");
+    const back = find(tree, (n) => n.type === "Pressable" && find(n.children, (c) => c.type === "Icon"));
+    send({ type: "event", h: `${back.id}:onPress`, args: [] });
+    await wait();
+    expect(find(lastTree(), (n) => n.props?.testID === "go")).toBeTruthy();
+  });
+
+  test("FlatList draws every row, with separators and an empty message", async () => {
+    start(`import { FlatList, Text, View } from "react-native";
+export default () => (
+  <View>
+    <FlatList testID="a" data={[{ id: "x", t: "one" }, { id: "y", t: "two" }]} renderItem={({ item }) => <Text>{item.t}</Text>}
+      ItemSeparatorComponent={() => <View testID="sep" />} />
+    <FlatList testID="b" data={[]} renderItem={() => null} ListEmptyComponent={<Text>empty</Text>} />
+  </View>
+);`);
+    await wait();
+    const tree = lastTree();
+    const a = find(tree, (n) => n.props?.testID === "a");
+    expect(a.type).toBe("ScrollView");
+    expect(a.children.map((c) => c.children?.[0] ?? c.props?.testID)).toEqual(["one", "sep", "two"]);
+    expect(find(tree, (n) => n.props?.testID === "b").children[0].children).toEqual(["empty"]);
+  });
+
+  test("charts, icons, gradients, SVG and modals come through as parts", async () => {
+    start(`import { View, Text, Modal, Pressable } from "react-native";
+import Svg, { Circle } from "react-native-svg";
+import { LinearGradient } from "expo-linear-gradient";
+import { Ionicons } from "@expo/vector-icons";
+import { BarChart, LineChart, ProgressRing, Icon } from "salaryapp";
+export default () => (
+  <LinearGradient colors={["#000", "#333"]}>
+    <Ionicons name="cash" size={20} color="#fff" />
+    <Icon name="star" />
+    <Svg width={10} height={10}><Circle cx={5} cy={5} r={4} fill="red" /></Svg>
+    <BarChart data={[{ label: "א", value: 3 }, { label: "ב", value: 6 }]} />
+    <LineChart data={[{ label: "1", value: 1 }, { label: "2", value: 4 }]} />
+    <ProgressRing value={0.5}><Text>50%</Text></ProgressRing>
+    <Modal visible transparent><Text>pop</Text></Modal>
+    <Pressable style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}><Text>p</Text></Pressable>
+  </LinearGradient>
+);`);
+    await wait();
+    expect(out.filter((m) => m.type === "error")).toEqual([]);
+    const tree = lastTree();
+    expect(tree[0]).toMatchObject({ type: "LinearGradient", props: { colors: ["#000", "#333"] } });
+    expect(find(tree, (n) => n.type === "Icon").props).toMatchObject({ name: "cash", size: 20 });
+    expect(find(tree, (n) => n.type === "Circle").props.fill).toBe("red");
+    const rects = [];
+    find(tree, (n) => { if (n.type === "Rect") rects.push(n); return false; });
+    expect(rects).toHaveLength(2);
+    expect(rects[1].props.height).toBeGreaterThan(rects[0].props.height);
+    expect(find(tree, (n) => n.type === "Polyline")).toBeTruthy();
+    expect(find(tree, (n) => n.type === "SvgText" && n.children?.[0] === "ב")).toBeTruthy();
+    expect(find(tree, (n) => n.type === "Modal").props).toMatchObject({ visible: true, transparent: true });
+    expect(find(tree, (n) => n.type === "Pressable").props.style).toEqual({ opacity: 1 });
   });
 });

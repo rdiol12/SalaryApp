@@ -158,7 +158,7 @@
 <img src="docs/screenshots/mini-apps.gif" alt="בניית אפליקציה: עיצוב, מודול קוד עם בדיקת תחביר, שמירה ואייקון במסך הבית" width="320">
 </div>
 
-מהתפריט, **"האפליקציות שלי"** בונה אפליקציה שלמה בתוך SalaryApp: מסכים משלה, נתונים משלה, קוד משלה ועיצוב משלה. בשמירה אפשר להוסיף לה אייקון במסך הבית, והאייקון פותח ישר אותה. הכול עובד בלי אינטרנט.
+מהתפריט, **"האפליקציות שלי"** בונה אפליקציה שלמה בתוך SalaryApp: מסכים משלה, נתונים משלה, קוד משלה ועיצוב משלה. בשמירה אפשר להוסיף לה אייקון במסך הבית, והאייקון פותח ישר אותה. הכול עובד בלי אינטרנט, ואפליקציה שאישרתם לה יכולה להשתמש בו.
 
 <table>
   <tr>
@@ -193,7 +193,7 @@
 ```jsx
 import { useState } from "react";
 import { View, Text, Pressable } from "react-native";
-import { useData, useStore, api } from "salaryapp";
+import { useData, useStore, api, Stack, useNav, Icon, LineChart } from "salaryapp";
 import Stat from "./Stat"; // קובץ נוסף באותה אפליקציה
 
 export default function App() {
@@ -210,6 +210,26 @@ export default function App() {
     <td align="center" width="33%"><img src="docs/screenshots/react-apps-code.png" alt="שגיאת תחביר בקוד React" width="200"><br><b>עריכה בטלפון</b><br><sub>התחביר נבדק תוך כדי כתיבה, עם השורה</sub></td>
   </tr>
 </table>
+
+### דוגמאות מוכנות
+
+<img src="docs/screenshots/react-examples.png" alt="חמש אפליקציות לדוגמה: טיפים, תקציב, כמה הרווחתי עכשיו, משימות, חיסכון ליעד" width="100%">
+
+ב"האפליקציות שלי" ← "דוגמאות מוכנות" יש חמש אפליקציות שכתובות ב-React: **הטיפים שלי**, **תקציב החודש**, **כמה הרווחתי עכשיו** (שעון שסופר שקלים), **משימות לעבודה** (כתובה בתגיות HTML) ו**חיסכון ליעד**. יש בהן מסכים עם כפתור חזרה, חלונות קופצים, גרפים, אייקונים ומעברי צבע. הקוד שלהן נמצא ב-[`docs/examples`](docs/examples), וכל אחת גם כקובץ ‎.zip שאפשר לפתוח בטלפון עם "פתיחה ב-SalaryPro".
+
+### עוד יכולות לאפליקציות בקוד React
+
+| | איך |
+|---|---|
+| אינטרנט | `fetch()` או `api.fetch()`, ותמונות מ-https. רק לאפליקציה שאישרתם: היא שואלת פעם אחת, ואפשר לכבות ב"הרשאות". SalaryApp עצמה נשארת בלי אינטרנט. |
+| יכולות הטלפון | `api.device.location()`, `takePhoto()`, `pickContact()`, `addToCalendar({...})`, `motion()`, `clipboard.get/set`. כל אחת מבקשת הרשאה בפעם הראשונה. |
+| מסכים | `<Stack screens={{ home: Home, item: Item }} />` ו-`useNav()`: `nav.push("item", { id })` פותח מסך עם כפתור חזרה, `nav.back()` חוזר. |
+| עיצוב | אייקונים (`Icon` או `Ionicons` מ-`@expo/vector-icons`), מעברי צבע (`LinearGradient` מ-`expo-linear-gradient`), ציור ב-SVG (`react-native-svg`), חלונות קופצים (`Modal`), רשימות (`FlatList`) ואנימציות (`<AnimatedView entering="up" layout>`). בעברית המסך מסודר מימין לשמאל. |
+| גרפים | `BarChart`, `LineChart` ו-`ProgressRing` מ-`salaryapp`, ציור SVG אמיתי. |
+| חבילות | `lodash`, `dayjs` ו-`zustand` כלולות באפליקציה. קוד ארוז משלכם (קובץ ‎.js) נטען כמודול. |
+| תגיות HTML | `div`, `span`, `p`, `h1`–`h6`, `img`, `button`, `input` (גם checkbox), `textarea` הופכות לרכיבים של הטלפון, ו-`"12px"` הופך ל-12. |
+| עבודה כבדה | `await api.longTask(fn, args, seconds)` מריץ את `fn` בנפרד (עד דקה), בלי לתקוע את המסך. |
+| ברקע | סקריפט במצב "ברקע" רץ מדי פעם כשהאפליקציה ברקע. הטלפון מחליט מתי (לפחות רבע שעה בין ריצות). |
 
 ### אייקון במסך הבית
 

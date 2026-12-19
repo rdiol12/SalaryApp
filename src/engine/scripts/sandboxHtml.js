@@ -300,6 +300,17 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
       try { return JSON.parse(JSON.stringify(value)); } catch (e) { return String(value); }
     }
     var session = null;
+    // Asking the app (or this page) for something that takes time: the
+    // internet, a phone feature, a long task. Resolves with its answer.
+    var waiting = {};
+    var nextRid = 1;
+    function request(kind, args) {
+      return new Promise(function (resolve, reject) {
+        var rid = nextRid++;
+        waiting[rid] = { resolve: resolve, reject: reject };
+        postMessage({ type: "request", rid: rid, kind: kind, args: plain(args) || {} });
+      });
+    }
     function makeApi(h) {
       var pending = [];
       function flush() {
@@ -325,6 +336,35 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
         pickImage: function (key) { api.action("pickImage", { key: String(key) }); },
         openUrl: function (url) { api.action("openUrl", { url: String(url) }); },
         close: function () { api.action("closeMiniApp", {}); },
+        // The internet, only for apps the user allowed (the app asks once).
+        fetch: function (url, options) {
+          var o = options || {};
+          return request("fetch", { url: String(url), method: o.method || "GET", headers: o.headers || {}, body: o.body == null ? null : String(o.body) })
+            .then(function (r) {
+              return {
+                ok: r.status >= 200 && r.status < 300, status: r.status, headers: r.headers || {}, url: r.url,
+                text: function () { return Promise.resolve(r.text); },
+                json: function () { return Promise.resolve(JSON.parse(r.text)); },
+              };
+            });
+        },
+        // Phone features. Each asks the user's permission the first time.
+        device: {
+          location: function () { return request("location"); },
+          motion: function () { return request("motion"); },
+          takePhoto: function (key) { return request("takePhoto", { key: key || "" }); },
+          pickContact: function () { return request("pickContact"); },
+          addToCalendar: function (event) { return request("addToCalendar", event); },
+          clipboard: {
+            get: function () { return request("clipboardGet"); },
+            set: function (text) { return request("clipboardSet", { text: String(text) }); },
+          },
+        },
+        // Heavy work, away from the screen: fn runs in its own worker with
+        // only its args (no closures), for up to "seconds" (max 60).
+        longTask: function (fn, args, seconds) {
+          return request("longTask", { code: String(fn), args: args === undefined ? null : args, seconds: seconds || 30 });
+        },
         alert: function (message) { postMessage({ type: "alert", message: String(message) }); },
         store: {
           get: function (key) { return h.store()[key]; },
@@ -340,9 +380,17 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
     onmessage = function (e) {
       var m = e.data || {};
       if (m.type === "ping") return postMessage({ type: "pong" });
+      if (m.type === "response") {
+        var w = waiting[m.rid];
+        delete waiting[m.rid];
+        if (w) m.ok ? w.resolve(m.value) : w.reject(new Error(m.error || "שגיאה"));
+        return;
+      }
       try {
         if (m.type === "start") {
           if (self.__installLang) self.__installLang("jsx");
+          // fetch() works as on the web, through api.fetch (with permission).
+          self.fetch = function (url, o) { return session && session.api ? session.api.fetch(url, o) : Promise.reject(new Error("no app")); };
           session = self.__sandboxLangs.jsx.session(m, function (msg) { postMessage(msg); }, makeApi);
         } else if (session && m.type === "event") session.event(m.h, m.args);
         else if (session && m.type === "data") session.data(m.data, m.appStore);
@@ -377,6 +425,7 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
       s = sessions[sid] = { worker: worker, lastPong: Date.now() + 3000 };
       worker.onmessage = function (e) {
         if (e.data && e.data.type === "pong") { s.lastPong = Date.now(); return; }
+        if (e.data && e.data.type === "request" && e.data.kind === "longTask") return runLongTask(worker, e.data);
         send(Object.assign({ session: sid }, e.data));
       };
       worker.onerror = function (e) {
@@ -406,7 +455,37 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
       delete sessions[sid];
       return;
     }
-    s.worker.postMessage({ type: m.type, h: m.h, args: m.args, data: m.data, appStore: m.appStore });
+    var fwd = Object.assign({}, m);
+    delete fwd.session;
+    s.worker.postMessage(fwd);
+  }
+
+  // api.longTask: the function's text runs in a worker of its own, which
+  // is stopped after its time (at most a minute).
+  var LONG_SRC = "onmessage = function (e) { var r; try { r = (0, eval)('(' + e.data.code + ')')(e.data.args); } catch (err) { postMessage({ ok: false, error: String(err && err.message || err) }); return; }" +
+    " Promise.resolve(r).then(function (v) { postMessage({ ok: true, value: JSON.parse(JSON.stringify(v === undefined ? null : v)) }); }, function (err) { postMessage({ ok: false, error: String(err && err.message || err) }); }); };";
+  var longUrl = null;
+  function runLongTask(sessionWorker, req) {
+    var reply = function (msg) { sessionWorker.postMessage(Object.assign({ type: "response", rid: req.rid }, msg)); };
+    var w;
+    try {
+      longUrl = longUrl || URL.createObjectURL(new Blob([LONG_SRC], { type: "text/javascript" }));
+      w = new Worker(longUrl);
+    } catch (e) {
+      return reply({ ok: false, error: String(e && e.message || e) });
+    }
+    var seconds = Math.min(60, Math.max(1, Number(req.args.seconds) || 30));
+    var timer = setTimeout(function () {
+      w.terminate();
+      reply({ ok: false, error: "המשימה רצה יותר מ-" + seconds + " שניות ונעצרה" });
+    }, seconds * 1000);
+    w.onmessage = function (e) { clearTimeout(timer); w.terminate(); reply(e.data); };
+    w.onerror = function (e) {
+      if (e && e.preventDefault) e.preventDefault();
+      clearTimeout(timer); w.terminate();
+      reply({ ok: false, error: String((e && e.message) || "שגיאה") });
+    };
+    w.postMessage({ code: req.args.code, args: req.args.args });
   }
 
   function onMessage(event) {

@@ -1,5 +1,9 @@
 <div align="center">
 
+<a href="https://www.buymeacoffee.com/rdiol12" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="45"></a>
+
+<br><br>
+
 <img src="assets/icon.png" alt="SalaryPro" width="110">
 
 # SalaryPro · אפליקציית מעקב משכורת ומשמרות
@@ -10,17 +14,16 @@
 
 <br>
 
-<img src="https://img.shields.io/badge/React%20Native-Expo%2051-2b3137?style=for-the-badge" alt="React Native + Expo"> <img src="https://img.shields.io/badge/iOS%20%7C%20Android-2b3137?style=for-the-badge" alt="iOS | Android"> <img src="https://img.shields.io/badge/Open%20Source-2b3137?style=for-the-badge" alt="Open Source"> <img src="https://img.shields.io/badge/Maintained-2026-2b3137?style=for-the-badge" alt="Maintained">
+<img src="https://img.shields.io/badge/Expo%20SDK-58-2b3137?style=for-the-badge" alt="Expo SDK 58"> <img src="https://img.shields.io/badge/iOS%20%7C%20Android-2b3137?style=for-the-badge" alt="iOS | Android"> <img src="https://img.shields.io/badge/Open%20Source-2b3137?style=for-the-badge" alt="Open Source">
 
 <br><br>
 
-<img src="docs/screenshots/tour.gif" alt="סיור באפליקציה" width="300">
-
-<br><br>
-
-<a href="https://www.buymeacoffee.com/rdiol12" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="50"></a>
-
-<sub>*If my work helped you, a coffee keeps the next project coming.*</sub>
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/tour.gif" alt="סיור באפליקציה" width="270"><br><sub><b>האפליקציה</b></sub></td>
+    <td align="center"><img src="docs/screenshots/widget.gif" alt="הווידג׳ט למסך הבית" width="300"><br><sub><b>הווידג׳ט</b></sub></td>
+  </tr>
+</table>
 
 </div>
 
@@ -41,30 +44,37 @@
 
 ## צילומי מסך
 
-<sub>כל הצילומים עם נתוני דוגמה.</sub>
+<sub>כל הצילומים והנתונים בהם הם נתוני דוגמה.</sub>
+
+### משמרות
 
 <table>
   <tr>
-    <td align="center" width="33%"><img src="docs/screenshots/calendar.png" alt="לוח שנה" width="240"><br><b>לוח שנה</b><br><sub>שעות כל יום, וסוג המשמרת לפי צבע</sub></td>
-    <td align="center" width="33%"><img src="docs/screenshots/list.png" alt="רשימת משמרות" width="240"><br><b>רשימת משמרות</b><br><sub>התחלה, סיום, שעות ושכר לכל משמרת</sub></td>
-    <td align="center" width="33%"><img src="docs/screenshots/monthly.png" alt="סיכום חודשי" width="240"><br><b>סיכום חודשי</b><br><sub>נטו משוער לבנק, לכל עבודה ולכולן יחד</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/screenshots/yearly.png" alt="סיכום שנתי" width="240"><br><b>סיכום שנתי</b><br><sub>נטו, ברוטו, שעות והערכת החזר מס</sub></td>
-    <td align="center"><img src="docs/screenshots/payslip.png" alt="תלוש שכר" width="240"><br><b>תלוש שכר</b><br><sub>הכנסות, ניכויים והפרשות מעסיק, וייצוא</sub></td>
-    <td align="center"><img src="docs/screenshots/add-shift.png" alt="הוספת משמרת" width="240"><br><b>הוספת משמרת</b><br><sub>תבניות מוכנות, הערות וצירוף קבלה</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/screenshots/settings.png" alt="הגדרות" width="240"><br><b>הגדרות</b><br><sub>כמה עבודות, עבודה ראשית ותיאום מס</sub></td>
-    <td align="center"><img src="docs/screenshots/menu.png" alt="תפריט" width="240"><br><b>תפריט</b><br><sub>התקדמות ליעד, גיבוי ושליחה בוואטסאפ</sub></td>
-    <td align="center"><img src="docs/screenshots/clock.gif" alt="שעון משמרת" width="240"><br><b>שעון משמרת</b><br><sub>לחיצה אחת מתחילה משמרת, והשעון רץ</sub></td>
+    <td align="center" width="25%"><img src="docs/screenshots/calendar.png" alt="לוח שנה" width="200"><br><b>לוח שנה</b><br><sub>שעות כל יום, וסוג המשמרת לפי צבע</sub></td>
+    <td align="center" width="25%"><img src="docs/screenshots/list.png" alt="רשימת משמרות" width="200"><br><b>רשימה</b><br><sub>התחלה, סיום, שעות ושכר לכל משמרת</sub></td>
+    <td align="center" width="25%"><img src="docs/screenshots/add-shift.png" alt="הוספת משמרת" width="200"><br><b>הוספת משמרת</b><br><sub>תבניות מוכנות, הערות וצירוף קבלה</sub></td>
+    <td align="center" width="25%"><img src="docs/screenshots/clock.gif" alt="שעון משמרת" width="200"><br><b>שעון משמרת</b><br><sub>לחיצה אחת מתחילה משמרת, והשעון רץ</sub></td>
   </tr>
 </table>
 
-<div align="center">
-<img src="docs/screenshots/monthly.gif" alt="פירוט החודש" width="300"><br>
-<sub>פירוט החודש: מס, ביטוח לאומי, פנסיה, מדרגת המס הנוכחית והפרשות המעסיק</sub>
-</div>
+### שכר
+
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="docs/screenshots/monthly.png" alt="סיכום חודשי" width="220"><br><b>סיכום חודשי</b><br><sub>נטו משוער לבנק, לכל עבודה ולכולן יחד</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/payslip.png" alt="תלוש שכר" width="220"><br><b>תלוש שכר</b><br><sub>הכנסות, ניכויים והפרשות מעסיק, וייצוא</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/yearly.png" alt="סיכום שנתי" width="220"><br><b>סיכום שנתי</b><br><sub>נטו, ברוטו, שעות והערכת החזר מס</sub></td>
+  </tr>
+</table>
+
+### הגדרות ותפריט
+
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="docs/screenshots/settings.png" alt="הגדרות" width="220"><br><b>הגדרות</b><br><sub>כמה עבודות, עבודה ראשית ותיאום מס</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/menu.png" alt="תפריט" width="220"><br><b>תפריט</b><br><sub>התקדמות ליעד, גיבוי ושליחה בוואטסאפ</sub></td>
+  </tr>
+</table>
 
 ## תכונות עיקריות
 
@@ -113,6 +123,11 @@
 
 ## וידג׳ט למסך הבית
 
+<div align="center">
+<img src="docs/screenshots/widget.gif" alt="הווידג׳ט: התחלת משמרת, עמודים, וידג׳ט גדול ומסך נעילה" width="340"><br>
+<sub>התחלה וסיום של משמרת מהווידג׳ט, מעבר בין העמודים, הגודל הגדול ומסך הנעילה (המחשה עם נתוני דוגמה)</sub>
+</div>
+
 ### iPhone
 - שעות העבודה של היום (כולל משמרת שרצה עכשיו, בספירה חיה)
 - הנטו המשוער של חודש השכר הנוכחי, לכל העבודות יחד
@@ -139,7 +154,7 @@
 ## התקנה והרצה
 
 ### דרישות מקדימות
-- Node.js גרסה 20 ומעלה
+- Node.js גרסה 22 ומעלה
 - npm
 - Expo CLI
 
@@ -206,6 +221,7 @@ eas build --platform ios --profile production
 | Expo Image Picker | צירוף תמונות |
 | Expo Notifications | התראות מקומיות (8 שעות, יעד יומי, גיבוי) |
 | SwiftUI / WidgetKit | הווידג׳ט ל-iPhone |
+| RemoteViews (Kotlin) | הווידג׳ט לאנדרואיד |
 
 ## מבנה הפרויקט
 

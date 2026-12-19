@@ -7,10 +7,10 @@ import {
   shortcutFromUrl,
 } from "../shiftShortcuts.js";
 
-const one = [{ id: "main", name: "אורט" }];
+const one = [{ id: "main", name: "משרד" }];
 const two = [
-  { id: "main", name: "אורט" },
-  { id: "j2", name: "ממילא" },
+  { id: "main", name: "משרד" },
+  { id: "j2", name: "מסעדה" },
 ];
 
 describe("buildShiftShortcuts", () => {
@@ -24,8 +24,8 @@ describe("buildShiftShortcuts", () => {
   test("two jobs, no shift: one start item per job, active job first", () => {
     const items = buildShiftShortcuts({ jobs: two, activeJobId: "j2" });
     expect(items.map((i) => i.title)).toEqual([
-      "התחל משמרת · ממילא",
-      "התחל משמרת · אורט",
+      "התחל משמרת · מסעדה",
+      "התחל משמרת · משרד",
     ]);
     expect(items[0].params.jobId).toBe("j2");
     expect(new Set(items.map((i) => i.id)).size).toBe(2);
@@ -46,7 +46,7 @@ describe("buildShiftShortcuts", () => {
       clockJobId: "j2",
     });
     expect(items).toHaveLength(1);
-    expect(items[0].title).toBe("סיים משמרת · ממילא");
+    expect(items[0].title).toBe("סיים משמרת · מסעדה");
     expect(items[0].subtitle).toBe("התחלת ב-08:05");
     expect(items[0].params).toEqual({ action: END_ACTION, jobId: "j2" });
   });

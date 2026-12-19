@@ -22,8 +22,8 @@ const twoJobs = migrateConfig({
   userName: "רון",
   creditPoints: "2.25",
   jobs: [
-    { id: "main", name: "אורט", isPrimary: true, settings: global },
-    { id: "b", name: "ממילא", settings: hourly },
+    { id: "main", name: "משרד", isPrimary: true, settings: global },
+    { id: "b", name: "מסעדה", settings: hourly },
   ],
   activeJobId: "main",
 });
@@ -52,7 +52,7 @@ describe("buildWidgetSnapshot", () => {
     const summary = calculateAllJobsSummary(twoJobs, shifts, NOW);
     expect(snap.monthNet).toBe(Math.round(summary.total.net));
     expect(snap.monthGross).toBe(Math.round(summary.total.gross));
-    expect(snap.jobs.map((j) => j.name)).toEqual(["אורט", "ממילא"]);
+    expect(snap.jobs.map((j) => j.name)).toEqual(["משרד", "מסעדה"]);
     expect(snap.jobs[0].global).toBe(true);
     expect(snap.jobs[1].hours).toBe(7);
   });
@@ -143,21 +143,21 @@ describe("buildWidgetSnapshot", () => {
 
   test("month label follows the active job", () => {
     const active = { ...twoJobs, activeJobId: "b" };
-    expect(getJobConfig(active).jobName).toBe("ממילא");
+    expect(getJobConfig(active).jobName).toBe("מסעדה");
     expect(buildWidgetSnapshot(active, {}, null, NOW).monthLabel).toBe("דצמבר");
   });
 
   test("start buttons per job when idle, one end button on a shift", () => {
     const idle = buildWidgetSnapshot(twoJobs, {}, null, NOW);
     expect(idle.actions).toEqual([
-      { title: "התחל · אורט", url: "salarypro://shift?action=shift-start&jobId=main" },
-      { title: "התחל · ממילא", url: "salarypro://shift?action=shift-start&jobId=b" },
+      { title: "התחל · משרד", url: "salarypro://shift?action=shift-start&jobId=main" },
+      { title: "התחל · מסעדה", url: "salarypro://shift?action=shift-start&jobId=b" },
     ]);
 
     const start = new Date(2026, 11, 3, 8, 0);
     const running = buildWidgetSnapshot(twoJobs, {}, start, NOW, "b");
     expect(running.actions).toHaveLength(1);
-    expect(running.actions[0].title).toBe("סיים · ממילא");
+    expect(running.actions[0].title).toBe("סיים · מסעדה");
     expect(running.actions[0].url).toBe("salarypro://shift?action=shift-end&jobId=b");
 
     const one = migrateConfig({ ...hourly, userName: "x" });

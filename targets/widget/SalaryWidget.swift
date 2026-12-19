@@ -364,7 +364,7 @@ struct JobRow: View {
   var body: some View {
     HStack(spacing: 4) {
       Text(job.name).lineLimit(1)
-      // Right beside the name: "אורט · היום 5:33".
+      // Right beside the name: "משרד · היום 5:33".
       if showToday, let today = job.today, today > 0 {
         Text("·").foregroundColor(Palette.muted)
         Text("היום \(Fmt.hours(today))")

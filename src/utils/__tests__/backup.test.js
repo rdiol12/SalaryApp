@@ -14,8 +14,8 @@ const DAY = 86400000;
 const config = {
   userName: "רון",
   jobs: [
-    { id: MAIN_JOB_ID, name: "אורט", settings: {} },
-    { id: "job2", name: "ממילא", settings: {} },
+    { id: MAIN_JOB_ID, name: "משרד", settings: {} },
+    { id: "job2", name: "מסעדה", settings: {} },
   ],
   activeJobId: MAIN_JOB_ID,
 };

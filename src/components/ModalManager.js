@@ -54,7 +54,9 @@ export default function ModalManager({
       />
 
       <SettingsModal
-        visible={modals.settings}
+        visible={!!modals.settings}
+        // A section name when opened from a side menu shortcut.
+        initialSection={typeof modals.settings === "string" ? modals.settings : null}
         fullConfig={fullConfig}
         shiftsByJob={shiftsByJob}
         backupPayload={backupPayload}

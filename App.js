@@ -27,6 +27,8 @@ import YearlyStats from "./src/components/YearlyStats.js";
 import ModalManager from "./src/components/ModalManager.js";
 import FloatingButton from "./src/components/FloatingButton.js";
 import SideDrawer from "./src/components/SideDrawer.js";
+import { pickAndRestoreBackup } from "./src/components/settings/DataManagement.js";
+import appJson from "./app.json";
 import BottomTabs from "./src/components/BottomTabs.js";
 import ShiftClockBar from "./src/components/ShiftClockBar.js";
 import useShiftClock from "./src/hooks/useShiftClock.js";
@@ -557,13 +559,26 @@ export default function App() {
               isOpen={drawerOpen}
               onClose={() => setDrawerOpen(false)}
               config={config}
-              shifts={getFilteredShifts(displayDate)}
+              monthShifts={getFilteredShifts(displayDate)}
+              displayDate={displayDate}
+              jobs={getJobs(fullConfig)}
+              activeJobId={config.jobId}
+              onSelectJob={(id) => {
+                setDrawerOpen(false);
+                setAllJobsView(false);
+                setActiveJob(id);
+              }}
               onAction={(type) => {
                 setDrawerOpen(false);
-                if (type === "settings") {
-                  setModals((m) => ({ ...m, settings: true }));
-                } else if (type === "stats") {
+                if (type.startsWith("settings")) {
+                  // "settings:<section>" opens the settings at that part.
+                  const section = type.split(":")[1] || true;
+                  setModals((m) => ({ ...m, settings: section }));
+                } else if (type === "month") {
+                  setAllJobsView(false);
                   setViewMode("stats");
+                } else if (type === "restore") {
+                  pickAndRestoreBackup(handleRestore);
                 } else if (type === "payslip") {
                   setModals((m) => ({ ...m, payslip: true }));
                 } else if (type === "whatsapp") {
@@ -629,7 +644,7 @@ export default function App() {
                 } else if (type === "info") {
                   Alert.alert(
                     "מידע",
-                    "SalaryApp v1.2.0\nניהול שכר פרימיום לעובדים חכמים.",
+                    `SalaryApp v${appJson.expo.version}\nניהול שכר פרימיום לעובדים חכמים.`,
                   );
                 }
               }}

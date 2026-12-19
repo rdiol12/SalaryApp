@@ -23,6 +23,8 @@ import { registerBlock, isKnownBlockType } from "../registry.js";
 import { BlockView } from "../Renderer.js";
 import { useScriptHost } from "../scripts/ScriptHost.js";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { SCRIPT_EVENTS, EVENT_LABELS, readEventLog, EVENT_LOG_KEY } from "../scripts/triggers.js";
+import { describeWhen } from "../history.js";
 import {
   buildScriptData,
   scriptActionsToRun,
@@ -63,8 +65,8 @@ const dataKeyOf = (engine) => {
 
 export const SCRIPT_BACKUP_KEY = "script_backup";
 
-export async function runScriptWith(host, engine, blockId, code) {
-  return host.run(code, { data: scriptDataOf(engine), storage: host.getStorage(blockId) });
+export async function runScriptWith(host, engine, blockId, code, extra) {
+  return host.run(code, { data: { ...scriptDataOf(engine), ...extra }, storage: host.getStorage(blockId) });
 }
 
 function ErrorText({ error }) {
@@ -75,7 +77,58 @@ function ErrorText({ error }) {
   );
 }
 
-function ScriptBlock({ block, engine, code = "", mode = "show", buttonLabel = "הרץ" }) {
+/** An event script on its page: when it runs, when it last ran, undo. */
+function EventScriptStatus({ block, engine, on }) {
+  const [entry, setEntry] = useState(null);
+  const load = () => readEventLog().then((log) => setEntry(log[block.id] || null));
+  useEffect(() => {
+    load();
+    const timer = setInterval(load, 4000);
+    return () => clearInterval(timer);
+  }, [block.id]);
+  const undo = () => {
+    if (!entry?.backup || !engine.app.restoreSnapshot) return;
+    engine.app.restoreSnapshot(entry.backup);
+    setEntry({ ...entry, backup: null });
+    AsyncStorage.getItem(EVENT_LOG_KEY)
+      .then((raw) => {
+        const log = raw ? JSON.parse(raw) : {};
+        if (log[block.id]) log[block.id].backup = null;
+        return AsyncStorage.setItem(EVENT_LOG_KEY, JSON.stringify(log));
+      })
+      .catch(() => {});
+  };
+  return (
+    <View
+      style={{ gap: 6, padding: 12, borderRadius: T.radiusMd, borderWidth: 1, borderColor: T.border, backgroundColor: T.cardBg }}
+    >
+      <View style={flip({ flexDirection: "row-reverse", alignItems: "center", gap: 6 })}>
+        <Ionicons name="flash-outline" size={16} color={T.purple} />
+        <Text style={flip({ color: T.text, fontSize: 14, fontWeight: "700", textAlign: "right", flex: 1 })}>
+          {t("סקריפט אוטומטי: {0}", t(EVENT_LABELS[on] || EVENT_LABELS.shiftEnd))}
+        </Text>
+      </View>
+      <Text style={flip({ color: T.textSecondary, fontSize: 12, textAlign: "right" })}>
+        {entry ? t("רץ לאחרונה: {0}", describeWhen(entry.at)) : t("עוד לא רץ")}
+        {entry?.result ? ` · ${entry.result}` : ""}
+      </Text>
+      {entry && !entry.ok && entry.error ? <ErrorText error={entry.error} /> : null}
+      {entry?.backup ? (
+        <TouchableOpacity onPress={undo} style={flip({ flexDirection: "row-reverse", alignItems: "center", gap: 6 })}>
+          <Ionicons name="arrow-undo" size={16} color={T.accent} />
+          <Text style={{ color: T.accent, fontSize: 14, fontWeight: "600" }}>{t("ביטול מה שהסקריפט שינה")}</Text>
+        </TouchableOpacity>
+      ) : null}
+    </View>
+  );
+}
+
+function ScriptBlock(props) {
+  if (props.mode === "event") return <EventScriptStatus block={props.block} engine={props.engine} on={props.on} />;
+  return <RunnableScript {...props} />;
+}
+
+function RunnableScript({ block, engine, code = "", mode = "show", buttonLabel = "הרץ" }) {
   const host = useScriptHost();
   const [state, setState] = useState({ running: false, result: null, error: null });
   const dataKey = dataKeyOf(engine);
@@ -245,7 +298,7 @@ registerBlock("script", {
   component: ScriptBlock,
   group: "custom",
   label: "סקריפט",
-  describe: (b) => t("סקריפט · {0}", b.props?.mode === "button" ? b.props?.buttonLabel || "כפתור" : "תצוגה"),
+  describe: (b) => b.props?.mode === "event" ? t("סקריפט · {0}", t(EVENT_LABELS[b.props?.on] || "")) : t("סקריפט · {0}", b.props?.mode === "button" ? b.props?.buttonLabel || "כפתור" : "תצוגה"),
   fields: [
     {
       key: "mode",
@@ -254,9 +307,17 @@ registerBlock("script", {
       options: [
         { value: "show", label: "תמיד (מציג תוצאה)" },
         { value: "button", label: "בלחיצה על כפתור (יכול לשנות נתונים)" },
+        { value: "event", label: "אוטומטית, באירוע (יכול לשנות נתונים)" },
       ],
     },
-    { key: "buttonLabel", label: "טקסט הכפתור", type: "text" },
+    {
+      key: "on",
+      label: "באיזה אירוע",
+      type: "select",
+      options: SCRIPT_EVENTS.map((e) => ({ value: e, label: EVENT_LABELS[e] })),
+      showIf: (p) => p.mode === "event",
+    },
+    { key: "buttonLabel", label: "טקסט הכפתור", type: "text", showIf: (p) => p.mode !== "event" && p.mode !== "show" },
     { key: "code", label: "קוד", type: "code" },
   ],
   create: () => ({

@@ -46,6 +46,7 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
     var api = {
       data: data,
       shifts: data.shifts || {},
+      event: data.event || null,
       action: function (name, args) { actions.push({ action: String(name), args: plain(args) || {} }); },
       saveShift: function (date, shift) { api.action("saveShift", { date: date, shift: shift }); },
       deleteShift: function (date) { api.action("deleteShift", { date: date }); },

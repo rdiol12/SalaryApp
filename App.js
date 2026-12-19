@@ -81,7 +81,9 @@ import { createActionRunner } from "./src/engine/actions.js";
 import { EngineContext, PageView } from "./src/engine/Renderer.js";
 import LayoutEditor from "./src/engine/LayoutEditor.js";
 import { t as tr, setLanguage, detectLanguage } from "./src/i18n";
-import { ScriptHostProvider } from "./src/engine/scripts/ScriptHost.js";
+import { ScriptHostProvider, useScriptHost } from "./src/engine/scripts/ScriptHost.js";
+import { ScriptTriggers } from "./src/engine/scripts/triggers.js";
+import { runScriptWith } from "./src/engine/blocks/script.js";
 
 /** Time in the background after which the app lock asks again. */
 const LOCK_AFTER_MS = 60 * 1000;
@@ -162,6 +164,8 @@ export default function App() {
   const safeMode = useSafeMode(!!fullConfig.uiLayout);
   const layout = useLayout(safeMode.ready && !safeMode.safeMode ? fullConfig.uiLayout : null);
   const layoutHistory = useLayoutHistory();
+  // fire(event, payload) for scripts that run on events (set by ScriptTriggers).
+  const scriptEvents = useRef(null);
   // Every layout change keeps the one it replaces, for undo.
   const setUiLayout = (next) => {
     const { uiLayout, ...rest } = fullConfig;
@@ -400,6 +404,8 @@ export default function App() {
       if (choice === "merge") toSave = mergeShifts(existing, clocked);
     }
     saveShiftForJob(jobId, clockData.date, toSave);
+    // Scripts that run when a shift ends (after it is saved).
+    setTimeout(() => scriptEvents.current?.("shiftEnd", { date: clockData.date, shift: toSave, jobId }), 300);
     if ((show || Number(clocked.totalHours) > LONG_SHIFT_HOURS) && jobId !== config.jobId) {
       setActiveJob(jobId);
     }
@@ -583,6 +589,14 @@ export default function App() {
     <SafeAreaProvider>
       <GestureHandlerRootView style={styles.root}>
         <ScriptHostProvider>
+        <ScriptTriggers
+          useHost={useScriptHost}
+          fireRef={scriptEvents}
+          getState={() => ({ layout, engine, run: runScriptWith })}
+          ready={settingsLoaded && safeMode.ready && !safeMode.safeMode && clock.loaded && onboardingDone === true}
+          clockedIn={clock.clockedIn}
+          monthKey={formatDateLocal(new Date()).slice(0, 7)}
+        />
         <BottomSheetModalProvider>
           {/* Not flattened away (Android), so the floating tab bar's zIndex
               stays inside this view and the bottom sheets draw above it. */}

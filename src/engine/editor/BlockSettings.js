@@ -280,7 +280,7 @@ export default function BlockSettings({ block, def, pages, data, onChange, onTes
 
   return (
     <View style={styles.form}>
-      {fields.map((f) => (
+      {fields.filter((f) => !f.showIf || f.showIf(props)).map((f) => (
         <View key={f.key} style={styles.field}>
           <Text style={styles.label}>{f.label}</Text>
           {control(f)}

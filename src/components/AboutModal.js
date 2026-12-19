@@ -1,18 +1,19 @@
 import React from "react";
 import {
   View,
-  Text,
   Image,
   TouchableOpacity,
   StyleSheet,
   Platform,
   Linking,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Text from "../i18n/Text";
+import Ionicons from "../i18n/Ionicons";
 import SwipeSheet from "./common/SwipeSheet.js";
 import MemorialCandle from "./common/MemorialCandle.js";
-import { darkTheme as T } from "../constants/theme";
+import { darkTheme as T, themedStyles } from "../constants/theme";
 import appJson from "../../app.json";
+import { t } from "../i18n";
 
 const APP_NAME = appJson.expo.name;
 const VERSION = appJson.expo.version;
@@ -48,7 +49,7 @@ export default function AboutModal({ visible, onClose }) {
             <TouchableOpacity
               onPress={onClose}
               style={styles.closeBtn}
-              accessibilityLabel="סגירה"
+              accessibilityLabel={t("סגירה")}
             >
               <Ionicons name="close" size={22} color={T.textSecondary} />
             </TouchableOpacity>
@@ -58,10 +59,10 @@ export default function AboutModal({ visible, onClose }) {
                 style={styles.icon}
               />
               <Text style={styles.appName}>{APP_NAME}</Text>
-              <Text style={styles.tagline}>מעקב משמרות וחישוב משכורת נטו</Text>
+              <Text style={styles.tagline}>{t("מעקב משמרות וחישוב משכורת נטו")}</Text>
               <View style={styles.versionPill}>
                 <Text style={styles.versionText}>
-                  גרסה {VERSION}
+                  {t("גרסה ")}{VERSION}
                   {BUILD ? ` (${BUILD})` : ""}
                 </Text>
               </View>
@@ -75,12 +76,12 @@ export default function AboutModal({ visible, onClose }) {
             <View style={styles.memorial}>
               <MemorialCandle size={56} />
               <Text style={styles.memorialText}>
-                האפליקציה מוקדשת לזכרו של יוסי טהר ז״ל,{"\n"}שנפל ב־7.10
+                {t("האפליקציה מוקדשת לזכרו של יוסי טהר ז״ל,")}{"\n"}{t("שנפל ב־7.10")}
               </Text>
             </View>
 
             <View style={styles.card}>
-              <Text style={styles.cardTitle}>מה האפליקציה עושה</Text>
+              <Text style={styles.cardTitle}>{t("מה האפליקציה עושה")}</Text>
               {FEATURES.map((f) => (
                 <View key={f.icon} style={styles.featureRow}>
                   <View style={styles.featureIcon}>
@@ -92,7 +93,7 @@ export default function AboutModal({ visible, onClose }) {
             </View>
 
             <View style={styles.card}>
-              <Text style={styles.cardTitle}>מי בנה את האפליקציה</Text>
+              <Text style={styles.cardTitle}>{t("מי בנה את האפליקציה")}</Text>
               <View style={styles.creatorRow}>
                 <View style={styles.avatar}>
                   <Text style={styles.avatarText}>{CREATOR[0]}</Text>
@@ -100,13 +101,12 @@ export default function AboutModal({ visible, onClose }) {
                 <View style={styles.creatorInfo}>
                   <Text style={styles.creatorName}>{CREATOR}</Text>
                   <Text style={styles.creatorSub}>
-                    פיתוח ועיצוב · GitHub: {GITHUB_USER}
+                    {t("פיתוח ועיצוב · GitHub: ")}{GITHUB_USER}
                   </Text>
                 </View>
               </View>
               <Text style={styles.body}>
-                האפליקציה נבנתה כדי לדעת בכל רגע כמה הרווחתי החודש, בלי
-                גיליונות ובלי חישובים ידניים. היא בקוד פתוח וחינמית.
+                {t("האפליקציה נבנתה כדי לדעת בכל רגע כמה הרווחתי החודש, בלי גיליונות ובלי חישובים ידניים. היא בקוד פתוח וחינמית.")}
               </Text>
             </View>
 
@@ -114,21 +114,21 @@ export default function AboutModal({ visible, onClose }) {
               <LinkRow
                 icon="logo-github"
                 color={T.text}
-                label="קוד המקור ב-GitHub"
+                label={t("קוד המקור ב-GitHub")}
                 onPress={() => open(REPO_URL)}
               />
               <View style={styles.rowDivider} />
               <LinkRow
                 icon="bug-outline"
                 color={T.orange}
-                label="דיווח על באג או הצעה לשיפור"
+                label={t("דיווח על באג או הצעה לשיפור")}
                 onPress={() => open(ISSUES_URL)}
               />
               <View style={styles.rowDivider} />
               <LinkRow
                 icon="cafe-outline"
                 color="#C68A00"
-                label="קנו לי קפה ☕"
+                label={t("קנו לי קפה ☕")}
                 onPress={() => open(COFFEE_URL)}
               />
             </View>
@@ -140,11 +140,10 @@ export default function AboutModal({ visible, onClose }) {
                   size={18}
                   color={T.green}
                 />
-                <Text style={styles.noteTitle}>פרטיות</Text>
+                <Text style={styles.noteTitle}>{t("פרטיות")}</Text>
               </View>
               <Text style={styles.body}>
-                כל הנתונים נשמרים במכשיר שלך בלבד. אין חשבון, אין שרת ואין
-                איסוף מידע.
+                {t("כל הנתונים נשמרים במכשיר שלך בלבד. אין חשבון, אין שרת ואין איסוף מידע.")}
               </Text>
             </View>
 
@@ -155,17 +154,15 @@ export default function AboutModal({ visible, onClose }) {
                   size={18}
                   color={T.orange}
                 />
-                <Text style={styles.noteTitle}>הבהרה</Text>
+                <Text style={styles.noteTitle}>{t("הבהרה")}</Text>
               </View>
               <Text style={styles.body}>
-                החישובים באפליקציה הם הערכה בלבד ועשויים להיות שונים מהתלוש
-                בפועל. הם אינם ייעוץ מס או ייעוץ משפטי. בכל שאלה כדאי לבדוק מול
-                המעסיק, רואה חשבון או רשות המסים.
+                {t("החישובים באפליקציה הם הערכה בלבד ועשויים להיות שונים מהתלוש בפועל. הם אינם ייעוץ מס או ייעוץ משפטי. בכל שאלה כדאי לבדוק מול המעסיק, רואה חשבון או רשות המסים.")}
               </Text>
             </View>
 
             <Text style={styles.footer}>
-              נעשה באהבה בישראל · © {new Date().getFullYear()} {CREATOR}
+              {t("נעשה באהבה בישראל · © ")}{new Date().getFullYear()} {CREATOR}
             </Text>
           </SheetScrollView>
         </View>
@@ -182,7 +179,7 @@ const LinkRow = ({ icon, color, label, onPress }) => (
   </TouchableOpacity>
 );
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   wrapper: { flex: 1 },
   // The whole header (handle, icon, name, version) drags the sheet down.
   top: { alignItems: "center", paddingTop: 8 },
@@ -307,4 +304,4 @@ const styles = StyleSheet.create({
     color: T.textMuted,
     marginTop: 8,
   },
-});
+}));

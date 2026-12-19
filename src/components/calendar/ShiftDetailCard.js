@@ -1,13 +1,14 @@
 import React from "react";
 import { shiftPayPercent } from "../../utils/shiftUtils.js";
-import { View, Text, StyleSheet, TouchableOpacity, Alert } from "react-native";
+import { View, StyleSheet, TouchableOpacity, Alert } from "react-native";
+import Text from "../../i18n/Text";
 import Animated, {
   FadeInDown,
   useAnimatedStyle,
 } from "react-native-reanimated";
 import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 import { LinearGradient } from "expo-linear-gradient";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "../../i18n/Ionicons";
 import { darkTheme as T, themedStyles } from "../../constants/theme.js";
 import { computeTieredBreakdown } from "../../utils/overtimeUtils.js";
 import { getHourlyRate, isGlobalWorker } from "../../utils/employment.js";
@@ -15,6 +16,7 @@ import {
   getShiftCustomColor,
   getShiftColorLabel,
 } from "../../utils/shiftColors.js";
+import { t } from "../../i18n";
 
 function SwipeAction({ progress, children }) {
   const style = useAnimatedStyle(() => ({
@@ -57,10 +59,10 @@ export default function ShiftDetailCard({
       <TouchableOpacity
         style={styles.swipeDelete}
         onPress={() => {
-          Alert.alert("מחיקה", "למחוק משמרת זו?", [
-            { text: "ביטול", style: "cancel" },
+          Alert.alert(t("מחיקה"), t("למחוק משמרת זו?"), [
+            { text: t("ביטול"), style: "cancel" },
             {
-              text: "מחק",
+              text: t("מחק"),
               style: "destructive",
               onPress: () => onDeleteShift?.(selectedDate),
             },
@@ -69,7 +71,7 @@ export default function ShiftDetailCard({
         activeOpacity={0.7}
       >
         <Ionicons name="trash-outline" size={20} color="#fff" />
-        <Text style={styles.swipeText}>מחיקה</Text>
+        <Text style={styles.swipeText}>{t("מחיקה")}</Text>
       </TouchableOpacity>
     </SwipeAction>
   );
@@ -82,7 +84,7 @@ export default function ShiftDetailCard({
         activeOpacity={0.7}
       >
         <Ionicons name="create-outline" size={20} color="#fff" />
-        <Text style={styles.swipeText}>עדכון</Text>
+        <Text style={styles.swipeText}>{t("עדכון")}</Text>
       </TouchableOpacity>
     </SwipeAction>
   );
@@ -105,7 +107,7 @@ export default function ShiftDetailCard({
                 <Ionicons name="time" size={18} color={T.accent} />
               </View>
               <View>
-                <Text style={styles.headerTitle}>פרטי משמרת</Text>
+                <Text style={styles.headerTitle}>{t("פרטי משמרת")}</Text>
                 <Text style={styles.headerSubtitle}>
                   {config?.hasMultipleJobs
                     ? `${config.jobName} · ${selectedDate}`
@@ -124,10 +126,10 @@ export default function ShiftDetailCard({
               <TouchableOpacity
                 style={[styles.actionBtn, styles.deleteBtn]}
                 onPress={() => {
-                  Alert.alert("מחיקה", "למחוק משמרת זו?", [
-                    { text: "ביטול", style: "cancel" },
+                  Alert.alert(t("מחיקה"), t("למחוק משמרת זו?"), [
+                    { text: t("ביטול"), style: "cancel" },
                     {
-                      text: "מחק",
+                      text: t("מחק"),
                       style: "destructive",
                       onPress: () => onDeleteShift?.(selectedDate),
                     },
@@ -141,7 +143,7 @@ export default function ShiftDetailCard({
 
           <View style={styles.mainInfo}>
             <View style={styles.timeBox}>
-              <Text style={styles.timeLabel}>סה"כ שעות</Text>
+              <Text style={styles.timeLabel}>{t("סה\"כ שעות")}</Text>
               <Text style={styles.timeValue}>{shift.totalHours || "0.00"}</Text>
             </View>
             <View style={styles.verticalDivider} />
@@ -150,39 +152,39 @@ export default function ShiftDetailCard({
                 <Text style={styles.bitValue}>
                   {shift.startTime || "--:--"}
                 </Text>
-                <Text style={styles.bitLabel}>התחלה</Text>
+                <Text style={styles.bitLabel}>{t("התחלה")}</Text>
               </View>
               <Ionicons name="arrow-back" size={14} color={T.textMuted} />
               <View style={styles.timeBit}>
                 <Text style={styles.bitValue}>{shift.endTime || "--:--"}</Text>
-                <Text style={styles.bitLabel}>סיום</Text>
+                <Text style={styles.bitLabel}>{t("סיום")}</Text>
               </View>
             </View>
           </View>
 
           <View style={styles.detailsGrid}>
             <DetailItem
-              label="סוג"
-              value={shift.type || "עבודה"}
+              label={t("סוג")}
+              value={shift.type || t("עבודה")}
               icon="bookmark-outline"
               color={T.accent}
             />
             <DetailItem
-              label="תעריף"
+              label={t("תעריף")}
               value={`${Math.round(shiftPayPercent(shift, selectedDate) * 100)}%`}
               icon="flash-outline"
               color={T.orange}
             />
             {hoursOnly ? (
               <DetailItem
-                label="שעות"
+                label={t("שעות")}
                 value={hours.toFixed(2)}
                 icon="time-outline"
                 color={T.green}
               />
             ) : (
               <DetailItem
-                label="שכר"
+                label={t("שכר")}
                 value={`₪${earned}`}
                 icon="cash-outline"
                 color={T.green}
@@ -194,17 +196,17 @@ export default function ShiftDetailCard({
             <View style={styles.colorTag}>
               <View style={[styles.colorTagDot, { backgroundColor: customColor }]} />
               <Text style={styles.colorTagText}>
-                {getShiftColorLabel(config, customColor) || "צבע מותאם"}
+                {getShiftColorLabel(config, customColor) || t("צבע מותאם")}
               </Text>
             </View>
           ) : null}
 
           {overtimeBreakdown.length > 0 && (
             <View style={styles.overtimeSection}>
-              <Text style={styles.sectionTitle}>פירוט שעות נוספות</Text>
+              <Text style={styles.sectionTitle}>{t("פירוט שעות נוספות")}</Text>
               {overtimeBreakdown.map((b, idx) => (
                 <View key={idx} style={styles.otRow}>
-                  <Text style={styles.otHours}>{b.hours.toFixed(2)} שעות</Text>
+                  <Text style={styles.otHours}>{b.hours.toFixed(2)}{t(" שעות")}</Text>
                   <Text style={styles.otLabel}>
                     {b.multiplier * 100}% ({b.from}-{b.to || "∞"})
                   </Text>
@@ -218,7 +220,7 @@ export default function ShiftDetailCard({
 
           {shift.notes ? (
             <View style={styles.notesSection}>
-              <Text style={styles.notesLabel}>הערות:</Text>
+              <Text style={styles.notesLabel}>{t("הערות:")}</Text>
               <Text style={styles.notesText}>{shift.notes}</Text>
             </View>
           ) : null}

@@ -1,9 +1,11 @@
 import React from "react";
-import { View, Text, StyleSheet, Switch, TouchableOpacity } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { View, StyleSheet, Switch, TouchableOpacity } from "react-native";
+import Text from "../../i18n/Text";
+import Ionicons from "../../i18n/Ionicons";
 import { darkTheme as T, themedStyles } from "../../constants/theme.js";
 import { getWorkAlertSettings } from "../../utils/workAlert.js";
 import { ensureNotificationPermission } from "../../utils/notifications.js";
+import { t } from "../../i18n";
 
 const THRESHOLDS = [7, 8, 8.5, 9, 10, 12];
 const LEADS = [
@@ -51,11 +53,10 @@ export default function SettingsWorkAlert({ config, onChange }) {
     <View style={styles.section}>
       <View style={styles.header}>
         <Ionicons name="notifications-outline" size={16} color={T.accent} />
-        <Text style={styles.title}>התראת שעות עבודה</Text>
+        <Text style={styles.title}>{t("התראת שעות עבודה")}</Text>
       </View>
       <Text style={styles.helper}>
-        כשמשמרת פועלת בשעון, תקבל התראה כשתגיע למספר השעות. בימים שהבוס אישר
-        שעות נוספות, סמן זאת בשעון המשמרת ולא תקבל תזכורות לסיים.
+        {t("כשמשמרת פועלת בשעון, תקבל התראה כשתגיע למספר השעות. בימים שהבוס אישר שעות נוספות, סמן זאת בשעון המשמרת ולא תקבל תזכורות לסיים.")}
       </Text>
       <View style={styles.card}>
         <View style={styles.row}>
@@ -69,23 +70,23 @@ export default function SettingsWorkAlert({ config, onChange }) {
             trackColor={{ false: T.border, true: T.green }}
             thumbColor="#fff"
           />
-          <Text style={styles.label}>התראה כשמגיעים לשעות</Text>
+          <Text style={styles.label}>{t("התראה כשמגיעים לשעות")}</Text>
         </View>
 
         {s.enabled && (
           <>
             <View style={styles.divider} />
             <View style={styles.block}>
-              <Text style={styles.label}>אחרי כמה שעות</Text>
+              <Text style={styles.label}>{t("אחרי כמה שעות")}</Text>
               <Chips
-                options={THRESHOLDS.map((h) => ({ v: h, label: `${h} ש׳` }))}
+                options={THRESHOLDS.map((h) => ({ v: h, label: t("{0} ש׳", h) }))}
                 value={s.thresholdHours}
                 onSelect={(v) => set("thresholdHours", v)}
               />
             </View>
             <View style={styles.divider} />
             <View style={styles.block}>
-              <Text style={styles.label}>מתי להתריע</Text>
+              <Text style={styles.label}>{t("מתי להתריע")}</Text>
               <Chips
                 options={LEADS}
                 value={s.leadMinutes}
@@ -94,7 +95,7 @@ export default function SettingsWorkAlert({ config, onChange }) {
             </View>
             <View style={styles.divider} />
             <View style={styles.block}>
-              <Text style={styles.label}>תזכורות אחרי שעברת</Text>
+              <Text style={styles.label}>{t("תזכורות אחרי שעברת")}</Text>
               <Chips
                 options={REPEATS}
                 value={s.repeatMinutes}
@@ -103,7 +104,7 @@ export default function SettingsWorkAlert({ config, onChange }) {
               {s.repeatMinutes > 0 && (
                 <>
                   <Text style={[styles.label, { marginTop: 10 }]}>
-                    כמה תזכורות
+                    {t("כמה תזכורות")}
                   </Text>
                   <Chips
                     options={COUNTS.map((c) => ({ v: c, label: String(c) }))}

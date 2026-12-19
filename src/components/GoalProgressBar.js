@@ -1,6 +1,8 @@
 import React from "react";
-import { View, Text, StyleSheet } from "react-native";
+import { View, StyleSheet } from "react-native";
+import Text from "../i18n/Text";
 import { darkTheme as T, themedStyles } from "../constants/theme.js";
+import { t } from "../i18n";
 
 export default function GoalProgressBar({
   current,
@@ -34,7 +36,7 @@ export default function GoalProgressBar({
       </View>
       <View style={styles.amountRow}>
         <Text style={styles.amountText}>{unit}{safeLocale(current)}</Text>
-        <Text style={styles.goalText}>מתוך {unit}{safeLocale(goalNum)}</Text>
+        <Text style={styles.goalText}>{t("מתוך ")}{unit}{safeLocale(goalNum)}</Text>
       </View>
     </View>
   );

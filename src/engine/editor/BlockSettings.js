@@ -4,10 +4,12 @@
  * onChange gets { key: value, ... } with every setting that changed.
  */
 import React, { useEffect, useState } from "react";
-import { View, Text, TextInput, Switch, ScrollView, TouchableOpacity, StyleSheet } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { View, TextInput, Switch, ScrollView, TouchableOpacity, StyleSheet } from "react-native";
+import Text from "../../i18n/Text";
+import Ionicons from "../../i18n/Ionicons";
 import { darkTheme as T, themedStyles } from "../../constants/theme.js";
 import { DATA_FIELDS, FORMATS, COLORS, ICONS } from "../fields.js";
+import { t, isRTL } from "../../i18n";
 
 const ACTION_CHOICES = [
   { action: "openAddShift", label: "הוספת משמרת" },
@@ -48,7 +50,7 @@ const CommitInput = ({ value, onCommit, numeric }) => {
       onEndEditing={commit}
       onBlur={commit}
       keyboardType={numeric ? "numeric" : "default"}
-      textAlign="right"
+      textAlign={isRTL() ? "right" : "left"}
       placeholderTextColor={T.textSecondary}
     />
   );
@@ -95,7 +97,7 @@ export default function BlockSettings({ block, def, pages, onChange }) {
       case "icon":
         return (
           <Chips
-            items={[{ key: "", label: "בלי" }, ...ICONS.map((i) => ({ key: i, icon: i }))]}
+            items={[{ key: "", label: t("בלי") }, ...ICONS.map((i) => ({ key: i, icon: i }))]}
             selected={value || ""}
             onSelect={(it) => onChange({ [f.key]: it.key || undefined })}
           />
@@ -114,11 +116,11 @@ export default function BlockSettings({ block, def, pages, onChange }) {
         );
       case "action": {
         const items = [
-          { key: "", label: "כלום" },
+          { key: "", label: t("כלום") },
           ...ACTION_CHOICES.map((a) => ({ key: a.action, label: a.label, spec: { action: a.action } })),
           ...pages.map((p) => ({
             key: `goToPage:${p.id}`,
-            label: `מעבר ל${p.title || p.id}`,
+            label: t("מעבר ל{0}", p.title || p.id),
             spec: { action: "goToPage", args: { page: p.id } },
           })),
         ];

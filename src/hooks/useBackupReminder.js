@@ -8,6 +8,7 @@ import {
   shouldRemindBackup,
   describeLastBackup,
 } from "../utils/backup.js";
+import { t as tr } from "../i18n";
 
 const readMs = async (key) => {
   const v = Number(await AsyncStorage.getItem(key));
@@ -36,11 +37,11 @@ export default function useBackupReminder({ ready, shiftsByJob, onBackup }) {
           return;
         await AsyncStorage.setItem(BACKUP_REMINDER_KEY, String(Date.now()));
         Alert.alert(
-          "גיבוי נתונים",
-          `${describeLastBackup(lastBackupAt)}.\nהמשמרות שמורות רק בטלפון. כדאי לשמור קובץ גיבוי ב-iCloud Drive או ב-Files.`,
+          tr("גיבוי נתונים"),
+          tr("{0}.\nהמשמרות שמורות רק בטלפון. כדאי לשמור קובץ גיבוי ב-iCloud Drive או ב-Files.", describeLastBackup(lastBackupAt)),
           [
-            { text: "אחר כך", style: "cancel" },
-            { text: "גבה עכשיו", onPress: onBackup },
+            { text: tr("אחר כך"), style: "cancel" },
+            { text: tr("גבה עכשיו"), onPress: onBackup },
           ],
         );
       } catch (e) {

@@ -1,8 +1,10 @@
 import React from "react";
-import { View, StyleSheet, Text, TextInput, TouchableOpacity } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { View, StyleSheet, TextInput, TouchableOpacity } from "react-native";
+import Text from "../../i18n/Text";
+import Ionicons from "../../i18n/Ionicons";
 import { darkTheme as T, themedStyles } from "../../constants/theme.js";
 import { FUND_PRESETS, newFund } from "../../utils/funds.js";
+import { t } from "../../i18n";
 
 const PctInput = ({ label, value, onChange }) => (
   <View style={styles.pctCol}>
@@ -48,15 +50,15 @@ export default function SettingsFunds({ config, onChange, error }) {
     <View style={styles.section}>
       <View style={styles.sectionHeader}>
         <Ionicons name="wallet-outline" size={16} color={T.accent} />
-        <Text style={styles.sectionTitle}>הפרשות נוספות</Text>
+        <Text style={styles.sectionTitle}>{t("הפרשות נוספות")}</Text>
       </View>
       <Text style={styles.sectionHelper}>
-        קרן השתלמות, קופת גמל וכל הפרשה אחרת מהתלוש. חלק העובד יורד מהנטו.
+        {t("קרן השתלמות, קופת גמל וכל הפרשה אחרת מהתלוש. חלק העובד יורד מהנטו.")}
       </Text>
       {error ? <Text style={styles.errorText}>{error}</Text> : null}
       <View style={styles.card}>
         {funds.length === 0 ? (
-          <Text style={styles.emptyText}>אין הפרשות נוספות</Text>
+          <Text style={styles.emptyText}>{t("אין הפרשות נוספות")}</Text>
         ) : (
           funds.map((f, i) => (
             <View key={f.id}>
@@ -71,20 +73,20 @@ export default function SettingsFunds({ config, onChange, error }) {
                   </TouchableOpacity>
                   <TextInput
                     style={styles.nameInput}
-                    value={f.name}
+                    value={t(f.name)}
                     onChangeText={(v) => update(f.id, { name: v })}
-                    placeholder="שם ההפרשה"
+                    placeholder={t("שם ההפרשה")}
                     placeholderTextColor={T.textPlaceholder}
                   />
                 </View>
                 <View style={styles.pctRow}>
                   <PctInput
-                    label="עובד"
+                    label={t("עובד")}
                     value={f.employeePct}
                     onChange={(v) => update(f.id, { employeePct: v })}
                   />
                   <PctInput
-                    label="מעסיק"
+                    label={t("מעסיק")}
                     value={f.employerPct}
                     onChange={(v) => update(f.id, { employerPct: v })}
                   />
@@ -112,7 +114,7 @@ export default function SettingsFunds({ config, onChange, error }) {
             activeOpacity={0.7}
           >
             <Ionicons name="add" size={14} color={T.accent} />
-            <Text style={styles.chipText}>אחר</Text>
+            <Text style={styles.chipText}>{t("אחר")}</Text>
           </TouchableOpacity>
         </View>
       </View>

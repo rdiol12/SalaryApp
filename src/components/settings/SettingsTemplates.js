@@ -1,8 +1,10 @@
 import React from "react";
-import { View, StyleSheet, Text, TouchableOpacity } from "react-native";
+import { View, StyleSheet, TouchableOpacity } from "react-native";
+import Text from "../../i18n/Text";
 import { darkTheme as T, themedStyles } from "../../constants/theme.js";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "../../i18n/Ionicons";
 import { emptyTemplate } from "../../utils/validation.js";
+import { t as tr } from "../../i18n";
 
 const Section = ({ title, icon, helper, children }) => (
   <View style={styles.section}>
@@ -22,13 +24,13 @@ export default function SettingsTemplates({ config, onEditTemplate }) {
 
   return (
     <Section
-      title="תבניות משמרת"
+      title={tr("תבניות משמרת")}
       icon="bookmark-outline"
-      helper="הוספה מהירה במסך משמרת"
+      helper={tr("הוספה מהירה במסך משמרת")}
     >
       {templates.length === 0 ? (
         <View style={styles.emptyTemplates}>
-          <Text style={styles.emptyText}>אין תבניות עדיין</Text>
+          <Text style={styles.emptyText}>{tr("אין תבניות עדיין")}</Text>
         </View>
       ) : (
         templates.map((t) => (
@@ -54,7 +56,7 @@ export default function SettingsTemplates({ config, onEditTemplate }) {
         activeOpacity={0.7}
       >
         <Ionicons name="add" size={18} color={T.accent} />
-        <Text style={styles.addTemplateText}>הוסף תבנית</Text>
+        <Text style={styles.addTemplateText}>{tr("הוסף תבנית")}</Text>
       </TouchableOpacity>
     </Section>
   );

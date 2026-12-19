@@ -10,11 +10,12 @@ import {
   scheduleAt,
   cancelScheduled,
 } from "../utils/notifications.js";
+import { t } from "../i18n";
 
 export const DAILY_TARGET_NOTIFICATION_ID = "daily-target";
 
 const basisLabel = (target) =>
-  target.basis === "monthly" ? "המינימום החודשי" : "המינימום השבועי";
+  target.basis === "monthly" ? t("המינימום החודשי") : t("המינימום השבועי");
 
 /**
  * Today's hours target, and a notification at the moment it is reached
@@ -47,10 +48,10 @@ export default function useDailyTargetReminder({ config, shifts, clockedIn, star
       scheduleAt(
         DAILY_TARGET_NOTIFICATION_ID,
         new Date(reachedMs),
-        "הגעת ליעד השעות של היום ✅",
-        `עבדת ${formatHoursMinutes(target.hours)} שעות היום, מספיק כדי לעמוד ב${basisLabel(
+        t("הגעת ליעד השעות של היום ✅"),
+        t("עבדת {0} שעות היום, מספיק כדי לעמוד ב{1} ({2} ימי עבודה כולל היום).", formatHoursMinutes(target.hours), basisLabel(
           target,
-        )} (${part.daysLeft} ימי עבודה כולל היום).`,
+        ), part.daysLeft),
       );
     });
   }, [clockedIn, reachedMs, enabled]);

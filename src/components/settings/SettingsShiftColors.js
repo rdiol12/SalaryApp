@@ -1,5 +1,6 @@
 import React from "react";
-import { View, Text, StyleSheet, TextInput } from "react-native";
+import { View, StyleSheet, TextInput } from "react-native";
+import Text from "../../i18n/Text";
 import { darkTheme as T, themedStyles } from "../../constants/theme.js";
 import {
   SHIFT_COLOR_PALETTE,
@@ -7,6 +8,7 @@ import {
   upsertShiftColorPreset,
   removeShiftColorPreset,
 } from "../../utils/shiftColors.js";
+import { t, isRTL } from "../../i18n";
 
 /**
  * What each shift color means, for the whole app. A shift gets its color
@@ -22,7 +24,7 @@ export default function SettingsShiftColors({ config, onChange }) {
 
   return (
     <View style={styles.section}>
-      <Text style={styles.groupTitle}>צבעי משמרות</Text>
+      <Text style={styles.groupTitle}>{t("צבעי משמרות")}</Text>
       <View style={styles.card}>
         {SHIFT_COLOR_PALETTE.map((c, i) => (
           <View key={c}>
@@ -32,10 +34,10 @@ export default function SettingsShiftColors({ config, onChange }) {
                 style={styles.input}
                 value={getShiftColorLabel(config, c)}
                 onChangeText={(v) => setLabel(c, v)}
-                placeholder="מה הצבע הזה אומר?"
+                placeholder={t("מה הצבע הזה אומר?")}
                 placeholderTextColor={T.textPlaceholder}
                 maxLength={24}
-                textAlign="right"
+                textAlign={isRTL() ? "right" : "left"}
               />
             </View>
             {i < SHIFT_COLOR_PALETTE.length - 1 && <View style={styles.divider} />}
@@ -43,7 +45,7 @@ export default function SettingsShiftColors({ config, onChange }) {
         ))}
       </View>
       <Text style={styles.hint}>
-        בוחרים צבע למשמרת בעריכת המשמרת. צבע עם משמעות מופיע במקרא של לוח השנה.
+        {t("בוחרים צבע למשמרת בעריכת המשמרת. צבע עם משמעות מופיע במקרא של לוח השנה.")}
       </Text>
     </View>
   );

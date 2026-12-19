@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 /**
  * Extra funds the worker adds in settings (קרן השתלמות, קופת גמל, ...).
  * Stored in config.extraFunds as
@@ -27,7 +28,7 @@ export const newFund = (preset = {}) => ({
 export const getExtraFunds = (config) =>
   (Array.isArray(config?.extraFunds) ? config.extraFunds : []).map((f) => ({
     id: f.id,
-    name: f.name || "הפרשה",
+    name: f.name || t("הפרשה"),
     kind: f.kind === "studyFund" ? "studyFund" : "other",
     employeeRate: pctToRate(f.employeePct),
     employerRate: pctToRate(f.employerPct),

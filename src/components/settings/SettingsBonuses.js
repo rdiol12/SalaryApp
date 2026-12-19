@@ -1,8 +1,10 @@
 import React from "react";
-import { View, StyleSheet, Text, TextInput, TouchableOpacity } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { View, StyleSheet, TextInput, TouchableOpacity } from "react-native";
+import Text from "../../i18n/Text";
+import Ionicons from "../../i18n/Ionicons";
 import { darkTheme as T, themedStyles } from "../../constants/theme.js";
 import { newBonus, monthKeyOf, monthKeyLabel } from "../../utils/bonuses.js";
+import { t } from "../../i18n";
 
 /**
  * Named bonuses of the job: any number, each with a name, an amount, and
@@ -25,15 +27,15 @@ export default function SettingsBonuses({ config, onChange, displayDate, error }
     <View style={styles.section}>
       <View style={styles.sectionHeader}>
         <Ionicons name="gift-outline" size={16} color={T.accent} />
-        <Text style={styles.sectionTitle}>בונוסים</Text>
+        <Text style={styles.sectionTitle}>{t("בונוסים")}</Text>
       </View>
       <Text style={styles.sectionHelper}>
-        אפשר להוסיף כמה בונוסים שרוצים, עם שם וסכום. בונוס הוא הכנסה חייבת במס.
+        {t("אפשר להוסיף כמה בונוסים שרוצים, עם שם וסכום. בונוס הוא הכנסה חייבת במס.")}
       </Text>
       {error ? <Text style={styles.errorText}>{error}</Text> : null}
       <View style={styles.card}>
         {shown.length === 0 ? (
-          <Text style={styles.emptyText}>אין בונוסים ב{monthLabel}</Text>
+          <Text style={styles.emptyText}>{t("אין בונוסים ב")}{monthLabel}</Text>
         ) : (
           shown.map((b, i) => (
             <View key={b.id}>
@@ -48,9 +50,9 @@ export default function SettingsBonuses({ config, onChange, displayDate, error }
                   </TouchableOpacity>
                   <TextInput
                     style={styles.nameInput}
-                    value={b.name}
+                    value={t(b.name)}
                     onChangeText={(v) => update(b.id, { name: v })}
-                    placeholder="שם הבונוס (למשל מענק חג)"
+                    placeholder={t("שם הבונוס (למשל מענק חג)")}
                     placeholderTextColor={T.textPlaceholder}
                   />
                   <View style={styles.amountBox}>
@@ -67,8 +69,8 @@ export default function SettingsBonuses({ config, onChange, displayDate, error }
                 </View>
                 <View style={styles.whenRow}>
                   {[
-                    { key: "month", label: `רק ב${monthLabel}`, value: monthKey },
-                    { key: "every", label: "כל חודש", value: null },
+                    { key: "month", label: t("רק ב{0}", monthLabel), value: monthKey },
+                    { key: "every", label: t("כל חודש"), value: null },
                   ].map((opt) => {
                     const active = (b.month || null) === opt.value;
                     return (
@@ -92,12 +94,12 @@ export default function SettingsBonuses({ config, onChange, displayDate, error }
         <View style={styles.divider} />
         <TouchableOpacity style={styles.addBtn} onPress={add} activeOpacity={0.7}>
           <Ionicons name="add-circle-outline" size={18} color={T.accent} />
-          <Text style={styles.addText}>הוסף בונוס</Text>
+          <Text style={styles.addText}>{t("הוסף בונוס")}</Text>
         </TouchableOpacity>
       </View>
       {otherMonths > 0 ? (
         <Text style={styles.sectionHelper}>
-          עוד {otherMonths} בונוסים שמורים לחודשים אחרים. עבור לחודש שלהם כדי לערוך.
+          {t("עוד {0} בונוסים שמורים לחודשים אחרים. עבור לחודש שלהם כדי לערוך.", otherMonths)}
         </Text>
       ) : null}
     </View>

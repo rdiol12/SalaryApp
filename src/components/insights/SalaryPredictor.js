@@ -1,7 +1,9 @@
 import React from "react";
-import { View, Text, StyleSheet } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { View, StyleSheet } from "react-native";
+import Text from "../../i18n/Text";
+import Ionicons from "../../i18n/Ionicons";
 import { darkTheme as T, themedStyles } from "../../constants/theme.js";
+import { t } from "../../i18n";
 
 const safeLocale = (n) => (n && isFinite(n) ? n.toLocaleString() : "0");
 
@@ -15,7 +17,7 @@ export default function SalaryPredictor({ predictedNet, currentNet }) {
     <View style={styles.container}>
       <View style={styles.row}>
         <View style={styles.info}>
-          <Text style={styles.label}>תחזית לסוף חודש (נטו)</Text>
+          <Text style={styles.label}>{t("תחזית לסוף חודש (נטו)")}</Text>
           <Text style={styles.value}>₪{safeLocale(predictedNet)}</Text>
         </View>
         <View style={styles.iconContainer}>
@@ -25,7 +27,7 @@ export default function SalaryPredictor({ predictedNet, currentNet }) {
 
       <View style={styles.badge}>
         <Text style={styles.badgeText}>
-          פלוס ₪{safeLocale(diff)} מהמצב הנוכחי
+          {t("פלוס ₪")}{safeLocale(diff)}{t(" מהמצב הנוכחי")}
         </Text>
       </View>
     </View>

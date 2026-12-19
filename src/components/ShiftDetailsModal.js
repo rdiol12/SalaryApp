@@ -2,7 +2,6 @@ import React, { useState, useEffect, useMemo, useRef } from "react";
 import useModalSheet from "../hooks/useModalSheet.js";
 import {
   View,
-  Text,
   StyleSheet,
   TextInput,
   TouchableOpacity,
@@ -13,9 +12,10 @@ import {
   Dimensions,
   Animated,
 } from "react-native";
+import Text from "../i18n/Text";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { Picker } from "@react-native-picker/picker";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "../i18n/Ionicons";
 import * as ImagePicker from "expo-image-picker";
 import * as DocumentPicker from "expo-document-picker";
 import * as Sharing from "expo-sharing";
@@ -54,6 +54,7 @@ import {
   formatTime,
 } from "../utils/shiftUtils.js";
 import SwipeSheet from "./common/SwipeSheet.js";
+import { t as tr } from "../i18n";
 
 export default function ShiftDetailsModal({
   visible,
@@ -236,7 +237,7 @@ export default function ShiftDetailsModal({
   const pickImage = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== "granted") {
-      alert("סליחה, אנחנו זקוקים לגישה לגלריה כדי להעלות קבלה.");
+      alert(tr("סליחה, אנחנו זקוקים לגישה לגלריה כדי להעלות קבלה."));
       return;
     }
 
@@ -266,7 +267,7 @@ export default function ShiftDetailsModal({
         setAttachedFile({ uri: file.uri, name: file.name || "document.pdf" });
       }
     } catch (e) {
-      alert("שגיאה בבחירת הקובץ");
+      alert(tr("שגיאה בבחירת הקובץ"));
     }
   };
 
@@ -297,7 +298,7 @@ export default function ShiftDetailsModal({
         setPdfViewerUri(attachedFile.uri);
       }
     } catch (e) {
-      alert("שגיאה בפתיחת הקובץ");
+      alert(tr("שגיאה בפתיחת הקובץ"));
     }
   };
 
@@ -311,10 +312,10 @@ export default function ShiftDetailsModal({
           dialogTitle: attachedFile.name,
         });
       } else {
-        alert("לא ניתן לשתף קבצים במכשיר זה");
+        alert(tr("לא ניתן לשתף קבצים במכשיר זה"));
       }
     } catch (e) {
-      alert("שגיאה בשיתוף הקובץ");
+      alert(tr("שגיאה בשיתוף הקובץ"));
     }
   };
 
@@ -339,16 +340,16 @@ export default function ShiftDetailsModal({
           style={styles.header}
         >
           <TouchableOpacity onPress={onClose} style={styles.headerBtn}>
-            <Text style={styles.cancelText}>ביטול</Text>
+            <Text style={styles.cancelText}>{tr("ביטול")}</Text>
           </TouchableOpacity>
           <View style={styles.headerTitleWrap}>
-            <Text style={styles.headerTitle}>פרטי משמרת</Text>
+            <Text style={styles.headerTitle}>{tr("פרטי משמרת")}</Text>
             {config?.hasMultipleJobs ? (
               <Text style={styles.headerJob}>{config.jobName}</Text>
             ) : null}
           </View>
           <TouchableOpacity onPress={handleSave} style={styles.headerBtn}>
-            <Text style={styles.saveText}>שמור</Text>
+            <Text style={styles.saveText}>{tr("שמור")}</Text>
           </TouchableOpacity>
         </LinearGradient>
 
@@ -362,7 +363,7 @@ export default function ShiftDetailsModal({
           keyboardShouldPersistTaps="handled"
         >
           <View style={styles.section}>
-            <Text style={styles.sectionLabel}>פרטי יום העבודה</Text>
+            <Text style={styles.sectionLabel}>{tr("פרטי יום העבודה")}</Text>
             <TouchableOpacity
               style={styles.card}
               onPress={() => setShowPicker({ field: "date", visible: true })}
@@ -373,7 +374,7 @@ export default function ShiftDetailsModal({
                 <Text style={styles.cardValue}>
                   {formatDateLocal(localDate)}
                 </Text>
-                <Text style={styles.cardLabel}>תאריך</Text>
+                <Text style={styles.cardLabel}>{tr("תאריך")}</Text>
               </View>
             </TouchableOpacity>
 
@@ -385,13 +386,13 @@ export default function ShiftDetailsModal({
               <View style={styles.cardItem}>
                 <Ionicons name="bookmark-outline" size={18} color={T.accent} />
                 <Text style={styles.cardValue}>{shift.type}</Text>
-                <Text style={styles.cardLabel}>סוג</Text>
+                <Text style={styles.cardLabel}>{tr("סוג")}</Text>
               </View>
             </TouchableOpacity>
           </View>
 
           <View style={styles.section}>
-            <Text style={styles.sectionLabel}>צבע ומשמעות</Text>
+            <Text style={styles.sectionLabel}>{tr("צבע ומשמעות")}</Text>
             <ShiftColorPicker
               value={{ color: shift.color || null, label: colorLabel }}
               onChange={({ color, label }) => {
@@ -405,7 +406,7 @@ export default function ShiftDetailsModal({
           </View>
 
           <View style={styles.section}>
-            <Text style={styles.sectionLabel}>זמני עבודה</Text>
+            <Text style={styles.sectionLabel}>{tr("זמני עבודה")}</Text>
             {isTimedShift(shift.type) ? (
               <TimePickerSection
                 shift={shift}
@@ -423,21 +424,21 @@ export default function ShiftDetailsModal({
               <View style={styles.infoCard}>
                 <Text style={styles.infoText}>
                   {shift.type === TYPE_VACATION
-                    ? "חופשה מחושבת כברירת מחדל כ-8 שעות."
-                    : "מחלה מחושבת לפי חוק (יום 1: 0%, ימים 2-3: 50%, מיום 4: 100%)."}
+                    ? tr("חופשה מחושבת כברירת מחדל כ-8 שעות.")
+                    : tr("מחלה מחושבת לפי חוק (יום 1: 0%, ימים 2-3: 50%, מיום 4: 100%).")}
                 </Text>
               </View>
             )}
           </View>
 
           <View style={styles.section}>
-            <Text style={styles.sectionLabel}>פירוט שכר</Text>
+            <Text style={styles.sectionLabel}>{tr("פירוט שכר")}</Text>
             <EarningsBreakdown shift={shift} config={config} date={formatDateLocal(localDate)} />
 
           </View>
 
           <View style={styles.section}>
-            <Text style={styles.sectionLabel}>הערות מהשטח</Text>
+            <Text style={styles.sectionLabel}>{tr("הערות מהשטח")}</Text>
             <View style={styles.notesCard}>
               <BottomSheetTextInput
                 style={styles.notesInput}
@@ -446,7 +447,7 @@ export default function ShiftDetailsModal({
                 multiline
                 ref={notesRef}
                 onFocus={() => revealField(notesRef)}
-                placeholder="כתוב הערות למשמרת..."
+                placeholder={tr("כתוב הערות למשמרת...")}
                 placeholderTextColor={T.textMuted}
                 textAlignVertical="top"
               />
@@ -462,12 +463,12 @@ export default function ShiftDetailsModal({
               }}
             >
               <Ionicons name="copy-outline" size={16} color={T.accent} />
-              <Text style={styles.dupText}>שכפל משמרת לתאריך אחר</Text>
+              <Text style={styles.dupText}>{tr("שכפל משמרת לתאריך אחר")}</Text>
             </TouchableOpacity>
           </View>
 
           <View style={styles.section}>
-            <Text style={styles.sectionLabel}>קבלה / צרופות</Text>
+            <Text style={styles.sectionLabel}>{tr("קבלה / צרופות")}</Text>
             {receiptImage ? (
               <View style={styles.receiptFrame}>
                 <TouchableOpacity
@@ -489,7 +490,7 @@ export default function ShiftDetailsModal({
             ) : (
               <TouchableOpacity style={styles.addReceipt} onPress={pickImage}>
                 <Ionicons name="camera" size={24} color={T.accent} />
-                <Text style={styles.addReceiptText}>צרף צילום קבלה</Text>
+                <Text style={styles.addReceiptText}>{tr("צרף צילום קבלה")}</Text>
               </TouchableOpacity>
             )}
 
@@ -511,7 +512,7 @@ export default function ShiftDetailsModal({
                     <Text style={styles.fileName} numberOfLines={1}>
                       {attachedFile.name}
                     </Text>
-                    <Text style={styles.fileHint}>לחץ לפתיחה · לחץ לחיצה ארוכה לשיתוף</Text>
+                    <Text style={styles.fileHint}>{tr("לחץ לפתיחה · לחץ לחיצה ארוכה לשיתוף")}</Text>
                   </View>
                 </View>
                 <TouchableOpacity
@@ -528,7 +529,7 @@ export default function ShiftDetailsModal({
                 onPress={pickDocument}
               >
                 <Ionicons name="document-attach" size={24} color={T.accent} />
-                <Text style={styles.addReceiptText}>צרף קובץ PDF</Text>
+                <Text style={styles.addReceiptText}>{tr("צרף קובץ PDF")}</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -573,7 +574,7 @@ export default function ShiftDetailsModal({
                     {SHIFT_TYPES.map((t) => (
                       <Picker.Item
                         key={t.value}
-                        label={t.label}
+                        label={tr(t.label)}
                         value={t.value}
                       />
                     ))}
@@ -583,7 +584,7 @@ export default function ShiftDetailsModal({
                   style={styles.doneBtn}
                   onPress={() => setShowPicker({ field: null, visible: false })}
                 >
-                  <Text style={styles.doneBtnText}>סיום</Text>
+                  <Text style={styles.doneBtnText}>{tr("סיום")}</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -614,7 +615,7 @@ export default function ShiftDetailsModal({
           >
             <View style={styles.dupHandle} />
           </View>
-          <Text style={styles.dupModalTitle}>בחר תאריך לשכפול</Text>
+          <Text style={styles.dupModalTitle}>{tr("בחר תאריך לשכפול")}</Text>
           <View style={styles.datePickerWrapper}>
             <DateTimePicker
               value={dupDateDraft || localDate}
@@ -632,13 +633,13 @@ export default function ShiftDetailsModal({
             style={styles.doneBtn}
             onPress={() => handleDuplicateDate(dupDateDraft || localDate)}
           >
-            <Text style={styles.doneBtnText}>שכפל כעת</Text>
+            <Text style={styles.doneBtnText}>{tr("שכפל כעת")}</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.cancelDupBtn}
             onPress={() => setDupPickerVisible(false)}
           >
-            <Text style={styles.cancelDupText}>ביטול</Text>
+            <Text style={styles.cancelDupText}>{tr("ביטול")}</Text>
           </TouchableOpacity>
         </Animated.View>
       </View>
@@ -657,7 +658,7 @@ export default function ShiftDetailsModal({
             <Ionicons name="close" size={24} color="#fff" />
           </TouchableOpacity>
           <Text style={styles.pdfViewerTitle}>
-            {attachedFile?.name || "מסמך PDF"}
+            {attachedFile?.name || tr("מסמך PDF")}
           </Text>
           <TouchableOpacity onPress={shareFile} activeOpacity={0.7}>
             <Ionicons name="share-outline" size={24} color="#fff" />

@@ -3,7 +3,6 @@ import { shiftPayPercent } from "../utils/shiftUtils.js";
 import {
   Modal,
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   SafeAreaView,
@@ -13,9 +12,10 @@ import {
   LayoutAnimation,
   UIManager,
 } from "react-native";
+import Text from "../i18n/Text";
 import { WebView } from "react-native-webview";
 import SwipeSheet from "./common/SwipeSheet.js";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "../i18n/Ionicons";
 import { calculateNetSalary, describeTaxMode } from "../utils/calculations";
 import { monthKeyOf, monthKeyLabel } from "../utils/bonuses.js";
 import { exportMonthToExcel } from "../utils/exportUtils";
@@ -30,6 +30,7 @@ import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import { getHourlyRate } from "../utils/employment.js";
 import { formatSalaryCycleRange } from "../utils/salaryCycle.js";
+import { t as tr, isRTL } from "../i18n";
 
 if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -90,17 +91,17 @@ export default function PayslipModal({
   const globalRows = isGlobal
     ? [
         {
-          label: "שכר גלובלי",
-          qty: `${stats.totalHours} שע׳`,
+          label: tr("שכר גלובלי"),
+          qty: tr("{0} שע׳", stats.totalHours),
           rate: "—",
           amount: stats.baseSalary,
         },
         ...(stats.sickDeduction > 0
           ? [
               {
-                label: "ניכוי ימי מחלה",
-                qty: `${shifts.filter((s) => s.type === "מחלה").length} ימים`,
-                rate: `₪${fmt(hourlyRate)}/שע׳`,
+                label: tr("ניכוי ימי מחלה"),
+                qty: tr("{0} ימים", shifts.filter((s) => s.type === "מחלה").length),
+                rate: tr("₪{0}/שע׳", fmt(hourlyRate)),
                 amount: -stats.sickDeduction,
               },
             ]
@@ -108,7 +109,7 @@ export default function PayslipModal({
         ...(stats.globalOvertimePay > 0
           ? [
               {
-                label: "שעות נוספות",
+                label: tr("שעות נוספות"),
                 qty: "—",
                 rate: "—",
                 amount: stats.globalOvertimePay,
@@ -157,14 +158,14 @@ export default function PayslipModal({
           <tr>
             <td>${fmt(tier.amount)}</td>
             <td>₪${fmt(hourlyRate * tier.multiplier)}</td>
-            <td>${tier.hours.toFixed(2)} שע׳</td>
-            <td>${tier.multiplier === 1 ? "שכר יסוד" : `שעות נוספות ${Math.round(tier.multiplier * 100)}%`}</td>
+            <td>${tier.hours.toFixed(2)} ${tr("שע׳")}</td>
+            <td>${tier.multiplier === 1 ? tr("שכר יסוד") : `${tr("שעות נוספות")} ${Math.round(tier.multiplier * 100)}%`}</td>
           </tr>`).join('')
       : `<tr>
           <td>${fmt(workGross)}</td>
           <td>₪${fmt(hourlyRate)}</td>
-          <td>${stats.totalHours} שע׳</td>
-          <td>שכר יסוד</td>
+          <td>${stats.totalHours} ${tr("שע׳")}</td>
+          <td>${tr("שכר יסוד")}</td>
         </tr>`;
 
     const travelRowHtml =
@@ -172,8 +173,8 @@ export default function PayslipModal({
         ? `<tr>
             <td>${fmt(stats.travel)}</td>
             <td>${travelDaily > 0 ? fmt(travelDaily) : "—"}</td>
-            <td>${travelDays > 0 ? travelDays + " ימים" : "—"}</td>
-            <td>נסיעות</td>
+            <td>${travelDays > 0 ? travelDays + tr(" ימים") : "—"}</td>
+            <td>${tr("נסיעות")}</td>
           </tr>`
         : "";
     const vacationRowHtml =
@@ -181,8 +182,8 @@ export default function PayslipModal({
         ? `<tr>
             <td>${fmt(vacationPay)}</td>
             <td>₪${fmt(hourlyRate * 8)}</td>
-            <td>${vacationDays} ימים</td>
-            <td>ימי חופשה</td>
+            <td>${vacationDays} ${tr("ימים")}</td>
+            <td>${tr("ימי חופשה")}</td>
           </tr>`
         : "";
     const sickRowHtml =
@@ -190,8 +191,8 @@ export default function PayslipModal({
         ? `<tr>
             <td>${fmt(stats.sicknessPay)}</td>
             <td>—</td>
-            <td>${sickDays} ימים</td>
-            <td>ימי מחלה</td>
+            <td>${sickDays} ${tr("ימים")}</td>
+            <td>${tr("ימי מחלה")}</td>
           </tr>`
         : "";
     const bonusRowHtml = monthBonuses
@@ -206,18 +207,18 @@ export default function PayslipModal({
       .join("");
 
     return `<!DOCTYPE html>
-<html dir="rtl">
+<html dir="${isRTL() ? "rtl" : "ltr"}">
 <head>
   <meta charset="utf-8">
   <style>
-    body { font-family: Arial, sans-serif; direction: rtl; padding: 24px; color: #222; font-size: 14px; }
+    body { font-family: Arial, sans-serif; direction: ${isRTL() ? "rtl" : "ltr"}; padding: 24px; color: #222; font-size: 14px; }
     h2 { text-align: center; color: #3E8ED0; border-bottom: 2px solid #3E8ED0; padding-bottom: 10px; margin-bottom: 16px; }
     .meta { display: flex; justify-content: space-between; margin: 12px 0; font-size: 13px; background: #F0F5FB; padding: 10px 14px; border-radius: 8px; }
     .section-title { color: #3E8ED0; font-weight: bold; font-size: 13px; margin: 14px 0 6px; }
     table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
     th { background: #EEF4FB; color: #3E8ED0; padding: 8px; border: 1px solid #ccc; font-size: 12px; text-align: center; }
     td { padding: 8px; border: 1px solid #ddd; font-size: 13px; text-align: center; }
-    td:last-child { text-align: right; }
+    td:last-child { text-align: ${isRTL() ? "right" : "left"}; }
     .total-row { background: #F0F5FB; font-weight: bold; }
     .deduction { color: #D9534F; }
     .net-box { background: #D9ECFB; border: 2px solid #3E8ED0; border-radius: 10px; padding: 20px; text-align: center; margin: 20px 0; }
@@ -230,17 +231,17 @@ export default function PayslipModal({
   </style>
 </head>
 <body>
-  <h2>תלוש משכורת לחודש ${month}/${year}</h2>
+  <h2>${tr("תלוש משכורת לחודש")} ${month}/${year}</h2>
   <div class="meta">
-    <span>שם: <strong>${config.userName || "—"}</strong></span>
-    <span>תקופה: ${formatSalaryCycleRange(config, date.getMonth(), date.getFullYear())}</span>
-    <span>${isGlobal ? `שכר גלובלי: ₪${fmt(stats.baseSalary)}` : `שכר שעתי: ₪${fmt(hourlyRate)}`}</span>
+    <span>${tr("שם")}: <strong>${config.userName || "—"}</strong></span>
+    <span>${tr("תקופה")}: ${formatSalaryCycleRange(config, date.getMonth(), date.getFullYear())}</span>
+    <span>${isGlobal ? `${tr("שכר גלובלי")}: ₪${fmt(stats.baseSalary)}` : `${tr("שכר שעתי")}: ₪${fmt(hourlyRate)}`}</span>
   </div>
 
-  <div class="section-title">הכנסות (זכות)</div>
+  <div class="section-title">${tr("הכנסות (זכות)")}</div>
   <table>
     <tr>
-      <th>סכום ₪</th><th>תעריף</th><th>כמות</th><th>תיאור</th>
+      <th>${tr("סכום")} ₪</th><th>${tr("תעריף")}</th><th>${tr("כמות")}</th><th>${tr("תיאור")}</th>
     </tr>
     ${baseRowsHtml}
     ${travelRowHtml}
@@ -248,65 +249,65 @@ export default function PayslipModal({
     ${sickRowHtml}
     ${bonusRowHtml}
     <tr class="total-row">
-      <td colspan="3">סה״כ ברוטו</td>
+      <td colspan="3">${tr("סה״כ ברוטו")}</td>
       <td style="color:#3E8ED0">₪${fmt(displayGross)}</td>
     </tr>
   </table>
 
-  <div class="section-title">ניכויים (חובה)</div>
+  <div class="section-title">${tr("ניכויים (חובה)")}</div>
   <table>
     <tr>
-      <th>סכום ₪</th><th>תיאור</th>
+      <th>${tr("סכום")} ₪</th><th>${tr("תיאור")}</th>
     </tr>
     <tr>
       <td class="deduction">−₪${fmt(stats.tax)}</td>
-      <td>מס הכנסה${taxNote ? `<div style="font-size:10px;color:#888">${taxNote}</div>` : ""}</td>
+      <td>${tr("מס הכנסה")}${taxNote ? `<div style="font-size:10px;color:#888">${taxNote}</div>` : ""}</td>
     </tr>
     <tr>
       <td class="deduction">−₪${fmt(stats.nationalInsurance)}</td>
-      <td>ביטוח לאומי</td>
+      <td>${tr("ביטוח לאומי")}</td>
     </tr>
     <tr>
       <td class="deduction">−₪${fmt(stats.healthTax)}</td>
-      <td>מס בריאות</td>
+      <td>${tr("מס בריאות")}</td>
     </tr>
     <tr>
       <td class="deduction">−₪${fmt(stats.pensionEmployee)}</td>
-      <td>פנסיה עובד (${pensionPct}%)</td>
+      <td>${tr("פנסיה עובד")} (${pensionPct}%)</td>
     </tr>
     ${extraFunds.filter(f => f.employee > 0).map(f => `<tr>
       <td class="deduction">−₪${fmt(f.employee)}</td>
-      <td>${f.name} עובד (${pct(f.employeeRate)}%)</td>
+      <td>${f.name} ${tr("עובד")} (${pct(f.employeeRate)}%)</td>
     </tr>`).join("")}
     <tr class="total-row">
       <td style="color:#D9534F">−₪${fmt(totalDeductions)}</td>
-      <td>סה״כ ניכויים</td>
+      <td>${tr("סה״כ ניכויים")}</td>
     </tr>
   </table>
 
-  <div class="section-title">הפרשות מעסיק (למידע)</div>
+  <div class="section-title">${tr("הפרשות מעסיק (למידע)")}</div>
   <div class="employer-section">
     <div class="employer-row">
       <span>₪${fmt(stats.pensionEmployer)}</span>
-      <span>תגמולי מעסיק (6.5%)</span>
+      <span>${tr("תגמולי מעסיק")} (6.5%)</span>
     </div>
     <div class="employer-row">
       <span>₪${fmt(stats.severanceEmployer)}</span>
-      <span>פיצויים (6%)</span>
+      <span>${tr("פיצויים")} (6%)</span>
     </div>
     ${extraFunds.filter(f => f.employer > 0).map(f => `<div class="employer-row">
       <span>₪${fmt(f.employer)}</span>
-      <span>${f.name} מעסיק (${pct(f.employerRate)}%)</span>
+      <span>${f.name} ${tr("מעסיק")} (${pct(f.employerRate)}%)</span>
     </div>`).join("")}
   </div>
 
   <div class="net-box">
-    <div class="net-label">נטו לתשלום</div>
+    <div class="net-label">${tr("נטו לתשלום")}</div>
     <div class="net-amount">₪${fmt(stats.net)}</div>
-    <div class="net-sub">ברוטו ₪${fmt(displayGross)} − ניכויים ₪${fmt(totalDeductions)}</div>
+    <div class="net-sub">${tr("ברוטו")} ₪${fmt(displayGross)} − ${tr("ניכויים")} ₪${fmt(totalDeductions)}</div>
   </div>
 
-  <div class="disclaimer">סימולציה בלבד — אינו תלוש שכר רשמי</div>
+  <div class="disclaimer">${tr("סימולציה בלבד")} — ${tr("אינו תלוש שכר רשמי")}</div>
 </body>
 </html>`;
   };
@@ -321,7 +322,7 @@ export default function PayslipModal({
     try {
       await exportMonthToExcel({ shifts, stats, monthKey, title: monthKeyLabel(monthKey), jobName });
     } catch (e) {
-      Alert.alert("שגיאה", "לא ניתן לייצא את הקובץ");
+      Alert.alert(tr("שגיאה"), tr("לא ניתן לייצא את הקובץ"));
     }
   };
 
@@ -333,7 +334,7 @@ export default function PayslipModal({
   const handleSendToPocketFlow = async () => {
     if (!pocketParsed) return;
     const opened = await sendSalaryToPocketFlow({ amount: pocketParsed, monthKey, hours: Number(stats.totalHours) || 0, jobName });
-    if (!opened) Alert.alert("PocketFlow", "PocketFlow אינו מותקן במכשיר הזה.");
+    if (!opened) Alert.alert("PocketFlow", tr("PocketFlow אינו מותקן במכשיר הזה."));
   };
 
   // Single tap → show HTML payslip in-app WebView
@@ -348,10 +349,10 @@ export default function PayslipModal({
       const { uri } = await Print.printToFileAsync({ html });
       await Sharing.shareAsync(uri, {
         mimeType: "application/pdf",
-        dialogTitle: "שתף תלוש שכר",
+        dialogTitle: tr("שתף תלוש שכר"),
       });
     } catch (e) {
-      Alert.alert("שגיאה", "לא ניתן לשתף את ה-PDF");
+      Alert.alert(tr("שגיאה"), tr("לא ניתן לשתף את ה-PDF"));
     }
   };
 
@@ -373,7 +374,7 @@ export default function PayslipModal({
             <Ionicons name="close" size={24} color="#fff" />
           </TouchableOpacity>
           <View style={styles.headerCenter}>
-            <Text style={styles.headerTitle}>תלוש שכר</Text>
+            <Text style={styles.headerTitle}>{tr("תלוש שכר")}</Text>
             <Ionicons name="document-text-outline" size={18} color="#fff" />
           </View>
           <TouchableOpacity onPress={handleSharePdf} activeOpacity={0.7}>
@@ -394,22 +395,22 @@ export default function PayslipModal({
             delayLongPress={600}
           >
             <View style={styles.heroCard}>
-              <Text style={styles.heroMonth}>תלוש משכורת לחודש {month}/{year}</Text>
+              <Text style={styles.heroMonth}>{tr("תלוש משכורת לחודש ")}{month}/{year}</Text>
               <Text style={styles.heroPeriod}>
                 {formatSalaryCycleRange(config, date.getMonth(), date.getFullYear())}
               </Text>
 
-              <Text style={styles.netLabel}>נטו לתשלום</Text>
+              <Text style={styles.netLabel}>{tr("נטו לתשלום")}</Text>
               <Text style={styles.netValue}>₪{fmt(stats.net)}</Text>
 
               <View style={styles.heroSplit}>
                 <View style={styles.heroSplitItem}>
-                  <Text style={styles.heroSplitLabel}>ברוטו</Text>
+                  <Text style={styles.heroSplitLabel}>{tr("ברוטו")}</Text>
                   <Text style={styles.heroSplitValue}>₪{fmt(displayGross)}</Text>
                 </View>
                 <View style={styles.heroSplitDivider} />
                 <View style={styles.heroSplitItem}>
-                  <Text style={styles.heroSplitLabel}>ניכויים</Text>
+                  <Text style={styles.heroSplitLabel}>{tr("ניכויים")}</Text>
                   <Text style={[styles.heroSplitValue, { color: T.red }]}>
                     −₪{fmt(totalDeductions)}
                   </Text>
@@ -417,20 +418,20 @@ export default function PayslipModal({
               </View>
 
               <View style={styles.summaryRow}>
-                <SummaryBadge icon="briefcase-outline" label="משמרות" value={stats.shiftCount} color={T.accent} />
-                <SummaryBadge icon="time-outline" label="שעות" value={stats.totalHours} color={T.green} />
+                <SummaryBadge icon="briefcase-outline" label={tr("משמרות")} value={stats.shiftCount} color={T.accent} />
+                <SummaryBadge icon="time-outline" label={tr("שעות")} value={stats.totalHours} color={T.green} />
                 {vacationDays > 0 && (
-                  <SummaryBadge icon="sunny-outline" label="חופשה" value={vacationDays} color={T.orange} />
+                  <SummaryBadge icon="sunny-outline" label={tr("חופשה")} value={vacationDays} color={T.orange} />
                 )}
                 {sickDays > 0 && (
-                  <SummaryBadge icon="medical-outline" label="מחלה" value={sickDays} color={T.red} />
+                  <SummaryBadge icon="medical-outline" label={tr("מחלה")} value={sickDays} color={T.red} />
                 )}
               </View>
             </View>
           </TouchableOpacity>
 
           {/* === BREAKDOWN: collapsed by default, total always visible === */}
-          <Section icon="trending-up-outline" title="הכנסות" total={`₪${fmt(displayGross)}`}>
+          <Section icon="trending-up-outline" title={tr("הכנסות")} total={`₪${fmt(displayGross)}`}>
             <TableHeader />
             {isGlobal ? (
               globalRows.map((r, i) => (
@@ -448,42 +449,42 @@ export default function PayslipModal({
                   key={i}
                   label={
                     tier.multiplier === 1
-                      ? "שכר יסוד"
-                      : `שעות נוספות ${Math.round(tier.multiplier * 100)}%`
+                      ? tr("שכר יסוד")
+                      : tr("שעות נוספות {0}%", Math.round(tier.multiplier * 100))
                   }
-                  qty={`${tier.hours.toFixed(2)} שע׳`}
+                  qty={tr("{0} שע׳", tier.hours.toFixed(2))}
                   rate={`₪${fmt(hourlyRate * tier.multiplier)}`}
                   amount={tier.amount}
                 />
               ))
             ) : (
               <TableRow
-                label="שכר יסוד"
-                qty={`${stats.totalHours} שע׳`}
+                label={tr("שכר יסוד")}
+                qty={tr("{0} שע׳", stats.totalHours)}
                 rate={`₪${fmt(hourlyRate)}`}
                 amount={workGross}
               />
             )}
             {stats.travel > 0 && (
               <TableRow
-                label="נסיעות"
-                qty={travelDays > 0 ? `${travelDays} ימים` : "—"}
+                label={tr("נסיעות")}
+                qty={travelDays > 0 ? tr("{0} ימים", travelDays) : "—"}
                 rate={travelDaily > 0 ? `₪${fmt(travelDaily)}` : "—"}
                 amount={stats.travel}
               />
             )}
             {vacationDays > 0 && !isGlobal && (
               <TableRow
-                label="ימי חופשה"
-                qty={`${vacationDays} ימים`}
+                label={tr("ימי חופשה")}
+                qty={tr("{0} ימים", vacationDays)}
                 rate={`₪${fmt(hourlyRate * 8)}`}
                 amount={vacationPay}
               />
             )}
             {sickDays > 0 && !isGlobal && (
               <TableRow
-                label="ימי מחלה"
-                qty={`${sickDays} ימים`}
+                label={tr("ימי מחלה")}
+                qty={tr("{0} ימים", sickDays)}
                 rate={stats.sicknessPay > 0 ? `₪${fmt(Math.round(stats.sicknessPay / sickDays))}` : "—"}
                 amount={stats.sicknessPay}
               />
@@ -501,15 +502,15 @@ export default function PayslipModal({
 
           <Section
             icon="remove-circle-outline"
-            title="ניכויים"
+            title={tr("ניכויים")}
             total={`−₪${fmt(totalDeductions)}`}
             totalColor={T.red}
           >
-            <DeductionRow label="מס הכנסה" note={taxNote} amount={stats.tax} />
-            <DeductionRow label="ביטוח לאומי" amount={stats.nationalInsurance} />
-            <DeductionRow label="מס בריאות" amount={stats.healthTax} />
+            <DeductionRow label={tr("מס הכנסה")} note={taxNote} amount={stats.tax} />
+            <DeductionRow label={tr("ביטוח לאומי")} amount={stats.nationalInsurance} />
+            <DeductionRow label={tr("מס בריאות")} amount={stats.healthTax} />
             <DeductionRow
-              label={`פנסיה עובד (${pensionPct}%)`}
+              label={tr("פנסיה עובד ({0}%)", pensionPct)}
               amount={stats.pensionEmployee}
             />
             {extraFunds
@@ -517,7 +518,7 @@ export default function PayslipModal({
               .map((f) => (
                 <DeductionRow
                   key={f.id}
-                  label={`${f.name} עובד (${pct(f.employeeRate)}%)`}
+                  label={tr("{0} עובד ({1}%)", f.name, pct(f.employeeRate))}
                   amount={f.employee}
                 />
               ))}
@@ -525,60 +526,60 @@ export default function PayslipModal({
 
           <Section
             icon="business-outline"
-            title="הפרשות מעסיק"
-            subtitle="למידע, לא מנוכה מהנטו"
+            title={tr("הפרשות מעסיק")}
+            subtitle={tr("למידע, לא מנוכה מהנטו")}
             total={`₪${fmt(employerTotal)}`}
             totalColor={T.textSecondary}
           >
-            <EmployerRow label="תגמולי מעסיק (6.5%)" amount={stats.pensionEmployer} />
-            <EmployerRow label="פיצויים (6%)" amount={stats.severanceEmployer} />
+            <EmployerRow label={tr("תגמולי מעסיק (6.5%)")} amount={stats.pensionEmployer} />
+            <EmployerRow label={tr("פיצויים (6%)")} amount={stats.severanceEmployer} />
             {extraFunds
               .filter((f) => f.employer > 0)
               .map((f) => (
                 <EmployerRow
                   key={f.id}
-                  label={`${f.name} מעסיק (${pct(f.employerRate)}%)`}
+                  label={tr("{0} מעסיק ({1}%)", f.name, pct(f.employerRate))}
                   amount={f.employer}
                 />
               ))}
           </Section>
 
-          <Section icon="person-outline" title="פרטי העובד">
-            <InfoRow label="שם העובד" value={config.userName || "—"} />
+          <Section icon="person-outline" title={tr("פרטי העובד")}>
+            <InfoRow label={tr("שם העובד")} value={config.userName || "—"} />
             <InfoRow
-              label="תקופת שכר"
+              label={tr("תקופת שכר")}
               value={formatSalaryCycleRange(config, date.getMonth(), date.getFullYear())}
             />
             {isGlobal ? (
-              <InfoRow label="שכר גלובלי" value={`₪${fmt(stats.baseSalary)}`} />
+              <InfoRow label={tr("שכר גלובלי")} value={`₪${fmt(stats.baseSalary)}`} />
             ) : (
-              <InfoRow label="שכר שעתי" value={`₪${fmt(hourlyRate)}`} />
+              <InfoRow label={tr("שכר שעתי")} value={`₪${fmt(hourlyRate)}`} />
             )}
             {travelDaily > 0 && (
-              <InfoRow label="נסיעות יומי" value={`₪${fmt(travelDaily)}`} />
+              <InfoRow label={tr("נסיעות יומי")} value={`₪${fmt(travelDaily)}`} />
             )}
           </Section>
 
           {/* === ACTIONS === */}
-          <Text style={styles.groupLabel}>תלוש וייצוא</Text>
+          <Text style={styles.groupLabel}>{tr("תלוש וייצוא")}</Text>
           <View style={styles.actionsRow}>
             <TouchableOpacity style={styles.actionBtn} onPress={handleOpenPdf} activeOpacity={0.7}>
               <Ionicons name="document-text-outline" size={18} color={T.accent} />
-              <Text style={styles.actionBtnText}>תלוש מלא</Text>
+              <Text style={styles.actionBtnText}>{tr("תלוש מלא")}</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.actionBtn} onPress={handleExportExcel} activeOpacity={0.7}>
               <Ionicons name="grid-outline" size={18} color={T.accent} />
-              <Text style={styles.actionBtnText}>ייצוא לאקסל</Text>
+              <Text style={styles.actionBtnText}>{tr("ייצוא לאקסל")}</Text>
             </TouchableOpacity>
           </View>
 
           {Platform.OS === "ios" && (
             <View style={styles.pocketBox}>
-              <Text style={styles.pocketTitle}>שליחת המשכורת ל־PocketFlow</Text>
+              <Text style={styles.pocketTitle}>{tr("שליחת המשכורת ל־PocketFlow")}</Text>
               <Text style={styles.pocketHint}>
                 {pocketFinal
-                  ? "PocketFlow ייפתח עם הכנסה מוכנה לאישור. אפשר לתקן את הסכום לפי התלוש."
-                  : "החודש עדיין פתוח, ולכן הסכום יישלח כהכנסה צפויה. שליחה נוספת בסוף החודש תעדכן אותה."}
+                  ? tr("PocketFlow ייפתח עם הכנסה מוכנה לאישור. אפשר לתקן את הסכום לפי התלוש.")
+                  : tr("החודש עדיין פתוח, ולכן הסכום יישלח כהכנסה צפויה. שליחה נוספת בסוף החודש תעדכן אותה.")}
               </Text>
               <View style={styles.pocketRow}>
                 <TextInput
@@ -586,9 +587,9 @@ export default function PayslipModal({
                   value={pocketValue}
                   onChangeText={setPocketAmount}
                   keyboardType="decimal-pad"
-                  placeholder="סכום"
+                  placeholder={tr("סכום")}
                   placeholderTextColor={T.textPlaceholder}
-                  accessibilityLabel="סכום לשליחה ל־PocketFlow"
+                  accessibilityLabel={tr("סכום לשליחה ל־PocketFlow")}
                 />
                 <TouchableOpacity
                   style={[styles.pocketSend, !pocketParsed && styles.pocketSendDisabled]}
@@ -596,14 +597,14 @@ export default function PayslipModal({
                   disabled={!pocketParsed}
                   activeOpacity={0.7}
                 >
-                  <Text style={styles.pocketSendText}>שליחה</Text>
+                  <Text style={styles.pocketSendText}>{tr("שליחה")}</Text>
                 </TouchableOpacity>
               </View>
             </View>
           )}
 
           <Text style={styles.disclaimer}>
-            סימולציה בלבד — אינו תלוש שכר רשמי
+            {tr("סימולציה בלבד — אינו תלוש שכר רשמי")}
           </Text>
         </SheetScrollView>
       </SafeAreaView>
@@ -620,11 +621,11 @@ export default function PayslipModal({
         <SafeAreaView style={{ flex: 1, backgroundColor: T.cardBg }}>
           <View style={styles.webViewHeader} {...viewerDrag}>
             <TouchableOpacity onPress={() => setWebViewVisible(false)} activeOpacity={0.7}>
-              <Text style={styles.webViewClose}>סגור</Text>
+              <Text style={styles.webViewClose}>{tr("סגור")}</Text>
             </TouchableOpacity>
-            <Text style={styles.webViewTitle}>תלוש שכר</Text>
+            <Text style={styles.webViewTitle}>{tr("תלוש שכר")}</Text>
             <TouchableOpacity onPress={handleSharePdf} activeOpacity={0.7}>
-              <Text style={styles.webViewShare}>שתף</Text>
+              <Text style={styles.webViewShare}>{tr("שתף")}</Text>
             </TouchableOpacity>
           </View>
           <WebView
@@ -699,10 +700,10 @@ const InfoRow = ({ label, value }) => (
 
 const TableHeader = () => (
   <View style={[styles.tableRow, styles.tableHeaderRow]}>
-    <Text style={[styles.tableCell, styles.tableHeaderText, styles.cellDesc]}>תיאור</Text>
-    <Text style={[styles.tableCell, styles.tableHeaderText, styles.cellQty]}>כמות</Text>
-    <Text style={[styles.tableCell, styles.tableHeaderText, styles.cellRate]}>תעריף</Text>
-    <Text style={[styles.tableCell, styles.tableHeaderText, styles.cellAmount]}>סכום</Text>
+    <Text style={[styles.tableCell, styles.tableHeaderText, styles.cellDesc]}>{tr("תיאור")}</Text>
+    <Text style={[styles.tableCell, styles.tableHeaderText, styles.cellQty]}>{tr("כמות")}</Text>
+    <Text style={[styles.tableCell, styles.tableHeaderText, styles.cellRate]}>{tr("תעריף")}</Text>
+    <Text style={[styles.tableCell, styles.tableHeaderText, styles.cellAmount]}>{tr("סכום")}</Text>
   </View>
 );
 

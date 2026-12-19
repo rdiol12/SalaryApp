@@ -1,8 +1,10 @@
 import React from "react";
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from "react-native";
+import { View, StyleSheet, TouchableOpacity, ScrollView } from "react-native";
+import Text from "../i18n/Text";
 import * as Haptics from "expo-haptics";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "../i18n/Ionicons";
 import { darkTheme as T, themedStyles } from "../constants/theme.js";
+import { t } from "../i18n";
 
 /**
  * Row of job chips under the header. Shown only when the worker has more
@@ -45,7 +47,7 @@ export default function JobSwitcher({
           >
             <Ionicons name="layers-outline" size={14} color={allSelected ? "#fff" : T.accent} />
             <Text style={[styles.chipText, allSelected && styles.chipTextActive]}>
-              כל העבודות
+              {t("כל העבודות")}
             </Text>
           </TouchableOpacity>
         )}

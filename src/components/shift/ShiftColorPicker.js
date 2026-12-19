@@ -1,14 +1,14 @@
 import React, { useState, useRef } from "react";
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   Pressable,
   Animated,
 } from "react-native";
+import Text from "../../i18n/Text";
 import { BottomSheetTextInput } from "@gorhom/bottom-sheet";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "../../i18n/Ionicons";
 import * as Haptics from "expo-haptics";
 import ColorPicker, {
   HueSlider,
@@ -21,6 +21,7 @@ import {
   SHIFT_COLOR_PALETTE,
   getShiftColorPresets,
 } from "../../utils/shiftColors.js";
+import { t as tr } from "../../i18n";
 
 const tap = () => {
   try {
@@ -88,12 +89,12 @@ export default function ShiftColorPicker({ value, onChange, config, inputRef, on
   return (
     <View style={styles.card}>
       <View style={styles.chips}>
-        <Chip label="ללא" active={!color} onPress={() => select(null)} />
+        <Chip label={tr("ללא")} active={!color} onPress={() => select(null)} />
         {tags.map((t) => (
           <Chip
             key={t.color}
             color={t.color}
-            label={t.label || "ללא שם"}
+            label={t.label || tr("ללא שם")}
             active={t.color === color}
             onPress={() => select(t)}
             onLongPress={() => openEdit(t)}
@@ -105,7 +106,7 @@ export default function ShiftColorPicker({ value, onChange, config, inputRef, on
           activeOpacity={0.7}
         >
           <Ionicons name="add" size={16} color={T.accent} />
-          <Text style={styles.chipAddText}>חדש</Text>
+          <Text style={styles.chipAddText}>{tr("חדש")}</Text>
         </TouchableOpacity>
       </View>
 
@@ -165,10 +166,10 @@ export default function ShiftColorPicker({ value, onChange, config, inputRef, on
                   onPress={() => setEditor((e) => ({ ...e, startColor: e.color, advanced: false }))}
                   style={styles.lessBtn}
                 >
-                  <Text style={styles.lessText}>פחות אפשרויות</Text>
+                  <Text style={styles.lessText}>{tr("פחות אפשרויות")}</Text>
                 </TouchableOpacity>
               ) : (
-                <Text style={styles.holdHint}>החזק צבע 4 שניות לאפשרויות נוספות</Text>
+                <Text style={styles.holdHint}>{tr("החזק צבע 4 שניות לאפשרויות נוספות")}</Text>
               )}
             </View>
           ) : null}
@@ -180,7 +181,7 @@ export default function ShiftColorPicker({ value, onChange, config, inputRef, on
               style={styles.input}
               value={editor.label}
               onChangeText={(v) => setEditor((e) => ({ ...e, label: v }))}
-              placeholder="שם, למשל: לילה, אירוע"
+              placeholder={tr("שם, למשל: לילה, אירוע")}
               placeholderTextColor={T.textPlaceholder}
               maxLength={20}
               returnKeyType="done"
@@ -191,12 +192,12 @@ export default function ShiftColorPicker({ value, onChange, config, inputRef, on
               onPress={saveEditor}
               activeOpacity={0.8}
             >
-              <Text style={styles.saveText}>{editor.isNew ? "הוסף" : "עדכן"}</Text>
+              <Text style={styles.saveText}>{editor.isNew ? tr("הוסף") : tr("עדכן")}</Text>
             </TouchableOpacity>
           </View>
         </View>
       ) : tags.length ? (
-        <Text style={styles.hint}>לחיצה ארוכה על תגית משנה את השם שלה</Text>
+        <Text style={styles.hint}>{tr("לחיצה ארוכה על תגית משנה את השם שלה")}</Text>
       ) : null}
     </View>
   );

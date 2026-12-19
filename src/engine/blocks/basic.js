@@ -7,12 +7,14 @@
  * from DATA_FIELDS, stored as "=path"), format, color, icon, action.
  */
 import React from "react";
-import { View, Text, ScrollView, TouchableOpacity, Platform } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { View, ScrollView, TouchableOpacity, Platform } from "react-native";
+import Text from "../../i18n/Text";
+import Ionicons from "../../i18n/Ionicons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { registerBlock } from "../registry.js";
-import { darkTheme as T } from "../../constants/theme.js";
+import { darkTheme as T, flip } from "../../constants/theme.js";
 import { formatValue, dataFieldLabel } from "../fields.js";
+import { t } from "../../i18n";
 
 const colorOf = (name) => (name && T[name]) || T.accent;
 
@@ -45,7 +47,7 @@ function CardBlock({ title, children }) {
   return (
     <View style={[cardStyle(), { gap: 10 }]}>
       {title ? (
-        <Text style={{ color: T.textSecondary, fontSize: 13, fontWeight: "700", textAlign: "right" }}>
+        <Text style={flip({ color: T.textSecondary, fontSize: 13, fontWeight: "700", textAlign: "right" })}>
           {title}
         </Text>
       ) : null}
@@ -59,8 +61,8 @@ function CardBlock({ title, children }) {
 function StatCardBlock({ label, value, format = "number", icon, color }) {
   const c = colorOf(color);
   return (
-    <View style={[cardStyle(), { alignItems: "flex-end", gap: 6 }]}>
-      <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 6 }}>
+    <View style={[cardStyle(), flip({ alignItems: "flex-end", gap: 6 })]}>
+      <View style={flip({ flexDirection: "row-reverse", alignItems: "center", gap: 6 })}>
         {icon ? <Ionicons name={icon} size={16} color={c} /> : null}
         <Text style={{ color: T.textSecondary, fontSize: 13, fontWeight: "600" }}>{label}</Text>
       </View>
@@ -79,7 +81,7 @@ function ProgressBlock({ label, value, max, color }) {
   const c = done ? T.green : colorOf(color);
   return (
     <View style={{ gap: 8 }}>
-      <View style={{ flexDirection: "row-reverse", justifyContent: "space-between" }}>
+      <View style={flip({ flexDirection: "row-reverse", justifyContent: "space-between" })}>
         <Text style={{ color: T.text, fontSize: 14, fontWeight: "600" }}>{label}</Text>
         <Text style={{ color: c, fontSize: 14, fontWeight: "700" }}>{Math.round(ratio * 100)}%</Text>
       </View>
@@ -97,7 +99,7 @@ function ButtonBlock({ label, icon, color, onPress }) {
       onPress={onPress}
       disabled={!onPress}
       activeOpacity={0.7}
-      style={{
+      style={flip({
         flexDirection: "row-reverse",
         alignItems: "center",
         justifyContent: "center",
@@ -106,7 +108,7 @@ function ButtonBlock({ label, icon, color, onPress }) {
         borderRadius: T.radiusMd,
         backgroundColor: c,
         opacity: onPress ? 1 : 0.6,
-      }}
+      })}
     >
       {icon ? <Ionicons name={icon} size={18} color="#fff" /> : null}
       <Text style={{ color: "#fff", fontSize: 16, fontWeight: "700" }}>{label}</Text>
@@ -138,14 +140,14 @@ registerBlock("card", {
   group: "layout",
   label: "כרטיס",
   fields: [{ key: "title", label: "כותרת", type: "text" }],
-  create: () => ({ id: newBlockId(), type: "card", props: { title: "כרטיס חדש" }, children: [] }),
+  create: () => ({ id: newBlockId(), type: "card", props: { title: t("כרטיס חדש") }, children: [] }),
 });
 
 registerBlock("statCard", {
   component: StatCardBlock,
   group: "basic",
   label: "מספר",
-  describe: (b) => `${b.props?.label || "מספר"} · ${dataFieldLabel(String(b.props?.value || "").slice(1))}`,
+  describe: (b) => `${b.props?.label || t("מספר")} · ${dataFieldLabel(String(b.props?.value || "").slice(1))}`,
   fields: [
     { key: "label", label: "כותרת", type: "text" },
     { key: "value", label: "ערך", type: "data" },
@@ -156,7 +158,7 @@ registerBlock("statCard", {
   create: () => ({
     id: newBlockId(),
     type: "statCard",
-    props: { label: "נטו החודש", value: "=month.net", format: "currency", icon: "cash-outline", color: "accent" },
+    props: { label: t("נטו החודש"), value: "=month.net", format: "currency", icon: "cash-outline", color: "accent" },
   }),
 });
 
@@ -173,7 +175,7 @@ registerBlock("progress", {
   create: () => ({
     id: newBlockId(),
     type: "progress",
-    props: { label: "התקדמות ליעד", value: "=month.net", max: "=goal.target", color: "accent" },
+    props: { label: t("התקדמות ליעד"), value: "=month.net", max: "=goal.target", color: "accent" },
   }),
 });
 
@@ -181,7 +183,7 @@ registerBlock("button", {
   component: ButtonBlock,
   group: "basic",
   label: "כפתור",
-  describe: (b) => `כפתור · ${b.props?.label || ""}`,
+  describe: (b) => t("כפתור · {0}", b.props?.label || ""),
   fields: [
     { key: "label", label: "טקסט", type: "text" },
     { key: "@onPress", label: "מה קורה בלחיצה", type: "action" },
@@ -191,7 +193,7 @@ registerBlock("button", {
   create: () => ({
     id: newBlockId(),
     type: "button",
-    props: { label: "הוסף משמרת", icon: "add-circle-outline", color: "accent" },
+    props: { label: t("הוסף משמרת"), icon: "add-circle-outline", color: "accent" },
     onPress: { action: "openAddShift" },
   }),
 });

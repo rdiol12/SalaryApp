@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 /**
  * Home screen quick actions (long-press on the app icon) for the shift clock.
  *
@@ -38,11 +39,11 @@ export const buildShiftShortcuts = ({
   if (clockedIn) {
     const id = clockJobId || activeJobId || (jobs[0] && jobs[0].id) || null;
     const name = many ? jobName(jobs, id) : "";
-    const since = startTime ? `התחלת ב-${hhmm(startTime)}` : "";
+    const since = startTime ? t("התחלת ב-{0}", hhmm(startTime)) : "";
     return [
       {
         id: END_ACTION,
-        title: name ? `סיים משמרת · ${name}` : "סיים משמרת",
+        title: name ? t("סיים משמרת · {0}", name) : t("סיים משמרת"),
         subtitle: since || null,
         icon: "symbol:stop.circle.fill",
         params: paramsFor(END_ACTION, id),
@@ -55,7 +56,7 @@ export const buildShiftShortcuts = ({
     return [
       {
         id: START_ACTION,
-        title: "התחל משמרת",
+        title: t("התחל משמרת"),
         subtitle: null,
         icon: "symbol:play.circle.fill",
         params: paramsFor(START_ACTION, id),
@@ -71,7 +72,7 @@ export const buildShiftShortcuts = ({
 
   return ordered.map((job) => ({
     id: `${START_ACTION}:${job.id}`,
-    title: `התחל משמרת · ${job.name}`,
+    title: t("התחל משמרת · {0}", job.name),
     subtitle: null,
     icon: "symbol:play.circle.fill",
     params: paramsFor(START_ACTION, job.id),

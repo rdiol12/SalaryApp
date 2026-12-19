@@ -1,15 +1,16 @@
 import React from "react";
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   Platform,
 } from "react-native";
+import Text from "../../i18n/Text";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import * as Haptics from "expo-haptics";
 import { darkTheme as T, themedStyles } from "../../constants/theme.js";
 import { parseDateLocal } from "../../utils/shiftFilters.js";
+import { t as tr } from "../../i18n";
 
 /**
  * Time picker section for shift start and end times.
@@ -76,7 +77,7 @@ export default function TimePickerSection({
       <View style={styles.card}>
         <View style={styles.timeRow}>
           <View style={styles.timeInput}>
-            <Text style={styles.timeLabel}>זמן התחלה</Text>
+            <Text style={styles.timeLabel}>{tr("זמן התחלה")}</Text>
             <TouchableOpacity
               style={styles.timeSelect}
               onPress={() =>
@@ -88,7 +89,7 @@ export default function TimePickerSection({
             </TouchableOpacity>
           </View>
           <View style={styles.timeInput}>
-            <Text style={styles.timeLabel}>זמן סיום</Text>
+            <Text style={styles.timeLabel}>{tr("זמן סיום")}</Text>
             <TouchableOpacity
               style={styles.timeSelect}
               onPress={() => setShowPicker({ field: "endTime", visible: true })}
@@ -119,7 +120,7 @@ export default function TimePickerSection({
               onPress={() => setShowPicker({ field: null, visible: false })}
               activeOpacity={0.7}
             >
-              <Text style={styles.pickerDoneText}>סיום</Text>
+              <Text style={styles.pickerDoneText}>{tr("סיום")}</Text>
             </TouchableOpacity>
           )}
         </View>

@@ -1,5 +1,6 @@
 import { parseDateLocal } from "./shiftFilters.js";
 import { isRestDay } from "./holidays.js";
+import { t } from "../i18n";
 
 // Hebrew Type Constants
 export const TYPE_WORK = "עבודה";
@@ -120,7 +121,7 @@ export const mergeShifts = (existing, added) => {
   const hours =
     Number(existing?.totalHours || 0) + Number(added?.totalHours || 0);
   const span = `${added.startTime || "?"}-${added.endTime || "?"}`;
-  const note = `משמרת נוספת ${span} (${Number(added.totalHours || 0).toFixed(2)} ש')`;
+  const note = t("משמרת נוספת {0} ({1} ש')", span, Number(added.totalHours || 0).toFixed(2));
   const notes = [existing?.notes, added?.notes, note]
     .filter((n) => n && String(n).trim())
     .join("\n");

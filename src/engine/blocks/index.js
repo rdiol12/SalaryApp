@@ -9,9 +9,10 @@
  * exactly what the fixed screens drew before the engine.
  */
 import React from "react";
-import { View, Text, TouchableOpacity } from "react-native";
+import { View, TouchableOpacity } from "react-native";
+import Text from "../../i18n/Text";
 import { registerBlock } from "../registry.js";
-import { darkTheme as T } from "../../constants/theme.js";
+import { darkTheme as T, flip } from "../../constants/theme.js";
 import { formatDateLocal, parseDateLocal } from "../../utils/shiftFilters.js";
 import { isGlobalWorker, getStandardMonthlyHours } from "../../utils/employment.js";
 import CalendarView, { CALENDAR_SECTIONS } from "../../components/CalendarView.js";
@@ -20,6 +21,7 @@ import AdvancedStats, { MONTHLY_SECTIONS } from "../../components/AdvancedStats.
 import YearlyStats, { YEARLY_SECTIONS } from "../../components/YearlyStats.js";
 import MonthNavigator from "../../components/MonthNavigator.js";
 import { newBlockId } from "./basic.js";
+import { t } from "../../i18n";
 
 // ---------- Layout blocks ----------
 
@@ -41,7 +43,7 @@ function StackBlock({ children, ...props }) {
 // Each child gets an equal share of the width.
 function RowBlock({ children, ...props }) {
   return (
-    <View style={[{ flexDirection: "row-reverse", gap: 12 }, boxStyle(props)]}>
+    <View style={[flip({ flexDirection: "row-reverse", gap: 12 }), boxStyle(props)]}>
       {React.Children.map(children, (child) => (child ? <View style={{ flex: 1 }}>{child}</View> : null))}
     </View>
   );
@@ -56,12 +58,12 @@ const TEXT_SIZES = { small: 13, normal: 15, big: 20, title: 26 };
 function TextBlock({ text = "", size = 15, weight = "400", bold = false, secondary = false, onPress }) {
   const label = (
     <Text
-      style={{
+      style={flip({
         color: secondary ? T.textSecondary : T.text,
         fontSize: TEXT_SIZES[size] || Number(size) || 15,
         fontWeight: bold ? "700" : String(weight),
         textAlign: "right",
-      }}
+      })}
     >
       {text === undefined || text === null ? "" : String(text)}
     </Text>
@@ -88,7 +90,7 @@ registerBlock("text", {
   component: TextBlock,
   group: "basic",
   label: "טקסט",
-  describe: (b) => `טקסט · ${String(b.props?.text || "").slice(0, 24)}`,
+  describe: (b) => t("טקסט · {0}", String(b.props?.text || "").slice(0, 24)),
   fields: [
     { key: "text", label: "טקסט", type: "text" },
     {
@@ -105,7 +107,7 @@ registerBlock("text", {
     { key: "bold", label: "מודגש", type: "boolean" },
     { key: "secondary", label: "אפור", type: "boolean" },
   ],
-  create: () => ({ id: newBlockId(), type: "text", props: { text: "טקסט חדש", size: "normal" } }),
+  create: () => ({ id: newBlockId(), type: "text", props: { text: t("טקסט חדש"), size: "normal" } }),
 });
 
 // ---------- Screen blocks (the app's existing screens) ----------

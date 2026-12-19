@@ -1,16 +1,17 @@
 import React, { useState } from "react";
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   Platform,
 } from "react-native";
+import Text from "../i18n/Text";
 import MonthYearPicker from "./MonthYearPicker.js";
 import * as Haptics from "expo-haptics";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "../i18n/Ionicons";
 import { darkTheme as T, themedStyles } from "../constants/theme.js";
 import { formatMonthLabel } from "../utils/shiftFilters.js";
+import { t } from "../i18n";
 
 export default function MonthNavigator({ displayDate, onChangeMonth }) {
   const [showDatePicker, setShowDatePicker] = useState(false);
@@ -66,7 +67,7 @@ export default function MonthNavigator({ displayDate, onChangeMonth }) {
         >
           <Text style={styles.monthLabel}>{formatMonthLabel(month, year)}</Text>
           <Text style={styles.todayHint}>
-            {showDatePicker ? "בחר חודש" : "לחץ לבחירת חודש"}
+            {showDatePicker ? t("בחר חודש") : t("לחץ לבחירת חודש")}
           </Text>
         </TouchableOpacity>
 

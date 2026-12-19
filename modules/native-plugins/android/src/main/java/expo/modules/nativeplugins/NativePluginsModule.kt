@@ -27,7 +27,7 @@ class NativePluginsModule : Module() {
     Function("load") { path: String ->
       try {
         val plugin = open(path)
-        val info = plugin.javaClass.methods.firstOrNull { it.name == "info" && it.parameterCount == 0 }?.invoke(plugin) as String?
+        val info = plugin.javaClass.methods.firstOrNull { it.name == "info" && it.parameterTypes.isEmpty() }?.invoke(plugin) as String?
         mapOf("ok" to true, "info" to info)
       } catch (e: Throwable) {
         mapOf("ok" to false, "error" to (e.cause?.message ?: e.message ?: e.toString()))
@@ -38,6 +38,12 @@ class NativePluginsModule : Module() {
       val plugin = open(path)
       val m = plugin.javaClass.getMethod("call", String::class.java)
       (m.invoke(plugin, input) as String?) ?: "null"
+    }
+
+    /** The runtime bridge (JavaRuntime.kt): any Java class or method by name, with no compiling. */
+    AsyncFunction("runtime") { json: String ->
+      val ctx = appContext.reactContext
+      JavaRuntime.handle(json, ctx, appContext.currentActivity)
     }
   }
 

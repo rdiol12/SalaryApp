@@ -965,6 +965,22 @@ function AppDetail({ draft, setDraft, dirty, onSave, onDelete, onOpen, onEditScr
               trackColor={{ true: T.accent }}
             />
           }
+        />
+        <Row
+          icon="hardware-chip-outline"
+          label={t("גישה ישירה לטלפון")}
+          sub={
+            draft.permissions?.native === true
+              ? t("מותר: objc / java קוראים לקוד של הטלפון")
+              : t("כבוי. האפליקציה תשאל אם היא צריכה. רק לאפליקציות שסומכים עליהן.")
+          }
+          right={
+            <Switch
+              value={draft.permissions?.native === true}
+              onValueChange={(v) => setDraft({ ...draft, permissions: { ...(draft.permissions || {}), native: v } })}
+              trackColor={{ true: T.accent }}
+            />
+          }
           last
         />
       </View>

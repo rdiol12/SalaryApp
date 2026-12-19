@@ -36,7 +36,7 @@ export function cleanFetchRequest(args = {}) {
 }
 
 /**
- * Answers one request. ctx: { appId, allowInternet: () => Promise<boolean> }.
+ * Answers one request. ctx: { appId, allowInternet, allowNative: () => Promise<boolean> }.
  * Resolves with a plain value; rejects with an Error the app's code sees.
  */
 export async function handleAppRequest(kind, args = {}, ctx = {}) {
@@ -136,6 +136,14 @@ export async function handleAppRequest(kind, args = {}, ctx = {}) {
       // A compiled plugin (Swift / Kotlin) loaded while SalaryApp runs.
       const { callPlugin } = require("./native/pluginStore.js");
       return callPlugin(String(args.name || ""), args.input ?? null);
+    }
+    case "runtime": {
+      // iPhone / Android classes and methods by name, with nothing compiled.
+      // Only for apps the user allowed (asked once, like the internet).
+      const { cleanRuntimeRequest, runRuntime, runtimeLang } = require("./native/runtime.js");
+      cleanRuntimeRequest(args, runtimeLang());
+      if (!(await ctx.allowNative?.())) throw new Error(t("לאפליקציה הזו אין גישה ישירה לטלפון"));
+      return runRuntime(args, ctx.appId);
     }
     case "native": {
       // A native package compiled into this build (see engine/native).

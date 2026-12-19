@@ -58,6 +58,16 @@ public class NativePluginsModule: Module {
       let out = input.withCString { l.call($0) }
       return self.take(out, free: l.free) ?? "null"
     }
+
+    /// The runtime bridge (SARuntime.m): any Objective-C class or method by
+    /// name, with no compiling. JSON text in and out.
+    AsyncFunction("runtime") { (json: String) -> String in
+      guard let cls: AnyClass = NSClassFromString("SARuntime") else {
+        return #"{"ok":false,"error":"The runtime bridge is missing from this build"}"#
+      }
+      let out = (cls as AnyObject).perform(NSSelectorFromString("handle:"), with: json)?.takeUnretainedValue() as? String
+      return out ?? #"{"ok":false,"error":"No answer"}"#
+    }
   }
 
   private func take(_ ptr: UnsafePointer<CChar>?, free: FreeFn?) -> String? {

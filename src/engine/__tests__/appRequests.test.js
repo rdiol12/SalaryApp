@@ -1,5 +1,6 @@
 jest.mock("react-native", () => ({ Platform: { OS: "ios" }, Appearance: { setColorScheme() {} }, StyleSheet: { flatten: (s) => s } }));
 jest.mock("../miniAppFiles.js", () => ({ keepImage: async (id, uri) => uri }));
+jest.mock("expo-modules-core", () => ({ requireOptionalNativeModule: () => null }));
 
 const { cleanFetchRequest, handleAppRequest } = require("../appRequests.js");
 
@@ -36,5 +37,54 @@ describe("internet requests", () => {
 
   test("unknown requests are refused", async () => {
     await expect(handleAppRequest("launchMissiles", {}, {})).rejects.toThrow();
+  });
+});
+
+describe("the phone's own classes (objc / java)", () => {
+  const { cleanRuntimeRequest } = require("../native/runtime.js");
+
+  test("requests are checked and cleaned", () => {
+    expect(cleanRuntimeRequest({ lang: "objc", op: "call", target: { class: "UIDevice", extra: 1 }, name: "currentDevice" }, "objc")).toEqual({
+      op: "call",
+      target: { class: "UIDevice" },
+      selector: "currentDevice",
+      args: [],
+    });
+    expect(cleanRuntimeRequest({ lang: "java", op: "call", target: { ref: "o2" }, name: "setTorchMode", args: ["0", true], main: true }, "java")).toEqual({
+      op: "call",
+      target: { ref: "o2" },
+      method: "setTorchMode",
+      args: ["0", true],
+      main: true,
+    });
+    expect(cleanRuntimeRequest({ lang: "objc", op: "new", class: "UIImpactFeedbackGenerator", init: "initWithStyle:", args: [2] }, "objc")).toEqual({
+      op: "new",
+      class: "UIImpactFeedbackGenerator",
+      init: "initWithStyle:",
+      args: [2],
+    });
+    // The wrong phone, unknown ops, missing targets.
+    expect(() => cleanRuntimeRequest({ lang: "java", op: "call", target: { class: "x" }, name: "y" }, "objc")).toThrow();
+    expect(() => cleanRuntimeRequest({ lang: "objc", op: "eval" }, "objc")).toThrow();
+    expect(() => cleanRuntimeRequest({ lang: "objc", op: "call", name: "x" }, "objc")).toThrow();
+    expect(() => cleanRuntimeRequest({ lang: "objc", op: "context" }, "objc")).toThrow();
+    expect(() => cleanRuntimeRequest({ lang: "objc", op: "call", target: { file: "/etc" }, name: "x" }, "objc")).toThrow();
+  });
+
+  test("an app that isn't allowed never reaches the native side", async () => {
+    let asked = 0;
+    await expect(
+      handleAppRequest("runtime", { lang: "objc", op: "call", target: { class: "UIDevice" }, name: "currentDevice" }, { allowNative: async () => { asked++; return false; } }),
+    ).rejects.toThrow();
+    expect(asked).toBe(1);
+    // A bad request fails before asking the user.
+    await expect(handleAppRequest("runtime", { lang: "objc", op: "nope" }, { allowNative: async () => { asked++; return true; } })).rejects.toThrow();
+    expect(asked).toBe(1);
+  });
+
+  test("an older build says it needs a new version", async () => {
+    await expect(
+      handleAppRequest("runtime", { lang: "objc", op: "call", target: { class: "UIDevice" }, name: "currentDevice" }, { allowNative: async () => true }),
+    ).rejects.toThrow(/גרסה חדשה|new version/);
   });
 });

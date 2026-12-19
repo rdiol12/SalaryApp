@@ -14,8 +14,19 @@ import useYearlyStats from "../hooks/useYearlyStats.js";
 import { generateMonthlyReport, shareText } from "../utils/exportUtils.js";
 import { darkTheme as T, themedStyles } from "../constants/theme.js";
 import TaxRefundEstimate from "./insights/TaxRefundEstimate.js";
+import { orderSections } from "../engine/sections.js";
 
-export default function YearlyStats({ shifts, config, calculateEarned, fullConfig, shiftsByJob }) {
+/** The yearly screen's cards, in their default order. */
+export const YEARLY_SECTIONS = [
+  { id: "year", label: "בחירת שנה" },
+  { id: "total", label: "סיכום שנתי" },
+  { id: "taxRefund", label: "הערכת החזר מס" },
+  { id: "netByMonth", label: "נטו לפי חודש" },
+  { id: "monthDetails", label: "פירוט חודשי" },
+];
+const SECTION_IDS = YEARLY_SECTIONS.map((s) => s.id);
+
+export default function YearlyStats({ shifts, config, calculateEarned, fullConfig, shiftsByJob, sections }) {
   const insets = useSafeAreaInsets();
   const bottomPad = (Platform.OS === "ios" ? insets.bottom || 20 : 20) + 68;
   const now = new Date();
@@ -30,8 +41,10 @@ export default function YearlyStats({ shifts, config, calculateEarned, fullConfi
 
   const maxNet = Math.max(...monthlySummaries.map((s) => s.net), 1);
 
-  return (
-    <ScrollView style={styles.container} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: bottomPad }}>
+  // Each card is a section the UI engine can reorder or hide
+  // (sections prop: { order, hidden }).
+  const sectionViews = {
+    year: (
       <GlassSurface
         style={styles.yearSelectorGlass}
       >
@@ -51,7 +64,8 @@ export default function YearlyStats({ shifts, config, calculateEarned, fullConfi
           </TouchableOpacity>
         </View>
       </GlassSurface>
-
+    ),
+    total: (
       <GlassSurface
         style={styles.totalCardGlass}
       >
@@ -96,9 +110,11 @@ export default function YearlyStats({ shifts, config, calculateEarned, fullConfi
           )}
         </View>
       </GlassSurface>
-
+    ),
+    taxRefund: (
       <TaxRefundEstimate fullConfig={fullConfig} shiftsByJob={shiftsByJob} year={selectedYear} />
-
+    ),
+    netByMonth: (
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
           <Ionicons
@@ -152,7 +168,8 @@ export default function YearlyStats({ shifts, config, calculateEarned, fullConfi
             );
           })}
       </View>
-
+    ),
+    monthDetails: (
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
           <Ionicons name="list-outline" size={16} color={T.textSecondary} />
@@ -214,6 +231,14 @@ export default function YearlyStats({ shifts, config, calculateEarned, fullConfi
           </View>
         )}
       </View>
+    ),
+  };
+
+  return (
+    <ScrollView style={styles.container} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: bottomPad }}>
+      {orderSections(SECTION_IDS, sections).map((id) => (
+        <React.Fragment key={id}>{sectionViews[id]}</React.Fragment>
+      ))}
 
       <View style={{ height: 40 }} />
     </ScrollView>

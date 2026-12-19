@@ -24,6 +24,16 @@ import {
 } from "../utils/shiftColors.js";
 import WeekSummaryCard from "./calendar/WeekSummaryCard.js";
 import ShiftDetailCard from "./calendar/ShiftDetailCard.js";
+import { orderSections } from "../engine/sections.js";
+
+/** The calendar screen's cards, in their default order. */
+export const CALENDAR_SECTIONS = [
+  { id: "calendar", label: "לוח החודש" },
+  { id: "legend", label: "מקרא צבעים" },
+  { id: "shiftDetail", label: "פרטי המשמרת שנבחרה" },
+  { id: "week", label: "סיכום שבועי" },
+];
+const SECTION_IDS = CALENDAR_SECTIONS.map((s) => s.id);
 
 const MONTHS_HEB = [
   "ינואר","פברואר","מרץ","אפריל","מאי","יוני",
@@ -40,6 +50,7 @@ export default function CalendarView({
   calculateEarned,
   onDeleteShift,
   monthPanRef,
+  sections,
 }) {
   const [showMonthPicker, setShowMonthPicker] = useState(false);
   // Highlight the days of the salary month being viewed (with an
@@ -156,12 +167,10 @@ export default function CalendarView({
   const shift = selectedDate ? shifts[selectedDate] : null;
   const earned = shift ? Math.round(calculateEarned(selectedDate, shift)) : 0;
 
-  return (
-    <ScrollView
-      style={styles.container}
-      showsVerticalScrollIndicator={false}
-      contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomPad }]}
-    >
+  // Each card is a section the UI engine can reorder or hide
+  // (sections prop: { order, hidden }).
+  const sectionViews = {
+    calendar: (
       <PanGestureHandler
         ref={monthPanRef}
         onHandlerStateChange={handlePan}
@@ -208,7 +217,8 @@ export default function CalendarView({
           />
         </Animated.View>
       </PanGestureHandler>
-
+    ),
+    legend: (
       <View style={styles.legend}>
         <LegendItem color={T.orange} label="נוספות" />
         <LegendItem color={T.purple} label="שבת" />
@@ -218,7 +228,8 @@ export default function CalendarView({
           <LegendItem key={p.color} color={p.color} label={p.label} />
         ))}
       </View>
-
+    ),
+    shiftDetail: (
       <ShiftDetailCard
         shift={shift}
         selectedDate={selectedDate}
@@ -227,13 +238,26 @@ export default function CalendarView({
         onDayPress={onDayPress}
         onDeleteShift={onDeleteShift}
       />
-
+    ),
+    week: (
       <WeekSummaryCard
         selectedDate={selectedDate}
         shifts={shifts}
         config={config}
         calculateEarned={calculateEarned}
       />
+    ),
+  };
+
+  return (
+    <ScrollView
+      style={styles.container}
+      showsVerticalScrollIndicator={false}
+      contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomPad }]}
+    >
+      {orderSections(SECTION_IDS, sections).map((id) => (
+        <React.Fragment key={id}>{sectionViews[id]}</React.Fragment>
+      ))}
 
       <MonthYearPicker
         visible={showMonthPicker}

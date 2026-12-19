@@ -1,31 +1,20 @@
-import { useEffect, useState } from "react";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useMemo } from "react";
 import "./blocks/index.js";
 import { isKnownBlockType } from "./registry.js";
-import { DEFAULT_LAYOUT, LAYOUT_KEY, validateLayout } from "./layout.js";
+import { DEFAULT_LAYOUT, validateLayout } from "./layout.js";
 
 /**
- * The layout the app draws: the user's saved one when there is one and it
- * is usable, otherwise the default. Starts with the default, so the app
- * never waits on it.
+ * The layout the app draws: the user's own (config.uiLayout) when there is
+ * one and it is usable, otherwise the default.
+ *
+ * The user's layout lives in the person-level config, so it is saved with
+ * the other settings and travels in backups and restores.
  */
-export default function useLayout() {
-  const [layout, setLayout] = useState(DEFAULT_LAYOUT);
-
-  useEffect(() => {
-    let cancelled = false;
-    AsyncStorage.getItem(LAYOUT_KEY)
-      .then((raw) => {
-        if (cancelled || !raw) return;
-        const { layout: usable, problems } = validateLayout(JSON.parse(raw), isKnownBlockType);
-        if (problems.length) console.warn("[engine] layout problems:", problems);
-        setLayout(usable);
-      })
-      .catch((e) => console.warn("[engine] could not load layout", e));
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  return layout;
+export default function useLayout(savedLayout) {
+  return useMemo(() => {
+    if (!savedLayout) return DEFAULT_LAYOUT;
+    const { layout, problems } = validateLayout(savedLayout, isKnownBlockType);
+    if (problems.length) console.warn("[engine] layout problems:", problems);
+    return layout;
+  }, [savedLayout]);
 }

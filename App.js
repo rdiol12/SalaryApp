@@ -76,6 +76,7 @@ import { visibleTabPages } from "./src/engine/layout.js";
 import { buildDataContext } from "./src/engine/dataContext.js";
 import { createActionRunner } from "./src/engine/actions.js";
 import { EngineContext, PageView } from "./src/engine/Renderer.js";
+import LayoutEditor from "./src/engine/LayoutEditor.js";
 
 /** Time in the background after which the app lock asks again. */
 const LOCK_AFTER_MS = 60 * 1000;
@@ -146,7 +147,8 @@ export default function App() {
 
   // Pages, tab order and each page's blocks come from the UI engine's
   // layout (src/engine). Page ids are the view modes.
-  const layout = useLayout();
+  const layout = useLayout(fullConfig.uiLayout);
+  const [layoutEditorOpen, setLayoutEditorOpen] = useState(false);
   const [viewMode, setViewMode] = useState(config.defaultView || "calendar");
   // Monthly screen: show every job together instead of the selected one.
   const [allJobsView, setAllJobsView] = useState(false);
@@ -703,8 +705,30 @@ export default function App() {
                       },
                     ],
                   );
+                } else if (type === "editLayout") {
+                  setLayoutEditorOpen(true);
                 } else if (type === "info") {
                   setModals((m) => ({ ...m, about: true }));
+                }
+              }}
+            />
+            <LayoutEditor
+              visible={layoutEditorOpen}
+              onClose={() => setLayoutEditorOpen(false)}
+              layout={layout}
+              currentPageId={viewMode}
+              enabledModules={config.enabledModules}
+              onChangeLayout={(next) => saveFullConfig({ ...fullConfig, uiLayout: next })}
+              onResetAll={() => {
+                const { uiLayout, ...rest } = fullConfig;
+                saveFullConfig(rest);
+              }}
+              onToggleTab={(pageId, shown) => {
+                const modules = { ...(fullConfig.enabledModules || {}), [pageId]: shown };
+                saveFullConfig({ ...fullConfig, enabledModules: modules });
+                if (!shown && pageId === viewMode) {
+                  const next = layout.tabs.find((id) => id !== pageId && modules[id] !== false);
+                  if (next) setViewMode(next);
                 }
               }}
             />

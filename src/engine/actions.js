@@ -21,6 +21,10 @@ export const ACTION_NAMES = [
   "setMonth", // { date } — any day in the month, "YYYY-MM-DD"
   "backup",
   "openUrl", // { url }
+  // Changes to data, used by user scripts (and available to blocks).
+  "saveShift", // { date: "YYYY-MM-DD", shift: { type, startTime, endTime, totalHours, ... } }
+  "deleteShift", // { date }
+  "setSettings", // { values: { key: value, ... } } — the active job's settings
 ];
 
 export function createActionRunner(handlers = {}, { warn = console.warn } = {}) {

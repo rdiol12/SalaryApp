@@ -14,10 +14,14 @@
  * When both minimums are set, today's target is the larger of the two, so
  * that working it every day meets both. Today's own shift is not counted as
  * already worked, because the clock replaces it when the shift ends.
+ *
+ * Vacation and sick days count toward the contract as work days: their
+ * hours are counted as worked, also when logged ahead (planned vacation),
+ * and a work day taken as vacation or sick is not a day left to work.
  */
 import { parseDateLocal, formatDateLocal } from "./shiftFilters.js";
 import { getSalaryMonthOf, getSalaryCycleRange } from "./salaryCycle.js";
-import { getContractMinimums, isWorkShift } from "./workHours.js";
+import { getContractMinimums, contractHoursOf, isLeaveShift } from "./workHours.js";
 import { isGlobalWorker } from "./employment.js";
 
 // Israel's usual work week: Sunday to Thursday.
@@ -52,15 +56,32 @@ export const countWorkDays = (workDays, from, to, countFrom = false) => {
   return n;
 };
 
-// Work hours of shifts dated from `from` to `to` (inclusive), YYYY-MM-DD keys.
-const hoursBetween = (shifts, from, to) => {
+const datesBetween = (shifts, from, to) => {
   const a = formatDateLocal(from);
   const b = formatDateLocal(to);
-  return Object.keys(shifts || {})
-    .filter((date) => date >= a && date <= b)
-    .map((date) => shifts[date])
-    .filter(isWorkShift)
-    .reduce((sum, s) => sum + Number(s.totalHours || 0), 0);
+  return Object.keys(shifts || {}).filter((date) => date >= a && date <= b);
+};
+
+// Contract hours (work, vacation, sick) of shifts dated from `from` to `to`
+// (inclusive), YYYY-MM-DD keys.
+const hoursBetween = (shifts, from, to) =>
+  datesBetween(shifts, from, to).reduce((sum, date) => sum + contractHoursOf(shifts[date]), 0);
+
+/**
+ * Vacation and sick days from `from` to `to` logged ahead: their hours, and
+ * how many of them fall on a work day (counted in daysLeft otherwise).
+ * `from` (today) is skipped when the worker is on shift today.
+ */
+const leaveAhead = (shifts, workDays, from, to, working) => {
+  let hours = 0;
+  let workDaysTaken = 0;
+  const today = formatDateLocal(from);
+  datesBetween(shifts, from, to).forEach((date) => {
+    if (!isLeaveShift(shifts[date]) || (working && date === today)) return;
+    hours += contractHoursOf(shifts[date]);
+    if (workDays.includes(parseDateLocal(date).getDay())) workDaysTaken += 1;
+  });
+  return { hours, workDaysTaken };
 };
 
 const part = (minimum, workedBefore, daysLeft) => {
@@ -99,10 +120,11 @@ export const computeDailyTarget = (config, shifts, today = new Date(), { working
   if (mins.monthly) {
     const { month, year } = getSalaryMonthOf(config, day);
     const { start, end } = getSalaryCycleRange(config, month, year);
+    const leave = leaveAhead(shifts, workDays, day, end, working);
     monthly = part(
       mins.monthly,
-      hoursBetween(shifts, start, yesterday),
-      countWorkDays(workDays, day, end, countToday),
+      hoursBetween(shifts, start, yesterday) + leave.hours,
+      Math.max(0, countWorkDays(workDays, day, end, countToday) - leave.workDaysTaken),
     );
     monthly.cycleEnd = formatDateLocal(end);
   }
@@ -111,10 +133,11 @@ export const computeDailyTarget = (config, shifts, today = new Date(), { working
   if (mins.weekly) {
     const weekStart = addDays(day, -day.getDay());
     const weekEnd = addDays(weekStart, 6);
+    const leave = leaveAhead(shifts, workDays, day, weekEnd, working);
     weekly = part(
       mins.weekly,
-      hoursBetween(shifts, weekStart, yesterday),
-      countWorkDays(workDays, day, weekEnd, countToday),
+      hoursBetween(shifts, weekStart, yesterday) + leave.hours,
+      Math.max(0, countWorkDays(workDays, day, weekEnd, countToday) - leave.workDaysTaken),
     );
   }
 

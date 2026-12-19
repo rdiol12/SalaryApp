@@ -20,6 +20,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { darkTheme as T, themedStyles, getThemeName } from "../constants/theme.js";
 import { getShiftCustomColor } from "../utils/shiftColors.js";
 import { parseDateLocal } from "../utils/shiftFilters.js";
+import { sumContractHours } from "../utils/workHours.js";
 
 /** Delete button behind a row; slides in with the swipe. */
 function DeleteAction({ dragX, onPress }) {
@@ -62,9 +63,8 @@ export default function ListView({
 }) {
   // Global (monthly salary) job: pay does not depend on the day, so only
   // hours are shown, with the month total against the standard hours.
-  const monthHours = monthlyShifts
-    .filter((s) => s.type === "עבודה" || s.type === "שבת")
-    .reduce((sum, s) => sum + Number(s.totalHours || 0), 0);
+  // Vacation and sick days count toward the contract as work days.
+  const monthHours = sumContractHours(monthlyShifts);
   const insets = useSafeAreaInsets();
   const bottomPad = (Platform.OS === "ios" ? insets.bottom || 20 : 20) + 68;
   const renderRightActions = (progress, dragX, date) => (

@@ -14,7 +14,7 @@ import { BlurView } from "expo-blur";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { darkTheme as T, themedStyles } from "../constants/theme.js";
+import { darkTheme as T, themedStyles, getThemeName } from "../constants/theme.js";
 import { formatDateLocal } from "../utils/shiftFilters.js";
 import { isDateInSalaryMonth } from "../utils/salaryCycle.js";
 import { getOvertimeTiers, getTypeColor } from "../utils/overtimeUtils.js";
@@ -170,7 +170,9 @@ export default function CalendarView({
       >
         <Animated.View entering={FadeInDown.duration(180)} style={styles.card}>
           <Calendar
-            key={displayDate ? formatDateLocal(new Date(displayDate.getFullYear(), displayDate.getMonth(), 1)) : "default"}
+            // The calendar keeps its theme from the first draw: remount it on a
+            // new month and on a light/dark switch.
+            key={`${getThemeName()}-${displayDate ? formatDateLocal(new Date(displayDate.getFullYear(), displayDate.getMonth(), 1)) : "default"}`}
             current={displayDate ? formatDateLocal(displayDate) : undefined}
             enableSwipeMonths={false}
             dayComponent={renderDay}

@@ -52,6 +52,7 @@ export default function SettingsModal({
   onRestore,
   backupPayload,
   initialSection,
+  onThemeChange,
 }) {
   const sheet = useModalSheet(visible, onClose);
   // Opened from a side menu shortcut: scroll to that part once it is laid out.
@@ -83,12 +84,17 @@ export default function SettingsModal({
   const [localFull, setLocalFull] = useState(fullConfig);
   const [editingJobId, setEditingJobId] = useState(fullConfig.activeJobId);
 
+  // Start from the saved config each time the sheet opens. Not when the
+  // saved config changes while open: picking a theme saves it at once, and
+  // that must not wipe the other edits not saved yet.
+  const latestFull = useRef(fullConfig);
+  latestFull.current = fullConfig;
   useEffect(() => {
     if (visible) {
-      setLocalFull(fullConfig);
-      setEditingJobId(fullConfig.activeJobId);
+      setLocalFull(latestFull.current);
+      setEditingJobId(latestFull.current.activeJobId);
     }
-  }, [visible, fullConfig]);
+  }, [visible]);
 
   const jobs = getJobs(localFull);
   const editingJob = getJob(localFull, editingJobId);
@@ -470,7 +476,11 @@ export default function SettingsModal({
             <GroupLabel title="תצוגה" />
             <SettingsModules
               config={localConfig}
-              onChange={handleConfigChange}
+              onChange={(field, value) => {
+                handleConfigChange(field, value);
+                // The theme switches as soon as it is picked.
+                if (field === "themeMode") onThemeChange?.(value);
+              }}
             />
             <SettingsShiftColors
               config={localConfig}

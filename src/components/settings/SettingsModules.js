@@ -75,7 +75,7 @@ export default function SettingsModules({ config, onChange }) {
           })}
         </View>
         <Text style={styles.hint}>
-          "לפי הטלפון" עובר לכהה כשהטלפון במצב כהה. השינוי חל אחרי שמירה.
+          "לפי הטלפון" עובר לכהה כשהטלפון במצב כהה.
         </Text>
       </View>
 

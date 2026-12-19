@@ -121,8 +121,9 @@ export default function App() {
   } = useShifts(config, fullConfig);
 
   // Light / dark colors: the user's choice, or the phone's for "system".
-  // The palette is switched here, before any child draws, and the app tree
-  // below is keyed by it so every screen redraws with the new colors.
+  // The palette is switched here, before any child draws; App re-renders
+  // its whole tree when it changes, so every screen (and an open sheet,
+  // with its unsaved edits) redraws with the new colors right away.
   const systemScheme = useColorScheme();
   const themeMode = fullConfig.themeMode || "system";
   const themeName = resolveThemeName(themeMode, systemScheme);
@@ -463,7 +464,7 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <GestureHandlerRootView key={themeName} style={styles.root}>
+      <GestureHandlerRootView style={styles.root}>
         <BottomSheetModalProvider>
           {/* Not flattened away (Android), so the floating tab bar's zIndex
               stays inside this view and the bottom sheets draw above it. */}
@@ -604,6 +605,10 @@ export default function App() {
               onSaveShift={onSaveShift}
               onDuplicateShift={onDuplicateShift}
               onRestore={handleRestore}
+              onThemeChange={(mode) =>
+                // Applied and stored as soon as it is picked, not on save.
+                saveFullConfig({ ...fullConfig, themeMode: mode })
+              }
               onSaveConfig={(newC) => {
                 handleSaveFullConfig(newC);
                 setModals((prev) => ({ ...prev, settings: false }));

@@ -312,6 +312,130 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
         postMessage({ type: "request", rid: rid, kind: kind, args: plain(args) || {} });
       });
     }
+    // The phone's own classes, with nothing compiled (asked through the app,
+    // which asks the user once): objc.UIDevice.currentDevice() on iPhone,
+    // java.cls("android.os.Build").get("MODEL") on Android. Every call is
+    // async. Objects come back as handles you can call again.
+    function makeBridge(lang) {
+      function enc(v) {
+        if (v && v.__isHandle) return { __ref: v.__ref };
+        if (v && v.__isClass) return { __class: v.__name };
+        if (v instanceof Date) return { __date: v.getTime() };
+        if (Array.isArray(v)) return v.map(enc);
+        if (v && typeof v === "object") {
+          var o = {};
+          for (var k in v) if (Object.prototype.hasOwnProperty.call(v, k)) o[k] = enc(v[k]);
+          return o;
+        }
+        return v === undefined ? null : v;
+      }
+      function dec(v) {
+        if (v && typeof v === "object") {
+          if (typeof v.__ref === "string") return handle(v);
+          if (typeof v.__class === "string") return cls(v.__class);
+          if (typeof v.__date === "number") return new Date(v.__date);
+          if (Array.isArray(v)) return v.map(dec);
+          var o = {};
+          for (var k in v) o[k] = dec(v[k]);
+          return o;
+        }
+        return v;
+      }
+      function ask(op, req) {
+        req.lang = lang;
+        req.op = op;
+        return request("runtime", req).then(dec);
+      }
+      // Objective-C: a JS name to a selector, like PyObjC: underscores are
+      // colons (setTorchModeOnWithLevel_error_), and one argument adds one.
+      function selector(name, n) {
+        if (lang !== "objc") return name;
+        if (name.indexOf(":") >= 0) return name;
+        if (name.indexOf("_") >= 0) return name.split("_").join(":");
+        return n > 0 ? name + ":" : name;
+      }
+      var SKIP = { then: 1, toJSON: 1, constructor: 1, $$typeof: 1, valueOf: 1, inspect: 1, nodeType: 1, "@@__IMMUTABLE_ITERABLE__@@": 1, _reactFragment: 1 };
+      // x.ui.method(...) runs on the main (UI) thread; on iPhone every call already does.
+      function callable(base, target, main) {
+        return new Proxy(base, {
+          get: function (t, p) {
+            if (p in t) return t[p];
+            if (typeof p !== "string" || SKIP[p]) return undefined;
+            if (p === "ui" && !main) return callable({}, target, true);
+            return function () {
+              var args = Array.prototype.slice.call(arguments);
+              var req = { target: target, name: selector(p, args.length), args: enc(args) };
+              if (main) req.main = true;
+              return ask("call", req);
+            };
+          },
+        });
+      }
+      function handle(info) {
+        var target = { ref: info.__ref };
+        var base = {
+          __isHandle: true,
+          __ref: info.__ref,
+          className: info["class"],
+          description: info.description,
+          call: function (name) { var args = Array.prototype.slice.call(arguments, 1); return ask("call", { target: target, name: name, args: enc(args) }); },
+          get: function (key) { return ask("get", { target: target, key: String(key) }); },
+          set: function (key, value) { return ask("set", { target: target, key: String(key), value: enc(value) }); },
+          release: function () { return ask("release", { refs: [info.__ref] }); },
+          methods: function () { return ask("methods", { "class": info["class"] }); },
+          toString: function () { return "[" + info["class"] + " " + (info.description || "") + "]"; },
+        };
+        return callable(base, target);
+      }
+      var classes = {};
+      function cls(name) {
+        name = String(name);
+        if (classes[name]) return classes[name];
+        var target = { "class": name };
+        var base = {
+          __isClass: true,
+          __name: name,
+          className: name,
+          call: function (m) { var args = Array.prototype.slice.call(arguments, 1); return ask("call", { target: target, name: m, args: enc(args) }); },
+          // A new object: objc: new() or new("initWithStyle:", 2); java: new(...constructorArgs).
+          "new": function () {
+            var args = Array.prototype.slice.call(arguments);
+            if (lang === "objc") {
+              var init = args.length && typeof args[0] === "string" && args[0].indexOf("init") === 0 ? args.shift() : "init";
+              return ask("new", { "class": name, init: selector(init, args.length), args: enc(args) });
+            }
+            return ask("new", { "class": name, args: enc(args) });
+          },
+          get: function (key) { return ask("get", { target: target, key: String(key) }); },
+          set: function (key, value) { return ask("set", { target: target, key: String(key), value: enc(value) }); },
+          methods: function () { return ask("methods", { "class": name }); },
+          exists: function () { return ask("exists", { "class": name }); },
+          toString: function () { return "[class " + name + "]"; },
+        };
+        classes[name] = callable(base, target);
+        return classes[name];
+      }
+      var root = {
+        cls: cls,
+        lang: lang,
+        available: function () { return api0.os === (lang === "objc" ? "ios" : "android"); },
+        releaseAll: function () { return ask("releaseAll", {}); },
+      };
+      if (lang === "objc") root.symbol = function (name) { return ask("symbol", { name: String(name) }); };
+      if (lang === "java") {
+        root.context = function () { return ask("context", {}); };
+        root.activity = function () { return ask("activity", {}); };
+      }
+      // objc.UIDevice is objc.cls("UIDevice").
+      return new Proxy(root, {
+        get: function (t, p) {
+          if (p in t) return t[p];
+          if (typeof p !== "string" || SKIP[p]) return undefined;
+          return cls(p);
+        },
+      });
+    }
+    var api0 = { os: "" };
     function makeApi(h) {
       var pending = [];
       function flush() {
@@ -363,6 +487,9 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
         },
         // A compiled plugin (Swift / Kotlin) loaded without a new build: api.plugin("name", input).
         plugin: function (name, input) { return request("plugin", { name: String(name), input: input === undefined ? null : input }); },
+        // The phone's own classes by name (see makeBridge).
+        objc: makeBridge("objc"),
+        java: makeBridge("java"),
         // A native package compiled into this build: pkg.path(...args), answered by the app.
         native: function (pkg, path, args) { return request("native", { pkg: String(pkg), path: String(path), args: args || [] }); },
         // Heavy work, away from the screen: fn runs in its own worker with
@@ -393,6 +520,7 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
       }
       try {
         if (m.type === "start") {
+          api0.os = String(m.os || "");
           if (self.__installLang) self.__installLang("jsx");
           // fetch() works as on the web, through api.fetch (with permission).
           self.fetch = function (url, o) { return session && session.api ? session.api.fetch(url, o) : Promise.reject(new Error("no app")); };

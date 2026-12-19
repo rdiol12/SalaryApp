@@ -457,6 +457,89 @@ ping(1, "a"); Sensors.read();`, { native });
     const reqs = out.filter((m) => m.type === "request" && m.kind === "native").map((m) => m.args);
     expect(reqs).toEqual([{ pkg: "fake-maps", path: "ping", args: [1, "a"] }, { pkg: "fake-maps", path: "Sensors.read", args: [] }]);
   });
+  test("objc / java: the phone's classes by name, with handles", async () => {
+    start(
+      `import { useEffect, useState } from "react";
+import { Text } from "react-native";
+import { objc } from "salaryapp";
+export default function App() {
+  const [v, setV] = useState("…");
+  useEffect(() => {
+    (async () => {
+      const dev = await objc.UIDevice.currentDevice();
+      await dev.setBatteryMonitoringEnabled(true);
+      const level = await dev.batteryLevel();
+      const torch = await objc.AVCaptureDevice.defaultDeviceWithMediaType_("vide");
+      await torch.setTorchModeOnWithLevel_error_(0.5, null);
+      const g = await objc.UIImpactFeedbackGenerator.new("initWithStyle", 2);
+      await g.impactOccurred();
+      setV(dev.className + " " + level + " " + g.className + " " + String(objc.then) + " " + String(dev.then));
+    })().catch((e) => setV("error " + e.message));
+  }, []);
+  return <Text testID="v">{v}</Text>;
+}`,
+      { os: "ios" },
+    );
+    const answers = [
+      { __ref: "o1", class: "UIDevice", description: "<UIDevice>" },
+      null,
+      0.75,
+      { __ref: "o2", class: "AVCaptureDevice", description: "Back Camera" },
+      true,
+      { __ref: "o3", class: "UIImpactFeedbackGenerator", description: "" },
+      null,
+    ];
+    for (const a of answers) {
+      await wait(20);
+      const req = [...out].reverse().find((m) => m.type === "request" && m.kind === "runtime" && !m.answered);
+      req.answered = true;
+      send({ type: "response", rid: req.rid, ok: true, value: a });
+    }
+    await wait();
+    const reqs = out.filter((m) => m.type === "request" && m.kind === "runtime").map((m) => m.args);
+    expect(reqs).toEqual([
+      { lang: "objc", op: "call", target: { class: "UIDevice" }, name: "currentDevice", args: [] },
+      { lang: "objc", op: "call", target: { ref: "o1" }, name: "setBatteryMonitoringEnabled:", args: [true] },
+      { lang: "objc", op: "call", target: { ref: "o1" }, name: "batteryLevel", args: [] },
+      { lang: "objc", op: "call", target: { class: "AVCaptureDevice" }, name: "defaultDeviceWithMediaType:", args: ["vide"] },
+      { lang: "objc", op: "call", target: { ref: "o2" }, name: "setTorchModeOnWithLevel:error:", args: [0.5, null] },
+      { lang: "objc", op: "new", class: "UIImpactFeedbackGenerator", init: "initWithStyle:", args: [2] },
+      { lang: "objc", op: "call", target: { ref: "o3" }, name: "impactOccurred", args: [] },
+    ]);
+    expect(find(lastTree(), (n) => n.props?.testID === "v").children).toEqual(["UIDevice 0.75 UIImpactFeedbackGenerator undefined undefined"]);
+  });
+  test("java: handles go back as refs, and the context", async () => {
+    start(
+      `import { java } from "salaryapp";
+export default function App() { return null; }
+(async () => {
+  const ctx = await java.context();
+  const cm = await ctx.getSystemService("camera");
+  await cm.setTorchMode("0", true);
+  await java.cls("android.os.Build").get("MODEL");
+  await java.cls("java.util.ArrayList").new();
+  await cm.call("equals", ctx);
+})();`,
+      { os: "android" },
+    );
+    const answers = [{ __ref: "o1", class: "android.app.Application" }, { __ref: "o2", class: "android.hardware.camera2.CameraManager" }, null, "Pixel", { __ref: "o3", class: "java.util.ArrayList" }, false];
+    for (const a of answers) {
+      await wait(20);
+      const req = [...out].reverse().find((m) => m.type === "request" && m.kind === "runtime" && !m.answered);
+      req.answered = true;
+      send({ type: "response", rid: req.rid, ok: true, value: a });
+    }
+    await wait();
+    const reqs = out.filter((m) => m.type === "request" && m.kind === "runtime").map((m) => m.args);
+    expect(reqs).toEqual([
+      { lang: "java", op: "context" },
+      { lang: "java", op: "call", target: { ref: "o1" }, name: "getSystemService", args: ["camera"] },
+      { lang: "java", op: "call", target: { ref: "o2" }, name: "setTorchMode", args: ["0", true] },
+      { lang: "java", op: "get", target: { class: "android.os.Build" }, key: "MODEL" },
+      { lang: "java", op: "new", class: "java.util.ArrayList", args: [] },
+      { lang: "java", op: "call", target: { ref: "o2" }, name: "equals", args: [{ __ref: "o1" }] },
+    ]);
+  });
   test("compiled plugins are asked through the app", async () => {
     start(`import { api } from "salaryapp";\nexport default function App() { return null; }\napi.plugin("device-info", { method: "battery" });`);
     await wait();

@@ -112,20 +112,20 @@ function ReactAppBlock({ code, height, engine }) {
     } else go();
   };
 
-  // Asks once whether this app may use the internet, and remembers.
-  const asking = useRef(null);
-  const allowInternet = () => {
+  // Asks once whether this app may use the internet (or call the phone's
+  // own classes directly), and remembers.
+  const asking = useRef({});
+  const askOnce = (key, title, body) => {
     const m = engineRef.current?.miniApp;
-    const now = m?.permissions?.internet;
+    const now = m?.permissions?.[key];
     if (!m || now === false) return Promise.resolve(false);
-    if (now === true || asking.current?.ok) return Promise.resolve(true);
-    if (asking.current) return asking.current.promise;
-    const title = t("גישה לאינטרנט");
-    const body = t("לאפשר ל-{0} להשתמש באינטרנט? SalaryApp עצמה נשארת בלי אינטרנט. אפשר לבטל בכל רגע ב\"האפליקציות שלי\".", m.name);
+    const a = asking.current[key];
+    if (now === true || a?.ok) return Promise.resolve(true);
+    if (a) return a.promise;
     const promise = new Promise((resolve) => {
       const done = (ok) => {
-        m.setPermission("internet", ok);
-        asking.current = ok ? { ok: true } : null;
+        m.setPermission(key, ok);
+        asking.current[key] = ok ? { ok: true } : null;
         resolve(ok);
       };
       if (Platform.OS === "web") done(globalThis.confirm?.(`${title}\n\n${body}`) === true);
@@ -135,13 +135,29 @@ function ReactAppBlock({ code, height, engine }) {
           { text: t("לאפשר"), onPress: () => done(true) },
         ]);
     });
-    asking.current = { promise };
+    asking.current[key] = { promise };
     return promise;
+  };
+  const allowInternet = () => {
+    const name = engineRef.current?.miniApp?.name;
+    return askOnce(
+      "internet",
+      t("גישה לאינטרנט"),
+      t("לאפשר ל-{0} להשתמש באינטרנט? SalaryApp עצמה נשארת בלי אינטרנט. אפשר לבטל בכל רגע ב\"האפליקציות שלי\".", name),
+    );
+  };
+  const allowNative = () => {
+    const name = engineRef.current?.miniApp?.name;
+    return askOnce(
+      "native",
+      t("גישה ישירה לטלפון"),
+      t("לאפשר ל-{0} לקרוא ישירות לקוד של הטלפון (פנס, מסך, חיישנים ועוד)? תנו את זה רק לאפליקציות שאתם סומכים עליהן. אפשר לבטל בכל רגע ב\"האפליקציות שלי\".", name),
+    );
   };
   const answer = async (msg) => {
     let reply;
     try {
-      const value = await handleAppRequest(msg.kind, msg.args, { appId: engineRef.current?.miniApp?.id, allowInternet });
+      const value = await handleAppRequest(msg.kind, msg.args, { appId: engineRef.current?.miniApp?.id, allowInternet, allowNative });
       reply = { type: "response", rid: msg.rid, ok: true, value: value === undefined ? null : value };
     } catch (e) {
       reply = { type: "response", rid: msg.rid, ok: false, error: String(e?.message || e) };
@@ -202,6 +218,8 @@ function ReactAppBlock({ code, height, engine }) {
       gone = true;
       s?.stop();
       session.current = null;
+      // Native objects the app still holds (see engine/native/runtime.js).
+      if (appId) require("../native/runtime.js").releaseApp(appId);
     };
   }, [host, code, modulesKey, mini?.packagesAt]);
 

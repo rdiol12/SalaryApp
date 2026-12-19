@@ -77,7 +77,13 @@ export default function SideDrawer({
   // outside it to drag it closed (it follows the finger).
   const pan = useRef(
     PanResponder.create({
+      // A touch that starts beside the menu belongs to the menu layer, in
+      // the capture phase so nothing underneath can take it; on release a
+      // tap closes the menu.
       onStartShouldSetPanResponder: (e) => e.nativeEvent.pageX > DRAWER_WIDTH,
+      onStartShouldSetPanResponderCapture: (e) =>
+        e.nativeEvent.pageX > DRAWER_WIDTH,
+      onPanResponderTerminationRequest: () => false,
       onMoveShouldSetPanResponder: (_, g) =>
         Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
       // Claim sideways drags before the menu's scroll view and rows can.

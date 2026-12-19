@@ -58,12 +58,16 @@ export function buildDataContext({
   lazy(today, "shift", () => shifts[today.date] || null);
   lazy(today, "hours", () => Number(today.shift?.totalHours) || 0);
 
+  const goal = { target: Number(config.monthlyGoal) || 0 };
+  lazy(goal, "remaining", () => Math.max(goal.target - month.net, 0));
+  lazy(goal, "progress", () => (goal.target > 0 ? Math.min((month.net / goal.target) * 100, 100) : 0));
+
   return {
     month,
     today,
     job: { id: config.jobId, name: config.jobName || "" },
     user: { name: config.userName || "" },
-    goal: { target: Number(config.monthlyGoal) || 0 },
+    goal,
     shift: { running: !!clock.clockedIn, startTime: clock.clockedIn ? clock.startTime : null },
   };
 }

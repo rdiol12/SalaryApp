@@ -10,6 +10,7 @@ import { createActionRunner, ACTION_NAMES } from "../actions.js";
 const KNOWN = new Set([
   "stack", "row", "spacer", "text",
   "calendar", "shiftList", "monthlyStats", "yearlyStats", "monthNavigator",
+  "scroll", "card", "statCard", "progress", "button", "divider",
 ]);
 const isKnown = (t) => KNOWN.has(t);
 
@@ -217,5 +218,83 @@ describe("layout edits", () => {
     const changed = setSectionHidden(L, "yearly", "yearly-root", "total", true);
     const reset = resetPage(changed, DEFAULT_LAYOUT, "yearly");
     expect(reset.pages.yearly).toEqual(DEFAULT_LAYOUT.pages.yearly);
+  });
+});
+
+import {
+  addPage,
+  deletePage,
+  updatePage,
+  addBlock,
+  deleteBlock,
+  setBlockField,
+  isBuiltInPage,
+} from "../edit.js";
+import { formatValue, DATA_FIELDS } from "../fields.js";
+
+describe("pages and blocks users add", () => {
+  const L = JSON.parse(JSON.stringify(DEFAULT_LAYOUT));
+
+  test("addPage makes an empty scroll page at the end of the tabs", () => {
+    const { layout, pageId } = addPage(L, { id: "p1", title: "הבית שלי", icon: "home-outline" });
+    expect(layout.tabs.at(-1)).toBe("p1");
+    expect(layout.pages.p1).toMatchObject({ title: "הבית שלי", tabLabel: "הבית שלי", activeIcon: "home" });
+    expect(layout.pages.p1.root).toEqual({ id: "p1-root", type: "scroll", children: [] });
+    expect(pageId).toBe("p1");
+    expect(validateLayout(layout, isKnown).problems).toEqual([]);
+    expect(isBuiltInPage(DEFAULT_LAYOUT, "p1")).toBe(false);
+    expect(isBuiltInPage(DEFAULT_LAYOUT, "stats")).toBe(true);
+  });
+
+  test("updatePage renames and changes the icon", () => {
+    const { layout } = addPage(L, { id: "p1" });
+    const next = updatePage(layout, "p1", { title: "שלי", tabLabel: "שלי", icon: "star-outline" });
+    expect(next.pages.p1).toMatchObject({ title: "שלי", icon: "star-outline", activeIcon: "star" });
+  });
+
+  test("deletePage removes the page and its tab, but never the last one", () => {
+    const { layout } = addPage(L, { id: "p1" });
+    const next = deletePage(layout, "p1");
+    expect(next.pages.p1).toBeUndefined();
+    expect(next.tabs).toEqual(L.tabs);
+    const one = { ...L, tabs: ["calendar"], pages: { calendar: L.pages.calendar } };
+    expect(deletePage(one, "calendar")).toBe(one);
+  });
+
+  test("addBlock into the page and into a card, then settings and delete", () => {
+    let { layout } = addPage(L, { id: "p1" });
+    layout = addBlock(layout, "p1", null, { id: "c1", type: "card", props: { title: "x" }, children: [] });
+    layout = addBlock(layout, "p1", "c1", { id: "s1", type: "statCard", props: { value: "=month.net" } });
+    expect(findBlock(layout.pages.p1.root, "s1").type).toBe("statCard");
+    layout = setBlockField(layout, "p1", "s1", "label", "נטו");
+    layout = setBlockField(layout, "p1", "c1", "@onPress", { action: "openAddShift" });
+    expect(findBlock(layout.pages.p1.root, "s1").props).toEqual({ value: "=month.net", label: "נטו" });
+    expect(findBlock(layout.pages.p1.root, "c1").onPress).toEqual({ action: "openAddShift" });
+    layout = setBlockField(layout, "p1", "c1", "@onPress", null);
+    expect(findBlock(layout.pages.p1.root, "c1").onPress).toBeUndefined();
+    expect(validateLayout(layout, isKnown).problems).toEqual([]);
+    layout = deleteBlock(layout, "p1", "s1");
+    expect(findBlock(layout.pages.p1.root, "s1")).toBe(null);
+  });
+});
+
+describe("formatValue", () => {
+  test("formats by kind", () => {
+    expect(formatValue(4825.4, "currency")).toBe(`₪${(4825).toLocaleString()}`);
+    expect(formatValue(8.456, "hours")).toBe("8.46 שע׳");
+    expect(formatValue(48.2, "percent")).toBe("48%");
+    expect(formatValue("דצמבר", "text")).toBe("דצמבר");
+    expect(formatValue(undefined, "currency")).toBe("—");
+  });
+
+  test("every data field resolves in the data context", () => {
+    const data = buildDataContext({
+      config: { monthlyGoal: "10000", jobName: "a", userName: "b" },
+      displayDate: new Date(2026, 11, 1),
+      getFilteredShifts: () => [],
+    });
+    for (const f of DATA_FIELDS) expect(readPath(data, f.path)).not.toBeUndefined();
+    expect(data.goal.remaining).toBe(10000);
+    expect(data.goal.progress).toBe(0);
   });
 });

@@ -10,6 +10,7 @@ import { formatDateLocal, formatMonthLabel } from "../utils/shiftFilters.js";
 import { monthKeyOf } from "../utils/bonuses.js";
 import { readPath } from "./paths.js";
 import { runFormula } from "./formula.js";
+import { getCustomFields, sumCustom, valuesOf } from "./customFields.js";
 
 export { readPath };
 
@@ -88,6 +89,10 @@ export function buildDataContext({
     month.shifts.map((s) => ({ label: String(Number(s.date.slice(8))), value: Number(s.totalHours) || 0, hours: Number(s.totalHours) || 0 })),
   );
 
+  // Custom shift fields (tips, km…): the month's totals.
+  const customFields = getCustomFields(config);
+  lazy(month, "custom", () => sumCustom(month.shifts, customFields));
+
   const year = {};
   lazy(year, "byMonth", () => {
     const out = [];
@@ -105,6 +110,7 @@ export function buildDataContext({
   lazy(today, "date", () => formatDateLocal(now));
   lazy(today, "shift", () => shifts[today.date] || null);
   lazy(today, "hours", () => Number(today.shift?.totalHours) || 0);
+  lazy(today, "custom", () => valuesOf(today.shift, customFields));
 
   const goal = { target: Number(config.monthlyGoal) || 0 };
   lazy(goal, "remaining", () => Math.max(goal.target - month.net, 0));
@@ -118,6 +124,8 @@ export function buildDataContext({
     goal,
     year,
     shift: { running: !!clock.clockedIn, startTime: clock.clockedIn ? clock.startTime : null },
+    // The custom shift fields in use, for the editor's lists (fields.js).
+    customFields,
   };
 }
 

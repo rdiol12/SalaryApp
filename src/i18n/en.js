@@ -954,4 +954,12 @@ export default {
   "החזרת כרטיס שיוצג במסך": "Return a card to show on the screen",
   "שגיאה בסקריפט (שורה {0})": "Script error (line {0})",
   "שגיאה בסקריפט": "Script error",
+  "{0} החודש": "{0} this month",
+  "{0} היום": "{0} today",
+  "שדות במשמרת": "Shift fields",
+  "שדות משלך שממלאים בכל משמרת, כמו טיפים או קילומטרים. הסכום החודשי זמין בנוסחאות ובסקריפטים.": "Your own fields to fill in on each shift, like tips or kilometers. The monthly total is available in formulas and scripts.",
+  "מחיקת השדה {0}": "Delete the field {0}",
+  "שם השדה, למשל טיפים": "Field name, for example tips",
+  "שדות נוספים": "More fields",
+  "סכום שדה משלך החודש (למשל טיפים)": "This month's total of your own field (for example tips)",
 };

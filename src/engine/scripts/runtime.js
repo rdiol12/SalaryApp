@@ -36,8 +36,9 @@ export function buildScriptData(data, { shifts = {}, config = {}, jobs = [] } = 
     byWeek: readPath(data, "month.byWeek") || [],
     byDay: readPath(data, "month.byDay") || [],
   };
+  out.month.custom = readPath(data, "month.custom") || {};
   out.year = { ...(out.year || {}), byMonth: readPath(data, "year.byMonth") || [] };
-  out.today = { ...(out.today || {}), date: readPath(data, "today.date") };
+  out.today = { ...(out.today || {}), date: readPath(data, "today.date"), custom: readPath(data, "today.custom") || {} };
   out.shift = { ...(readPath(data, "shift") || {}) };
   out.shifts = shifts;
   out.settings = config;

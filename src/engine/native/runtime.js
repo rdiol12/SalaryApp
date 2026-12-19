@@ -11,6 +11,7 @@
 import { Platform } from "react-native";
 import { requireOptionalNativeModule } from "expo-modules-core";
 import { t } from "../../i18n";
+import { cleanSwiftArg, cleanSwiftReturn, swiftProtocolSymbols, swiftTypeNames } from "./swiftNames";
 
 const onPhone = Platform.OS === "ios" || Platform.OS === "android";
 const Native = onPhone ? requireOptionalNativeModule("NativePlugins") : null;
@@ -18,12 +19,42 @@ const Native = onPhone ? requireOptionalNativeModule("NativePlugins") : null;
 export const RUNTIME_OPS = [
   "call", "new", "get", "set", "methods", "exists", "symbol", "release", "releaseAll", "context", "activity",
   "block", "delegate", "loadFramework", "proxy",
+  "swiftFind", "swiftType", "swiftWitness", "swiftCall",
 ];
-const OBJC_ONLY = ["symbol", "block", "delegate", "loadFramework"];
+const SWIFT_OPS = ["swiftFind", "swiftType", "swiftWitness", "swiftCall"];
+const OBJC_ONLY = ["symbol", "block", "delegate", "loadFramework", ...SWIFT_OPS];
 const JAVA_ONLY = ["context", "activity", "proxy"];
 const CALLBACK_ID = /^cb_[A-Za-z0-9_]{1,40}$/;
 const strings = (a, max = 40) => (Array.isArray(a) ? a.slice(0, max).map(String) : []);
 export const runtimeLang = () => (Platform.OS === "ios" ? "objc" : Platform.OS === "android" ? "java" : null);
+
+/** A Swift function by name (SASwiftCall.m): finding it, its types, and the call itself. */
+function cleanSwiftOp(op, args) {
+  const noType = (name) => t("אין ב-Swift סוג בשם {0}", name);
+  if (op === "swiftFind") {
+    return { op, image: String(args.image || "").slice(0, 80), query: String(args.query || "").slice(0, 120), limit: Math.min(Math.max(Math.trunc(Number(args.limit)) || 60, 1), 500) };
+  }
+  const typed = () => {
+    const names = swiftTypeNames(args.type);
+    if (!names.length) throw new Error(noType(String(args.type)));
+    return names;
+  };
+  if (op === "swiftType") return { op, type: typed() };
+  if (op === "swiftWitness") {
+    const protocol = swiftProtocolSymbols(args.protocol);
+    if (!protocol.length) throw new Error(noType(String(args.protocol)));
+    return { op, type: typed(), protocol };
+  }
+  const symbol = String(args.symbol || "");
+  if (!/^\$[sS][A-Za-z0-9_$.]{2,1000}$/.test(symbol)) throw new Error(t("פונקציית Swift נקראת לפי הסמל שלה ($s...). swift.find מוצא אותו"));
+  const list = Array.isArray(args.args) ? args.args : [];
+  if (list.length > 16) throw new Error(t("יותר מדי ערכים לפונקציה"));
+  const req = { op, symbol, args: list.map((a) => cleanSwiftArg(a, noType)), returns: cleanSwiftReturn(args.returns, noType) };
+  if (args.self != null) req.self = cleanSwiftArg(args.self, noType);
+  if (typeof args.owned === "boolean") req.owned = args.owned;
+  if (typeof args.main === "boolean") req.main = args.main;
+  return req;
+}
 
 /** Checks and cleans one request from an app. Pure (given the platform's language). */
 export function cleanRuntimeRequest(args = {}, lang = runtimeLang()) {
@@ -50,6 +81,7 @@ export function cleanRuntimeRequest(args = {}, lang = runtimeLang()) {
     return req;
   }
   if (op === "loadFramework") return { op, name: String(args.name || "") };
+  if (SWIFT_OPS.includes(op)) return cleanSwiftOp(op, args);
   if (args.target != null) {
     const tg = args.target;
     if (tg && typeof tg.class === "string") req.target = { class: tg.class };
@@ -117,6 +149,7 @@ export async function runRuntime(args, appId, deliver) {
   if (!onPhone) throw new Error(t("זה עובד רק בטלפון"));
   if (!Native?.runtime) throw new Error(t("צריך גרסה חדשה של SalaryApp פעם אחת, עם הגישה הישירה לטלפון"));
   const req = cleanRuntimeRequest(args);
+  if (SWIFT_OPS.includes(req.op) && !(Native.bridgeVersion >= 4)) throw new Error(t("צריך גרסה חדשה של SalaryApp פעם אחת, עם הקריאה לפונקציות Swift"));
   if (req.callback) {
     if (typeof deliver !== "function") throw new Error(t("לא הייתה תשובה"));
     listen();

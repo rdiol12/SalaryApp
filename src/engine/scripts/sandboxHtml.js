@@ -437,6 +437,8 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
       var root = {
         cls: cls,
         lang: lang,
+        __ask: ask,
+        __enc: enc,
         available: function () { return api0.os === (lang === "objc" ? "ios" : "android"); },
         releaseAll: function () { return ask("releaseAll", {}); },
       };
@@ -544,8 +546,41 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
           var opt = function (v) { return v === undefined ? null : v; };
           // Keys, sealed boxes and signatures come back as base64 text: they go back in as is.
           var raw = function (v) { return typeof v === "string" ? { base64: v } : opt(v); };
+          // Any Swift function by name, with nothing compiled (iPhone, needs the
+          // direct access permission). swift.find gives the symbol; the app says
+          // what each value is, and what comes back:
+          //   swift.fn("$s...", { args: [5, "text", swift.double(1)], returns: "String" })
+          var bridge = makeBridge("objc");
+          var rt = function (op, req) { return bridge.__ask(op, req); };
+          var tag = function (o) { o.__swiftArg = true; return o; };
+          var arg = function (a) {
+            if (a && a.__swiftArg) return a.k === "value" || a.k === "object" ? { k: a.k, type: a.type, pass: a.pass, v: bridge.__enc(a.v) } : a;
+            if (a && a.__isHandle) return { k: "object", v: bridge.__enc(a) };
+            return a;
+          };
           return {
             call: call,
+            find: function (query, o) { o = o || {}; return rt("swiftFind", { query: String(query || ""), image: o.image || o.framework || "", limit: o.limit || 60 }); },
+            type: function (name) { return rt("swiftType", { type: String(name) }); },
+            conforms: function (type, protocol) { return rt("swiftWitness", { type: String(type), protocol: String(protocol) }); },
+            fn: function (symbol, o) {
+              o = o || {};
+              var req = { symbol: String(symbol), args: (o.args || []).map(arg), returns: o.returns == null ? null : o.returns };
+              if (o.self != null) req.self = arg(o.self);
+              if (typeof o.owned === "boolean") req.owned = o.owned;
+              return rt("swiftCall", req);
+            },
+            "int": function (v) { return tag({ k: "int", v: v }); },
+            "double": function (v) { return tag({ k: "double", v: v }); },
+            "float": function (v) { return tag({ k: "float", v: v }); },
+            bool: function (v) { return tag({ k: "bool", v: v }); },
+            object: function (v) { return tag({ k: "object", v: v }); },
+            // A value of any Swift type, made from a JS value: swift.value("[String]", ["a"]).
+            // pass: "direct" (registers), "indirect" (by address: generics, big or non-frozen types), "doubles".
+            value: function (type, v, pass) { return tag({ k: "value", type: String(type), v: v, pass: pass }); },
+            // For a generic function: the type itself, and its proof of following a protocol.
+            meta: function (type) { return tag({ k: "type", type: String(type) }); },
+            witness: function (type, protocol) { return tag({ k: "witness", type: String(type), protocol: String(protocol) }); },
             crypto: {
               sha256: function (data) { return call("crypto.sha256", { data: data }); },
               sha384: function (data) { return call("crypto.sha384", { data: data }); },

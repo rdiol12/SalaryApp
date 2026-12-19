@@ -107,6 +107,63 @@ describe("the phone's own classes (objc / java)", () => {
   });
 });
 
+describe("any Swift function by name", () => {
+  const { cleanRuntimeRequest } = require("../native/runtime.js");
+  const { swiftTypeNames, swiftProtocolSymbols } = require("../native/swiftNames.js");
+
+  test("type names become the spellings the Swift runtime knows", () => {
+    // Each of these was checked against a real Swift runtime.
+    expect(swiftTypeNames("String")).toEqual(["SS"]);
+    expect(swiftTypeNames("[String]")).toEqual(["SaySSG"]);
+    expect(swiftTypeNames("[String: Int]")).toEqual(["SDySSSiG"]);
+    expect(swiftTypeNames("[[Int]?]")).toEqual(["SaySaySiGSgG"]);
+    expect(swiftTypeNames("Int?")).toEqual(["SiSg"]);
+    expect(swiftTypeNames("Swift.Int32")).toEqual(["s5Int32V"]);
+    expect(swiftTypeNames("Data")).toEqual(["10Foundation4DataV"]);
+    expect(swiftTypeNames("CryptoKit.SHA256")).toEqual(["9CryptoKit6SHA256V", "9CryptoKit6SHA256C", "9CryptoKit6SHA256O"]);
+    expect(swiftTypeNames("Swift.Unicode.Scalar")).toContain("s7UnicodeO6ScalarV");
+    expect(swiftTypeNames("objc:NSString")).toEqual(["So8NSStringC"]);
+    expect(swiftTypeNames("$s10Foundation3URLV")).toEqual(["10Foundation3URLV"]);
+    expect(swiftTypeNames("a b; c")).toEqual([]);
+    expect(swiftProtocolSymbols("Hashable")).toEqual(["$sSHMp"]);
+    expect(swiftProtocolSymbols("CustomStringConvertible")).toEqual(["$ss23CustomStringConvertibleMp"]);
+    expect(swiftProtocolSymbols("Foundation.DataProtocol")).toEqual(["$s10Foundation12DataProtocolMp"]);
+    expect(swiftProtocolSymbols("no way")).toEqual([]);
+  });
+
+  test("a call is checked and cleaned", () => {
+    expect(
+      cleanRuntimeRequest({
+        lang: "objc",
+        op: "swiftCall",
+        symbol: "$ss3maxyxx_xtSLRzlF",
+        args: [5, 1.5, "hi", true, { __ref: "o3", class: "X" }, { k: "value", type: "Int", v: 3, pass: "indirect", junk: 1 }, { k: "type", type: "Int" }, { k: "witness", type: "Int", protocol: "Comparable" }],
+        returns: { type: "Int", pass: "indirect" },
+        self: { k: "type", type: "Foo.Bar" },
+        evil: 1,
+      }, "objc"),
+    ).toEqual({
+      op: "swiftCall",
+      symbol: "$ss3maxyxx_xtSLRzlF",
+      args: [
+        { k: "int", v: 5 }, { k: "double", v: 1.5 }, { k: "string", v: "hi" }, { k: "bool", v: true }, { k: "object", v: { __ref: "o3" } },
+        { k: "value", type: ["Si"], v: 3, pass: "indirect" }, { k: "type", type: ["Si"] }, { k: "witness", type: ["Si"], protocol: ["$sSLMp"] },
+      ],
+      returns: { k: "value", type: ["Si"], pass: "indirect" },
+      self: { k: "type", type: ["3Foo3BarV", "3Foo3BarC", "3Foo3BarO"] },
+    });
+    expect(cleanRuntimeRequest({ lang: "objc", op: "swiftCall", symbol: "$sSS5countSivg", args: ["x"], returns: "Int" }, "objc").returns).toEqual({ k: "int" });
+    expect(cleanRuntimeRequest({ lang: "objc", op: "swiftCall", symbol: "$sSS5countSivg" }, "objc").returns).toEqual({ k: "void" });
+    expect(cleanRuntimeRequest({ lang: "objc", op: "swiftFind", query: "SHA256", image: "CryptoKit", limit: 9999 }, "objc")).toEqual({ op: "swiftFind", query: "SHA256", image: "CryptoKit", limit: 500 });
+    expect(cleanRuntimeRequest({ lang: "objc", op: "swiftType", type: "[Int]" }, "objc")).toEqual({ op: "swiftType", type: ["SaySiG"] });
+    // Not a Swift symbol, an unknown kind, a bad type, the wrong phone.
+    expect(() => cleanRuntimeRequest({ lang: "objc", op: "swiftCall", symbol: "system" }, "objc")).toThrow("swift.find");
+    expect(() => cleanRuntimeRequest({ lang: "objc", op: "swiftCall", symbol: "$sSS5countSivg", args: [{ k: "pointer", v: 1 }] }, "objc")).toThrow();
+    expect(() => cleanRuntimeRequest({ lang: "objc", op: "swiftType", type: "rm -rf" }, "objc")).toThrow("Swift");
+    expect(() => cleanRuntimeRequest({ lang: "java", op: "swiftCall", symbol: "$sSS5countSivg" }, "java")).toThrow();
+  });
+});
+
 describe("Swift calls (CryptoKit, Apple Intelligence)", () => {
   const { cleanSwiftRequest } = require("../native/swiftKit.js");
   test("only known names and plain values", () => {

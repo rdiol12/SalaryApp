@@ -511,6 +511,54 @@ export default function App() {
     ]);
     expect(find(lastTree(), (n) => n.props?.testID === "v").children).toEqual(["UIDevice 0.75 UIImpactFeedbackGenerator undefined undefined"]);
   });
+  test("swift: any function by name, with what goes in and out", async () => {
+    start(
+      `import { useEffect, useState } from "react";
+import { Text } from "react-native";
+import { swift } from "salaryapp";
+export default function App() {
+  const [v, setV] = useState("…");
+  useEffect(() => {
+    (async () => {
+      const found = await swift.find("SHA256", { framework: "CryptoKit" });
+      const up = await swift.fn("$sSS10uppercasedSSyF", { args: ["shalom"], returns: "String" });
+      const url = await swift.fn("$sFake", { args: [swift.int(7), 2.5, swift.value("[String]", ["a"]), swift.meta("Int"), swift.witness("Int", "Hashable")], self: swift.meta("Foo.Bar"), returns: { type: "Foundation.URL", pass: "indirect" } });
+      const n = await swift.fn("$sFake2", { args: [url], returns: "Int" });
+      setV(found.length + " " + up + " " + url.className + " " + n);
+    })().catch((e) => setV("error " + e.message));
+  }, []);
+  return <Text testID="v">{v}</Text>;
+}`,
+      { os: "ios" },
+    );
+    const answers = [[{ symbol: "$sX", name: "CryptoKit.SHA256.init() -> CryptoKit.SHA256" }], "SHALOM", { __ref: "o9", class: "NSURL", description: "x" }, 4];
+    for (const a of answers) {
+      await wait(20);
+      const req = [...out].reverse().find((m) => m.type === "request" && m.kind === "runtime" && !m.answered);
+      req.answered = true;
+      send({ type: "response", rid: req.rid, ok: true, value: a });
+    }
+    await wait();
+    // Cleaned the way the app does before the phone gets it (native/runtime.js).
+    const { cleanSwiftArg, cleanSwiftReturn } = require("../native/swiftNames.js");
+    const fail = (x) => "bad " + x;
+    const clean = (a) =>
+      a.op !== "swiftCall" ? a : { op: a.op, symbol: a.symbol, args: a.args.map((x) => cleanSwiftArg(x, fail)), returns: cleanSwiftReturn(a.returns, fail), ...(a.self ? { self: cleanSwiftArg(a.self, fail) } : {}) };
+    const reqs = out.filter((m) => m.type === "request" && m.kind === "runtime").map((m) => clean(m.args));
+    expect(reqs).toEqual([
+      { lang: "objc", op: "swiftFind", query: "SHA256", image: "CryptoKit", limit: 60 },
+      { op: "swiftCall", symbol: "$sSS10uppercasedSSyF", args: [{ k: "string", v: "shalom" }], returns: { k: "string" } },
+      {
+        op: "swiftCall",
+        symbol: "$sFake",
+        args: [{ k: "int", v: 7 }, { k: "double", v: 2.5 }, { k: "value", type: ["SaySSG"], v: ["a"] }, { k: "type", type: ["Si"] }, { k: "witness", type: ["Si"], protocol: ["$sSHMp"] }],
+        self: { k: "type", type: ["3Foo3BarV", "3Foo3BarC", "3Foo3BarO"] },
+        returns: { k: "value", type: ["10Foundation3URLV", "10Foundation3URLC", "10Foundation3URLO"], pass: "indirect" },
+      },
+      { op: "swiftCall", symbol: "$sFake2", args: [{ k: "object", v: { __ref: "o9" } }], returns: { k: "int" } },
+    ]);
+    expect(find(lastTree(), (n) => n.props?.testID === "v").children).toEqual(["1 SHALOM NSURL 4"]);
+  });
   test("java: handles go back as refs, and the context", async () => {
     start(
       `import { java } from "salaryapp";

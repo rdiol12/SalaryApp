@@ -7,6 +7,8 @@ so a change reaches the phone in the first build made after it merged.
 ## December 19, 2026
 
 ### Apps inside SalaryApp ("האפליקציות שלי")
+- Any Swift function by name, with nothing compiled: apps find a function in an iOS framework and call it, including generics, classes and thrown errors ([#100](https://github.com/rdiol12/SalaryApp/pull/100), open)
+- Swift-only parts of iOS for apps: real SwiftUI views and Swift Charts (Jetpack Compose on Android), CryptoKit, and Apple Intelligence on the phone ([#96](https://github.com/rdiol12/SalaryApp/pull/96), open)
 - More for every app: bottom sheets, the phone's date picker, swipe rows, reminders at a time or on repeat, sounds, the code scanner, an app's own files, opening and messaging other apps, salary values of any month, and a separate WebView (process) per app; example "ארגז כלים"
 - Speed test for salary in the sandbox: tap timing and the "מבחן מהירות" app ([#98](https://github.com/rdiol12/SalaryApp/pull/98))
 - Swift-only parts of iOS for apps: real SwiftUI views and Swift Charts (Jetpack Compose on Android), CryptoKit, and Apple Intelligence on the phone ([#96](https://github.com/rdiol12/SalaryApp/pull/96))

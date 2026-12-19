@@ -137,6 +137,50 @@ function AiCard({ onError }) {
   );
 }
 
+/* Any Swift function by its name, with nothing compiled: find it, say what goes in and out, call it. */
+function AnyFnCard({ onError }) {
+  const [lib, setLib] = useState("CryptoKit");
+  const [query, setQuery] = useState("SHA256");
+  const [found, setFound] = useState(null);
+  const [out, setOut] = useState("");
+  const run = (job) => () => job().catch((e) => onError(err(e)));
+  const search = run(async () => setFound(await swift.find(query, { framework: lib, limit: 25 })));
+  const demo = run(async () => {
+    // String.uppercased() -> String: the text itself is the function's "self".
+    const upper = await swift.fn("$sSS10uppercasedSSyF", { args: ["shalom"], returns: "String" });
+    // String.count -> Int
+    const count = await swift.fn("$sSS5countSivg", { args: ["שלום לכולם"], returns: "Int" });
+    // max<T: Comparable>(T, T) -> T: a generic gets its values by address, then the type and its proof.
+    const biggest = await swift.fn("$ss3maxyxx_xtSLRzlF", {
+      args: [swift.value("Int", 3, "indirect"), swift.value("Int", 9, "indirect"), swift.meta("Int"), swift.witness("Int", "Comparable")],
+      returns: { type: "Int", pass: "indirect" },
+    });
+    const size = await swift.type("[String: Int]");
+    setOut(`uppercased: ${upper}\ncount: ${count}\nmax(3, 9): ${biggest}\n[String: Int]: ${size ? size.size + " bytes" : "?"}`);
+  });
+  if (!isIOS()) return <Card><H>כל פונקציית Swift</H><Dim>רק באייפון: חיפוש וקריאה לפונקציות Swift לפי השם שלהן.</Dim></Card>;
+  return (
+    <Card>
+      <H>כל פונקציית Swift, לפי השם</H>
+      <Dim>האייפון עצמו מוצא את הפונקציה וקורא לה. שום דבר לא עובר קומפילציה.</Dim>
+      <Btn title="3 קריאות לדוגמה" onPress={demo} />
+      {out ? <Mono>{out}</Mono> : null}
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        <TextInput value={lib} onChangeText={setLib} placeholder="ספרייה" placeholderTextColor={C.dim} autoCapitalize="none" style={{ flex: 1, backgroundColor: C.card2, color: C.text, borderRadius: 10, padding: 10, textAlign: "left" }} />
+        <TextInput value={query} onChangeText={setQuery} placeholder="מה לחפש" placeholderTextColor={C.dim} autoCapitalize="none" style={{ flex: 1, backgroundColor: C.card2, color: C.text, borderRadius: 10, padding: 10, textAlign: "left" }} />
+      </View>
+      <Btn title="חפש פונקציות" onPress={search} />
+      {found ? <Dim>{found.length ? `נמצאו ${found.length}` : "לא נמצא כלום"}</Dim> : null}
+      {(found || []).slice(0, 25).map((f) => (
+        <View key={f.symbol} style={{ backgroundColor: C.card2, borderRadius: 10, padding: 8, gap: 2 }}>
+          <Mono color={C.text}>{f.name}</Mono>
+          <Mono color={C.dim}>{f.symbol}</Mono>
+        </View>
+      ))}
+    </Card>
+  );
+}
+
 export function SwiftScreen({ Screen, ErrorBox }) {
   const [error, setError] = useState(null);
   return (
@@ -144,6 +188,7 @@ export function SwiftScreen({ Screen, ErrorBox }) {
       <ErrorBox error={error} />
       <SwiftUiCard />
       <CryptoCard onError={setError} />
+      <AnyFnCard onError={setError} />
       <AiCard onError={setError} />
     </Screen>
   );

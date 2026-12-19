@@ -44,6 +44,13 @@
 + (id)jsonFromBuffer:(void *)buf type:(const char *)type selector:(NSString *)sel;
 + (BOOL)fill:(void *)buf type:(const char *)type value:(id)v keep:(NSMutableArray *)keep error:(NSError **)error;
 + (void)emit:(NSDictionary *)event;
++ (void)markInflight:(NSString *)what;
++ (void)clearInflight;
+@end
+
+// Swift-only functions by name (SASwiftCall.m).
+@interface SASwiftCall : NSObject
++ (id)run:(NSDictionary *)req error:(NSError **)error;
 @end
 
 typedef struct { CGFloat top, left, bottom, right; } SAEdgeInsets;
@@ -473,8 +480,19 @@ static double SANum(id v) {
   };
 }
 
+// The crash guard's note, for calls made outside this file.
++ (void)markInflight:(NSString *)what {
+  NSData *mark = [NSJSONSerialization dataWithJSONObject:@{@"owner": sOwner ?: @"", @"call": what ?: @""} options:0 error:nil];
+  [mark writeToFile:SAInflightPath() atomically:NO];
+}
+
++ (void)clearInflight {
+  [[NSFileManager defaultManager] removeItemAtPath:SAInflightPath() error:nil];
+}
+
 + (id)run:(NSDictionary *)req error:(NSError **)error {
   NSString *op = req[@"op"];
+  if ([op isKindOfClass:[NSString class]] && [op hasPrefix:@"swift"]) return [SASwiftCall run:req error:error];
   NSArray *args = [req[@"args"] isKindOfClass:[NSArray class]] ? req[@"args"] : @[];
   if ([op isEqualToString:@"call"]) {
     id target = [self targetFrom:req[@"target"] error:error];

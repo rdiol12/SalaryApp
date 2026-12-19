@@ -81,7 +81,7 @@ public class NativePluginsModule: Module {
     Constant("swiftNames") { SwiftKit.names }
 
     /// 2: callbacks, native views and the crash guard. 3: Swift calls.
-    Constant("bridgeVersion") { 3 }
+    Constant("bridgeVersion") { 4 }
 
     /// Calls from the phone back into an app (blocks and delegates made by the bridge).
     Events("runtimeEvent")

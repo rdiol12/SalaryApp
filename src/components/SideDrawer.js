@@ -177,14 +177,22 @@ export default function SideDrawer({
     // bottom of the menu.
     <View
       style={[StyleSheet.absoluteFill, styles.layer]}
-      pointerEvents={isOpen ? "box-none" : "none"}
+      // The layer itself takes touches beside the menu (the backdrop alone
+      // did not receive them on the phone, so taps reached the screen
+      // behind). Kept as a real native view so it is never flattened away.
+      pointerEvents={isOpen ? "auto" : "none"}
+      collapsable={false}
       onLayout={(e) => smokeLog("layer", e.nativeEvent.layout)}
       {...(isOpen ? pan.panHandlers : {})}
     >
       {mounted && (
       <>
       {/* Backdrop */}
-      <Animated.View style={[styles.backdrop, { opacity: progress }]}>
+      <Animated.View
+        collapsable={false}
+        onLayout={(e) => smokeLog("backdrop", e.nativeEvent.layout)}
+        style={[styles.backdrop, { opacity: progress }]}
+      >
         <Pressable
           style={StyleSheet.absoluteFill}
           onPressIn={() => smokeLog("backdrop pressIn")}

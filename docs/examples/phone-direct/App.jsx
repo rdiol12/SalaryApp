@@ -3,6 +3,7 @@ import { View, Text, Pressable, ScrollView, TextInput, Switch, ActivityIndicator
 import { LinearGradient } from "expo-linear-gradient";
 import { Stack, useNav, Icon, ProgressRing, AnimatedView, LineChart, NativeView, objc, java } from "salaryapp";
 import { phone, isIOS, isAndroid, SUGGESTED, watchMotion, makeNativeView } from "./Phone";
+import { SwiftScreen } from "./Swift";
 
 // "ישר לטלפון": calls the phone's own code (Objective-C on iPhone, Java on
 // Android) by name, with no plugin and nothing compiled. The first call asks
@@ -130,6 +131,7 @@ function Home() {
           { to: "controls", icon: "flashlight", title: "שליטה", text: "פנס, בהירות, רטט, מסך דלוק", color: C.warn },
           { to: "live", icon: "pulse", title: "הטלפון מדבר", text: "חיישן תנועה ותצוגה של הטלפון, עם קריאות חזרה", color: "#B388FF" },
           { to: "explorer", icon: "search", title: "חוקר", text: "כל מחלקה של הטלפון, וכל מה שהיא יודעת", color: C.accent },
+          { to: "swift", icon: "logo-apple", title: "Swift", text: "SwiftUI, Swift Charts, CryptoKit ו־Apple Intelligence", color: "#FF9AD5" },
         ].map((t) => (
           <Pressable key={t.to} onPress={() => nav.push(t.to)} style={{ width: "47%", flexGrow: 1, backgroundColor: C.card, borderRadius: 18, padding: 16, gap: 8 }}>
             <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: t.color + "22", alignItems: "center", justifyContent: "center" }}>
@@ -276,6 +278,9 @@ function Live() {
   );
 }
 
+/* ---------------- Swift-only parts of iOS (see Swift.jsx) ---------------- */
+const Swift = () => <SwiftScreen Screen={Screen} ErrorBox={ErrorBox} />;
+
 /* ---------------- Explorer: any class, any method ---------------- */
 function Explorer() {
   const nav = useNav();
@@ -402,7 +407,7 @@ export default function App() {
   return (
     <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: 44 }}>
       <Stack
-        screens={{ home: Home, controls: Controls, live: Live, explorer: Explorer, cls: ClassScreen, obj: ObjectScreen }}
+        screens={{ home: Home, controls: Controls, live: Live, swift: Swift, explorer: Explorer, cls: ClassScreen, obj: ObjectScreen }}
         tint={C.accent}
         titleStyle={{ color: C.text }}
         backLabel="חזרה"
@@ -410,6 +415,7 @@ export default function App() {
           home: { title: "ישר לטלפון" },
           controls: { title: "שליטה" },
           live: { title: "הטלפון מדבר" },
+          swift: { title: "Swift" },
           explorer: { title: "חוקר" },
           cls: { title: (p) => p.name.replace(/^(android|java)\./, "") },
           obj: { title: (p) => p.handle.className },

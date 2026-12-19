@@ -106,3 +106,17 @@ describe("the phone's own classes (objc / java)", () => {
     ).rejects.toThrow(/גרסה חדשה|new version/);
   });
 });
+
+describe("Swift calls (CryptoKit, Apple Intelligence)", () => {
+  const { cleanSwiftRequest } = require("../native/swiftKit.js");
+  test("only known names and plain values", () => {
+    expect(cleanSwiftRequest({ name: "crypto.sha256", args: { data: "hi", "bad key": 1, fn: undefined } })).toEqual({ name: "crypto.sha256", args: { data: "hi" } });
+    expect(cleanSwiftRequest({ name: "crypto.seal", args: { data: { base64: "AQI=", extra: 1 }, key: null } })).toEqual({ name: "crypto.seal", args: { data: { base64: "AQI=" } } });
+    expect(() => cleanSwiftRequest({ name: "crypto.eval" })).toThrow("Swift");
+    expect(() => cleanSwiftRequest({ name: "crypto.sha256", args: { data: { nope: 1 } } })).toThrow("base64");
+    expect(() => cleanSwiftRequest({ name: "crypto.sha256", args: { data: "x".repeat(6 * 1024 * 1024) } })).toThrow();
+  });
+  test("an older build says it needs a new version", async () => {
+    await expect(handleAppRequest("swift", { name: "crypto.sha256", args: { data: "hi" } }, {})).rejects.toThrow("SalaryApp");
+  });
+});

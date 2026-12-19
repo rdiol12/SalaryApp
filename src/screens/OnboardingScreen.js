@@ -1,7 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
 import {
   View,
-  Text,
   StyleSheet,
   TextInput,
   TouchableOpacity,
@@ -11,16 +10,18 @@ import {
   ActivityIndicator,
   Platform,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Text from "../i18n/Text";
+import Ionicons from "../i18n/Ionicons";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as DocumentPicker from "expo-document-picker";
 import { parseBackup, BackupError } from "../utils/backup.js";
 import { darkTheme as T, themedStyles } from "../constants/theme.js";
+import { t, isRTL } from "../i18n";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const TOTAL_STEPS = 4; // steps 1–4 (step 5 is "done")
 
-export default function OnboardingScreen({ onComplete, onRestore }) {
+export default function OnboardingScreen({ onComplete, onRestore, language, onLanguageChange }) {
   const [step, setStep] = useState(0); // 0=welcome, 1=profile, 2=cycle, 3=restore, 4=done
   const [userName, setUserName] = useState("");
   const [employmentType, setEmploymentType] = useState("hourly");
@@ -89,7 +90,7 @@ export default function OnboardingScreen({ onComplete, onRestore }) {
       }
     } catch (e) {
       alert(
-        e instanceof BackupError ? e.message : "שגיאה בקריאת הקובץ: " + e.message,
+        e instanceof BackupError ? e.message : t("שגיאה בקריאת הקובץ: ") + e.message,
       );
     } finally {
       setRestoring(false);
@@ -108,12 +109,13 @@ export default function OnboardingScreen({ onComplete, onRestore }) {
 
   const handleFinish = () => {
     const config = {
-      userName: userName.trim() || "משתמש",
+      userName: userName.trim() || t("משתמש"),
       employmentType,
       hourlyRate: hourlyRate || "40",
       ...(employmentType === "global" ? { monthlySalary: monthlySalary || "0" } : {}),
       travelDaily: travelDaily || "0",
       ...cycleConfig(),
+      language,
     };
     onComplete(config, restoredData);
   };
@@ -143,14 +145,32 @@ export default function OnboardingScreen({ onComplete, onRestore }) {
             <View style={styles.logoCircle}>
               <Ionicons name="time" size={64} color="#fff" />
             </View>
-            <Text style={styles.bigTitle}>ברוכים הבאים ל-SalaryApp</Text>
-            <Text style={styles.subtitle}>נגדיר כמה פרטים לפני שנתחיל</Text>
+            <Text style={styles.bigTitle}>{t("ברוכים הבאים ל-SalaryApp")}</Text>
+            <Text style={styles.subtitle}>{t("נגדיר כמה פרטים לפני שנתחיל")}</Text>
+            <View style={styles.langRow}>
+              {[
+                { key: "he", label: "עברית" },
+                { key: "en", label: "English" },
+              ].map((l) => (
+                <TouchableOpacity
+                  key={l.key}
+                  style={[styles.langChip, language === l.key && styles.langChipActive]}
+                  onPress={() => onLanguageChange?.(l.key)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: language === l.key }}
+                >
+                  <Text style={[styles.langChipText, language === l.key && styles.langChipTextActive]}>
+                    {l.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
             <TouchableOpacity
               style={styles.primaryBtn}
               onPress={() => goToStep(1, 1)}
               activeOpacity={0.85}
             >
-              <Text style={styles.primaryBtnText}>בואו נתחיל</Text>
+              <Text style={styles.primaryBtnText}>{t("בואו נתחיל")}</Text>
               <Ionicons name="arrow-back" size={18} color="#fff" />
             </TouchableOpacity>
           </View>
@@ -162,27 +182,27 @@ export default function OnboardingScreen({ onComplete, onRestore }) {
             <View style={styles.stepIconWrap}>
               <Ionicons name="person-circle-outline" size={48} color={T.accent} />
             </View>
-            <Text style={styles.stepTitle}>הגדרת פרופיל</Text>
-            <Text style={styles.stepSubtitle}>כמה פרטים על העסקה שלך</Text>
+            <Text style={styles.stepTitle}>{t("הגדרת פרופיל")}</Text>
+            <Text style={styles.stepSubtitle}>{t("כמה פרטים על העסקה שלך")}</Text>
 
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>מה שמך?</Text>
+              <Text style={styles.inputLabel}>{t("מה שמך?")}</Text>
               <TextInput
                 style={styles.input}
                 value={userName}
                 onChangeText={setUserName}
-                placeholder="שם מלא"
+                placeholder={t("שם מלא")}
                 placeholderTextColor={T.textMuted}
-                textAlign="right"
+                textAlign={isRTL() ? "right" : "left"}
               />
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>סוג העסקה</Text>
+              <Text style={styles.inputLabel}>{t("סוג העסקה")}</Text>
               <View style={styles.typeRow}>
                 {[
-                  { key: "hourly", label: "שעתי" },
-                  { key: "global", label: "גלובלי (חודשי)" },
+                  { key: "hourly", label: t("שעתי") },
+                  { key: "global", label: t("גלובלי (חודשי)") },
                 ].map((opt) => {
                   const active = employmentType === opt.key;
                   return (
@@ -205,34 +225,34 @@ export default function OnboardingScreen({ onComplete, onRestore }) {
 
             {employmentType === "global" ? (
               <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>שכר חודשי ברוטו (₪)</Text>
+                <Text style={styles.inputLabel}>{t("שכר חודשי ברוטו (₪)")}</Text>
                 <TextInput
                   style={styles.input}
                   value={monthlySalary}
                   onChangeText={setMonthlySalary}
-                  placeholder="לדוגמה: 12000"
+                  placeholder={t("לדוגמה: 12000")}
                   placeholderTextColor={T.textMuted}
                   keyboardType="numeric"
-                  textAlign="right"
+                  textAlign={isRTL() ? "right" : "left"}
                 />
               </View>
             ) : (
               <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>שכר שעתי (₪)</Text>
+                <Text style={styles.inputLabel}>{t("שכר שעתי (₪)")}</Text>
                 <TextInput
                   style={styles.input}
                   value={hourlyRate}
                   onChangeText={setHourlyRate}
-                  placeholder="לדוגמה: 40"
+                  placeholder={t("לדוגמה: 40")}
                   placeholderTextColor={T.textMuted}
                   keyboardType="numeric"
-                  textAlign="right"
+                  textAlign={isRTL() ? "right" : "left"}
                 />
               </View>
             )}
 
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>נסיעות יומי (₪) — אופציונלי</Text>
+              <Text style={styles.inputLabel}>{t("נסיעות יומי (₪) — אופציונלי")}</Text>
               <TextInput
                 style={styles.input}
                 value={travelDaily}
@@ -240,7 +260,7 @@ export default function OnboardingScreen({ onComplete, onRestore }) {
                 placeholder="0"
                 placeholderTextColor={T.textMuted}
                 keyboardType="numeric"
-                textAlign="right"
+                textAlign={isRTL() ? "right" : "left"}
               />
             </View>
           </View>
@@ -252,15 +272,15 @@ export default function OnboardingScreen({ onComplete, onRestore }) {
             <View style={styles.stepIconWrap}>
               <Ionicons name="calendar-outline" size={48} color={T.accent} />
             </View>
-            <Text style={styles.stepTitle}>מחזור שכר</Text>
+            <Text style={styles.stepTitle}>{t("מחזור שכר")}</Text>
             <Text style={styles.stepSubtitle}>
-              מתי מסתיים מחזור השכר שלך?
+              {t("מתי מסתיים מחזור השכר שלך?")}
             </Text>
 
             <View style={[styles.typeRow, styles.inputGroup]}>
               {[
-                { key: true, label: "סוף החודש" },
-                { key: false, label: "יום התחלה אחר" },
+                { key: true, label: t("סוף החודש") },
+                { key: false, label: t("יום התחלה אחר") },
               ].map((opt) => {
                 const active = cycleEndOfMonth === opt.key;
                 return (
@@ -281,7 +301,7 @@ export default function OnboardingScreen({ onComplete, onRestore }) {
             {!cycleEndOfMonth && (
               <View style={styles.row}>
                 <View style={[styles.inputGroup, { flex: 1 }]}>
-                  <Text style={styles.inputLabel}>יום התחלה</Text>
+                  <Text style={styles.inputLabel}>{t("יום התחלה")}</Text>
                   <TextInput
                     style={styles.input}
                     value={salaryStartDay}
@@ -294,11 +314,11 @@ export default function OnboardingScreen({ onComplete, onRestore }) {
                   <Text style={styles.rowSepText}>—</Text>
                 </View>
                 <View style={[styles.inputGroup, { flex: 1 }]}>
-                  <Text style={styles.inputLabel}>יום סיום</Text>
+                  <Text style={styles.inputLabel}>{t("יום סיום")}</Text>
                   <Text style={[styles.input, { textAlign: "center" }]}>
                     {(() => {
                       const n = parseInt(salaryStartDay, 10);
-                      return Number.isInteger(n) && n > 1 && n <= 31 ? n - 1 : "סוף החודש";
+                      return Number.isInteger(n) && n > 1 && n <= 31 ? n - 1 : t("סוף החודש");
                     })()}
                   </Text>
                 </View>
@@ -309,8 +329,8 @@ export default function OnboardingScreen({ onComplete, onRestore }) {
               <Ionicons name="information-circle-outline" size={16} color={T.accent} />
               <Text style={styles.helperText}>
                 {cycleEndOfMonth
-                  ? "מה-1 ועד היום האחרון בחודש (28–31 ימים, לפי החודש)"
-                  : "לרוב בין ה-25 לחודש הקודם לה-24 בחודש הנוכחי"}
+                  ? t("מה-1 ועד היום האחרון בחודש (28–31 ימים, לפי החודש)")
+                  : t("לרוב בין ה-25 לחודש הקודם לה-24 בחודש הנוכחי")}
               </Text>
             </View>
           </View>
@@ -322,9 +342,9 @@ export default function OnboardingScreen({ onComplete, onRestore }) {
             <View style={styles.stepIconWrap}>
               <Ionicons name="cloud-download-outline" size={48} color={T.accent} />
             </View>
-            <Text style={styles.stepTitle}>שחזור מגיבוי</Text>
+            <Text style={styles.stepTitle}>{t("שחזור מגיבוי")}</Text>
             <Text style={styles.stepSubtitle}>
-              האם יש לך קובץ גיבוי מהאפליקציה?
+              {t("האם יש לך קובץ גיבוי מהאפליקציה?")}
             </Text>
 
             {restoring ? (
@@ -337,7 +357,7 @@ export default function OnboardingScreen({ onComplete, onRestore }) {
                   activeOpacity={0.85}
                 >
                   <Ionicons name="folder-open-outline" size={22} color={T.accent} />
-                  <Text style={styles.restoreBtnText}>כן, שחזר</Text>
+                  <Text style={styles.restoreBtnText}>{t("כן, שחזר")}</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -346,7 +366,7 @@ export default function OnboardingScreen({ onComplete, onRestore }) {
                   activeOpacity={0.85}
                 >
                   <Ionicons name="refresh-outline" size={22} color={T.textSecondary} />
-                  <Text style={styles.skipBtnText}>לא, התחל מחדש</Text>
+                  <Text style={styles.skipBtnText}>{t("לא, התחל מחדש")}</Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -374,10 +394,10 @@ export default function OnboardingScreen({ onComplete, onRestore }) {
             >
               <Ionicons name="checkmark-circle" size={96} color={T.green} />
             </Animated.View>
-            <Text style={styles.bigTitle}>הכל מוכן! בואו נתחיל</Text>
+            <Text style={styles.bigTitle}>{t("הכל מוכן! בואו נתחיל")}</Text>
             {restoredData && (
               <Text style={styles.restoreNote}>
-                ✓ הנתונים שוחזרו בהצלחה
+                {t("✓ הנתונים שוחזרו בהצלחה")}
               </Text>
             )}
             <TouchableOpacity
@@ -385,7 +405,7 @@ export default function OnboardingScreen({ onComplete, onRestore }) {
               onPress={handleFinish}
               activeOpacity={0.85}
             >
-              <Text style={styles.primaryBtnText}>כניסה לאפליקציה</Text>
+              <Text style={styles.primaryBtnText}>{t("כניסה לאפליקציה")}</Text>
               <Ionicons name="arrow-back" size={18} color="#fff" />
             </TouchableOpacity>
           </View>
@@ -420,7 +440,7 @@ export default function OnboardingScreen({ onComplete, onRestore }) {
             {step > 1 && (
               <TouchableOpacity style={styles.backLink} onPress={goBack}>
                 <Ionicons name="chevron-forward" size={16} color={T.textSecondary} />
-                <Text style={styles.backLinkText}>חזור</Text>
+                <Text style={styles.backLinkText}>{t("חזור")}</Text>
               </TouchableOpacity>
             )}
 
@@ -430,7 +450,7 @@ export default function OnboardingScreen({ onComplete, onRestore }) {
                 onPress={goNext}
                 activeOpacity={0.85}
               >
-                <Text style={styles.primaryBtnText}>הבא</Text>
+                <Text style={styles.primaryBtnText}>{t("הבא")}</Text>
                 <Ionicons name="arrow-back" size={18} color="#fff" />
               </TouchableOpacity>
             )}
@@ -510,8 +530,20 @@ const styles = themedStyles(() => StyleSheet.create({
     fontSize: 16,
     color: T.textSecondary,
     textAlign: "center",
-    marginBottom: 48,
+    marginBottom: 24,
   },
+  langRow: { flexDirection: "row", gap: 10, marginBottom: 32 },
+  langChip: {
+    paddingVertical: 8,
+    paddingHorizontal: 18,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: T.border,
+    backgroundColor: T.cardBg,
+  },
+  langChipActive: { borderColor: T.accent, backgroundColor: T.accentLight },
+  langChipText: { fontSize: 15, color: T.textSecondary, fontWeight: "600" },
+  langChipTextActive: { color: T.accent },
   stepTitle: {
     fontSize: 22,
     fontWeight: "800",

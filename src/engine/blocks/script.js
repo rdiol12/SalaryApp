@@ -16,8 +16,9 @@
  * (also saved on the phone as "script_backup"), and offers to undo.
  */
 import React, { useEffect, useState } from "react";
-import { View, Text, TouchableOpacity, ActivityIndicator, Alert } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { View, TouchableOpacity, ActivityIndicator, Alert } from "react-native";
+import Text from "../../i18n/Text";
+import Ionicons from "../../i18n/Ionicons";
 import { registerBlock, isKnownBlockType } from "../registry.js";
 import { BlockView } from "../Renderer.js";
 import { useScriptHost } from "../scripts/ScriptHost.js";
@@ -29,8 +30,9 @@ import {
   reviewScriptActions,
 } from "../scripts/runtime.js";
 import { getJobs } from "../../utils/jobs.js";
-import { darkTheme as T } from "../../constants/theme.js";
+import { darkTheme as T, flip } from "../../constants/theme.js";
 import { newBlockId } from "./basic.js";
+import { t } from "../../i18n";
 
 export const EXAMPLE_SCRIPT = `// api.data: הערכים החיים (month.net, month.hours, goal…)
 // api.shifts: כל המשמרות לפי תאריך
@@ -67,8 +69,8 @@ export async function runScriptWith(host, engine, blockId, code) {
 
 function ErrorText({ error }) {
   return (
-    <Text style={{ color: T.red, fontSize: 13, textAlign: "right" }} selectable>
-      {`שגיאה בסקריפט: ${error}`}
+    <Text style={flip({ color: T.red, fontSize: 13, textAlign: "right" })} selectable>
+      {t("שגיאה בסקריפט: {0}", error)}
     </Text>
   );
 }
@@ -122,7 +124,7 @@ function ScriptBlock({ block, engine, code = "", mode = "show", buttonLabel = "�
         await engine.runAction(spec);
       } catch (e) {
         answer.ok = false;
-        answer.error = `הפעולה ${spec.action} נכשלה`;
+        answer.error = t("הפעולה {0} נכשלה", spec.action);
         break;
       }
     }
@@ -166,37 +168,37 @@ function ScriptBlock({ block, engine, code = "", mode = "show", buttonLabel = "�
             backgroundColor: T.cardBg,
           }}
         >
-          <Text style={{ color: T.text, fontSize: 15, fontWeight: "700", textAlign: "right" }}>
-            הסקריפט רוצה:
+          <Text style={flip({ color: T.text, fontSize: 15, fontWeight: "700", textAlign: "right" })}>
+            {t("הסקריפט רוצה:")}
           </Text>
           {pending.review.lines.map((line) => (
-            <Text key={line} style={{ color: T.text, fontSize: 14, textAlign: "right" }}>
-              {`• ${line}`}
+            <Text key={line.join("|")} style={flip({ color: T.text, fontSize: 14, textAlign: "right" })}>
+              {`• ${t(...line)}`}
             </Text>
           ))}
-          <Text style={{ color: T.textSecondary, fontSize: 12, textAlign: "right" }}>
-            לפני השינוי יישמר גיבוי, ואפשר יהיה לבטל.
+          <Text style={flip({ color: T.textSecondary, fontSize: 12, textAlign: "right" })}>
+            {t("לפני השינוי יישמר גיבוי, ואפשר יהיה לבטל.")}
           </Text>
-          <View style={{ flexDirection: "row-reverse", gap: 8 }}>
+          <View style={flip({ flexDirection: "row-reverse", gap: 8 })}>
             <TouchableOpacity
               onPress={() => apply(pending.answer, pending.specs, pending.review)}
               style={{ flex: 1, paddingVertical: 10, borderRadius: 10, backgroundColor: T.red, alignItems: "center" }}
             >
-              <Text style={{ color: "#fff", fontWeight: "700" }}>לבצע</Text>
+              <Text style={{ color: "#fff", fontWeight: "700" }}>{t("לבצע")}</Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => setPending(null)}
               style={{ flex: 1, paddingVertical: 10, borderRadius: 10, borderWidth: 1, borderColor: T.border, alignItems: "center" }}
             >
-              <Text style={{ color: T.text, fontWeight: "700" }}>ביטול</Text>
+              <Text style={{ color: T.text, fontWeight: "700" }}>{t("ביטול")}</Text>
             </TouchableOpacity>
           </View>
         </View>
       ) : null}
       {undo && !pending ? (
-        <TouchableOpacity onPress={undoRun} style={{ flexDirection: "row-reverse", alignItems: "center", gap: 6 }}>
+        <TouchableOpacity onPress={undoRun} style={flip({ flexDirection: "row-reverse", alignItems: "center", gap: 6 })}>
           <Ionicons name="arrow-undo" size={16} color={T.accent} />
-          <Text style={{ color: T.accent, fontSize: 14, fontWeight: "600" }}>ביטול מה שהסקריפט שינה</Text>
+          <Text style={{ color: T.accent, fontSize: 14, fontWeight: "600" }}>{t("ביטול מה שהסקריפט שינה")}</Text>
         </TouchableOpacity>
       ) : null}
       {state.error ? <ErrorText error={state.error} /> : null}
@@ -211,7 +213,7 @@ function ScriptBlock({ block, engine, code = "", mode = "show", buttonLabel = "�
           onPress={press}
           disabled={state.running}
           activeOpacity={0.7}
-          style={{
+          style={flip({
             flexDirection: "row-reverse",
             alignItems: "center",
             justifyContent: "center",
@@ -219,7 +221,7 @@ function ScriptBlock({ block, engine, code = "", mode = "show", buttonLabel = "�
             paddingVertical: 14,
             borderRadius: T.radiusMd,
             backgroundColor: T.purple,
-          }}
+          })}
         >
           {state.running ? (
             <ActivityIndicator color="#fff" />
@@ -243,7 +245,7 @@ registerBlock("script", {
   component: ScriptBlock,
   group: "custom",
   label: "סקריפט",
-  describe: (b) => `סקריפט · ${b.props?.mode === "button" ? b.props?.buttonLabel || "כפתור" : "תצוגה"}`,
+  describe: (b) => t("סקריפט · {0}", b.props?.mode === "button" ? b.props?.buttonLabel || "כפתור" : "תצוגה"),
   fields: [
     {
       key: "mode",
@@ -260,6 +262,6 @@ registerBlock("script", {
   create: () => ({
     id: newBlockId(),
     type: "script",
-    props: { mode: "show", buttonLabel: "הרץ", code: EXAMPLE_SCRIPT },
+    props: { mode: "show", buttonLabel: t("הרץ"), code: EXAMPLE_SCRIPT },
   }),
 });

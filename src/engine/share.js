@@ -9,6 +9,7 @@
  * Everything here is pure; reading and writing files is in layoutFiles.js.
  */
 import { LAYOUT_SCHEMA_VERSION, cleanBlock, validateLayout } from "./layout.js";
+import { t } from "../i18n";
 
 export const LAYOUT_FILE_VERSION = 1;
 const APP = "SalaryApp";
@@ -38,7 +39,7 @@ export function buildLayoutFile(layout, now = new Date()) {
 /** One page as a file. */
 export function buildPageFile(layout, pageId, now = new Date()) {
   const page = layout.pages[pageId];
-  if (!page) throw new LayoutFileError("המסך לא נמצא");
+  if (!page) throw new LayoutFileError(t("המסך לא נמצא"));
   return {
     app: APP,
     kind: "page",
@@ -89,25 +90,25 @@ export function parseLayoutFile(text, isKnownType) {
   try {
     raw = typeof text === "string" ? JSON.parse(text) : text;
   } catch {
-    throw new LayoutFileError("הקובץ לא נקרא: זה לא קובץ מסכים");
+    throw new LayoutFileError(t("הקובץ לא נקרא: זה לא קובץ מסכים"));
   }
-  if (!isObject(raw)) throw new LayoutFileError("הקובץ לא נקרא: זה לא קובץ מסכים");
+  if (!isObject(raw)) throw new LayoutFileError(t("הקובץ לא נקרא: זה לא קובץ מסכים"));
 
   // A bare layout ({ tabs, pages }) is accepted too.
   if (!raw.kind && isObject(raw.pages) && Array.isArray(raw.tabs)) {
     raw = { app: APP, kind: "layout", fileVersion: 1, layout: raw };
   }
   if (raw.app !== APP || (raw.kind !== "layout" && raw.kind !== "page")) {
-    throw new LayoutFileError("זה לא קובץ מסכים של האפליקציה");
+    throw new LayoutFileError(t("זה לא קובץ מסכים של האפליקציה"));
   }
   if ((raw.fileVersion || 1) > LAYOUT_FILE_VERSION || (raw.schemaVersion || 1) > LAYOUT_SCHEMA_VERSION) {
-    throw new LayoutFileError("הקובץ נוצר בגרסה חדשה יותר של האפליקציה. כדאי לעדכן ולנסות שוב");
+    throw new LayoutFileError(t("הקובץ נוצר בגרסה חדשה יותר של האפליקציה. כדאי לעדכן ולנסות שוב"));
   }
 
   if (raw.kind === "layout") {
-    if (!isObject(raw.layout)) throw new LayoutFileError("הקובץ ריק");
+    if (!isObject(raw.layout)) throw new LayoutFileError(t("הקובץ ריק"));
     const { layout, problems, usedDefault } = validateLayout(raw.layout, isKnownType);
-    if (usedDefault) throw new LayoutFileError("אין בקובץ מסכים שאפשר להציג");
+    if (usedDefault) throw new LayoutFileError(t("אין בקובץ מסכים שאפשר להציג"));
     const titles = layout.tabs.map((id) => layout.pages[id].title || id);
     return {
       kind: "layout",
@@ -118,11 +119,11 @@ export function parseLayoutFile(text, isKnownType) {
   }
 
   const page = raw.page;
-  if (!isObject(page)) throw new LayoutFileError("הקובץ ריק");
+  if (!isObject(page)) throw new LayoutFileError(t("הקובץ ריק"));
   const problems = [];
   const root = cleanBlock(page.root, isKnownType, problems, "page");
-  if (!root) throw new LayoutFileError("אין בקובץ מסך שאפשר להציג");
-  const clean = { ...page, root, title: String(page.title || "מסך מקובץ") };
+  if (!root) throw new LayoutFileError(t("אין בקובץ מסך שאפשר להציג"));
+  const clean = { ...page, root, title: String(page.title || t("מסך מקובץ")) };
   if (!clean.tabLabel) clean.tabLabel = clean.title;
   return {
     kind: "page",
@@ -137,15 +138,15 @@ export function describeLayoutFile(parsed) {
   const { pages, titles, blocks, scripts } = parsed.summary;
   const lines = [
     parsed.kind === "page"
-      ? `מסך אחד: "${titles[0]}" (${blocks} רכיבים)`
-      : `${pages} מסכים: ${titles.join(", ")}`,
+      ? t("מסך אחד: \"{0}\" ({1} רכיבים)", titles[0], blocks)
+      : t("{0} מסכים: {1}", pages, titles.join(", ")),
   ];
   if (scripts) {
     lines.push(
-      `יש בקובץ ${scripts === 1 ? "סקריפט אחד" : `${scripts} סקריפטים`}. סקריפט עם כפתור יכול לשנות משמרות והגדרות, אז כדאי לייבא רק מאנשים שסומכים עליהם.`,
+      t("יש בקובץ {0}. סקריפט עם כפתור יכול לשנות משמרות והגדרות, אז כדאי לייבא רק מאנשים שסומכים עליהם.", scripts === 1 ? "סקריפט אחד" : t("{0} סקריפטים", scripts)),
     );
   }
-  if (parsed.problems.length) lines.push(`${parsed.problems.length} רכיבים לא מוכרים בגרסה הזו ולא ייובאו.`);
+  if (parsed.problems.length) lines.push(t("{0} רכיבים לא מוכרים בגרסה הזו ולא ייובאו.", parsed.problems.length));
   return lines.join("\n");
 }
 

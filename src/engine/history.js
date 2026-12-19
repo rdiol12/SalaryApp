@@ -7,6 +7,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { t } from "../i18n";
 
 export const HISTORY_KEY = "ui_layout_history";
 export const MAX_HISTORY = 30;
@@ -70,20 +71,20 @@ export function useLayoutHistory() {
 export function describeWhen(at, now = Date.now()) {
   const diff = Math.max(0, now - at);
   const min = Math.floor(diff / 60000);
-  if (min < 1) return "הרגע";
-  if (min < 60) return min === 1 ? "לפני דקה" : `לפני ${min} דקות`;
+  if (min < 1) return t("הרגע");
+  if (min < 60) return min === 1 ? t("לפני דקה") : t("לפני {0} דקות", min);
   const d = new Date(at);
   const n = new Date(now);
   const pad = (x) => String(x).padStart(2, "0");
   const time = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  if (d.toDateString() === n.toDateString()) return `היום ${time}`;
+  if (d.toDateString() === n.toDateString()) return t("היום {0}", time);
   return `${d.getDate()}.${d.getMonth() + 1} ${time}`;
 }
 
 /** A short description of a saved version. Pure. */
 export function describeVersion(layout) {
-  if (!layout) return "המסכים הרגילים";
+  if (!layout) return t("המסכים הרגילים");
   const tabs = Array.isArray(layout.tabs) ? layout.tabs : [];
-  const titles = tabs.map((id) => layout.pages?.[id]?.tabLabel || layout.pages?.[id]?.title || id);
-  return `${tabs.length} לשוניות: ${titles.join(", ")}`;
+  const titles = tabs.map((id) => t(layout.pages?.[id]?.tabLabel || layout.pages?.[id]?.title || id));
+  return t("{0} לשוניות: {1}", tabs.length, titles.join(", "));
 }

@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 /**
  * Alert when a running shift reaches a set number of hours (8 by default).
  *
@@ -73,19 +74,19 @@ export function buildWorkAlerts(
   if (settings.leadMinutes > 0) {
     out.push({
       date: new Date(reach.getTime() - settings.leadMinutes * 60000),
-      title: `עוד ${settings.leadMinutes} דק׳ למשמרת של ${h} שעות`,
+      title: t("עוד {0} דק׳ למשמרת של {1} שעות", settings.leadMinutes, h),
       body: approved
-        ? `שעות נוספות אושרו להיום. ${h} שעות ב-${timeLabel(reach)}.`
-        : `המשמרת תגיע ל-${h} שעות ב-${timeLabel(reach)}.`,
+        ? t("שעות נוספות אושרו להיום. {0} שעות ב-{1}.", h, timeLabel(reach))
+        : t("המשמרת תגיע ל-{0} שעות ב-{1}.", h, timeLabel(reach)),
     });
   }
 
   out.push({
     date: reach,
-    title: `הגעת ל-${h} שעות עבודה`,
+    title: t("הגעת ל-{0} שעות עבודה", h),
     body: approved
-      ? "שעות נוספות אושרו להיום, אפשר להמשיך."
-      : "לא סומן אישור לשעות נוספות היום. זה הזמן לסיים את המשמרת.",
+      ? t("שעות נוספות אושרו להיום, אפשר להמשיך.")
+      : t("לא סומן אישור לשעות נוספות היום. זה הזמן לסיים את המשמרת."),
   });
 
   if (!approved && settings.repeatMinutes > 0) {
@@ -93,8 +94,8 @@ export function buildWorkAlerts(
       const extra = settings.repeatMinutes * i;
       out.push({
         date: new Date(reach.getTime() + extra * 60000),
-        title: `תזכורת: עברת ${h} שעות`,
-        body: `עברו ${extra} דק׳ מעבר ל-${h} שעות, בלי אישור לשעות נוספות.`,
+        title: t("תזכורת: עברת {0} שעות", h),
+        body: t("עברו {0} דק׳ מעבר ל-{1} שעות, בלי אישור לשעות נוספות.", extra, h),
       });
     }
   }

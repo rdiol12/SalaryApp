@@ -1,19 +1,18 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   Dimensions,
   Animated,
   Easing,
-  I18nManager,
   PanResponder,
   ScrollView,
 } from "react-native";
+import Text from "../i18n/Text";
 import GlassSurface, { useLiquidGlass } from "./common/GlassSurface.js";
 import { LinearGradient } from "expo-linear-gradient";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "../i18n/Ionicons";
 import * as Haptics from "expo-haptics";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { darkTheme as T, themedStyles } from "../constants/theme.js";
@@ -22,6 +21,7 @@ import { monthKeyOf } from "../utils/bonuses.js";
 import { formatMonthLabel } from "../utils/shiftFilters.js";
 import { describeLastBackup, LAST_BACKUP_KEY } from "../utils/backup.js";
 import appJson from "../../app.json";
+import { t, isRTL } from "../i18n";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const DRAWER_WIDTH = SCREEN_WIDTH * 0.78;
@@ -66,12 +66,17 @@ export default function SideDrawer({
     if (isOpen && mounted) animateTo(1);
   }, [isOpen, mounted]);
 
-  // The drawer is pinned to the physical left edge (where the menu button
-  // is) and slides out to the left. Transforms are never mirrored in RTL.
+  // The drawer is pinned to the edge where the menu button is: the left
+  // in Hebrew, the right in English (the layout is mirrored), and slides
+  // out over that edge. `side` is 1 for a left drawer, -1 for a right one.
+  const side = isRTL() ? 1 : -1;
   const translateX = progress.interpolate({
     inputRange: [0, 1],
-    outputRange: [-DRAWER_WIDTH, 0],
+    outputRange: [-DRAWER_WIDTH * side, 0],
   });
+  // Read at touch time: the language can change while this stays mounted.
+  const outside = (x) => (isRTL() ? x > DRAWER_WIDTH : x < SCREEN_WIDTH - DRAWER_WIDTH);
+  const towardEdge = (g) => (isRTL() ? 1 : -1) * g.dx;
 
   // Tap anywhere outside the menu to close it; swipe left on the menu or
   // outside it to drag it closed (it follows the finger).
@@ -80,9 +85,8 @@ export default function SideDrawer({
       // A touch that starts beside the menu belongs to the menu layer, in
       // the capture phase so nothing underneath can take it; on release a
       // tap closes the menu.
-      onStartShouldSetPanResponder: (e) => e.nativeEvent.pageX > DRAWER_WIDTH,
-      onStartShouldSetPanResponderCapture: (e) =>
-        e.nativeEvent.pageX > DRAWER_WIDTH,
+      onStartShouldSetPanResponder: (e) => outside(e.nativeEvent.pageX),
+      onStartShouldSetPanResponderCapture: (e) => outside(e.nativeEvent.pageX),
       onPanResponderTerminationRequest: () => false,
       onMoveShouldSetPanResponder: (_, g) =>
         Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
@@ -90,10 +94,11 @@ export default function SideDrawer({
       onMoveShouldSetPanResponderCapture: (_, g) =>
         Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
       onPanResponderMove: (_, g) =>
-        progress.setValue(Math.max(0, Math.min(1, 1 + Math.min(0, g.dx) / DRAWER_WIDTH))),
+        progress.setValue(Math.max(0, Math.min(1, 1 + Math.min(0, towardEdge(g)) / DRAWER_WIDTH))),
       onPanResponderRelease: (_, g) => {
         const tap = Math.abs(g.dx) < 8 && Math.abs(g.dy) < 8;
-        if (tap || g.dx < -DRAWER_WIDTH * 0.3 || g.vx < -0.5) onCloseRef.current?.();
+        const vx = (isRTL() ? 1 : -1) * g.vx;
+        if (tap || towardEdge(g) < -DRAWER_WIDTH * 0.3 || vx < -0.5) onCloseRef.current?.();
         else animateTo(1);
       },
       onPanResponderTerminate: () => animateTo(1),
@@ -186,7 +191,7 @@ export default function SideDrawer({
       <Animated.View
         style={[
           styles.drawer,
-          I18nManager.isRTL ? { right: 0 } : { left: 0 },
+          isRTL() ? { left: 0 } : { right: 0 },
           T.shadows.lg,
           { transform: [{ translateX }] },
         ]}
@@ -212,7 +217,7 @@ export default function SideDrawer({
               </LinearGradient>
               <View style={styles.headerInfo}>
                 <Text style={styles.username} numberOfLines={1}>
-                  {config.userName || "משתמש"}
+                  {config.userName || t("משתמש")}
                 </Text>
                 {activeJob ? (
                   <TouchableOpacity
@@ -224,7 +229,7 @@ export default function SideDrawer({
                     }}
                     activeOpacity={0.7}
                     accessibilityRole="button"
-                    accessibilityLabel={`עבודה: ${activeJob.name}${multiJob ? ", החלפת עבודה" : ""}`}
+                    accessibilityLabel={t("עבודה: {0}{1}", activeJob.name, multiJob ? ", החלפת עבודה" : "")}
                   >
                     <Ionicons name="briefcase" size={12} color={T.accentDark} />
                     <Text style={styles.jobChipText} numberOfLines={1}>
@@ -273,14 +278,14 @@ export default function SideDrawer({
               activeOpacity={0.8}
               onPress={() => act("month")}
               accessibilityRole="button"
-              accessibilityLabel="לסיכום החודש"
+              accessibilityLabel={t("לסיכום החודש")}
             >
               <View style={styles.monthTop}>
                 <Text style={styles.monthLabel}>
-                  {formatMonthLabel(month.getMonth(), month.getFullYear())} · נטו משוער
+                  {formatMonthLabel(month.getMonth(), month.getFullYear())}{t(" · נטו משוער")}
                 </Text>
                 <View style={styles.monthLink}>
-                  <Text style={styles.monthLinkText}>לסיכום החודש</Text>
+                  <Text style={styles.monthLinkText}>{t("לסיכום החודש")}</Text>
                   <Ionicons name="chevron-back" size={12} color={T.accent} />
                 </View>
               </View>
@@ -297,82 +302,82 @@ export default function SideDrawer({
                   </View>
                   <View style={styles.goalRow}>
                     <Text style={[styles.goalText, isReached && { color: T.green }]}>
-                      {Math.round(ratio * 100)}% מהיעד
+                      {Math.round(ratio * 100)}{t("% מהיעד")}
                     </Text>
-                    <Text style={styles.goalText}>יעד ₪{goal.toLocaleString()}</Text>
+                    <Text style={styles.goalText}>{t("יעד ₪")}{goal.toLocaleString()}</Text>
                   </View>
                 </>
               ) : (
-                <Text style={styles.goalText}>לא הוגדר יעד חודשי</Text>
+                <Text style={styles.goalText}>{t("לא הוגדר יעד חודשי")}</Text>
               )}
             </TouchableOpacity>
 
-            <Group title="החודש">
+            <Group title={t("החודש")}>
               <Row
                 icon="document-text-outline"
                 color={T.accent}
                 tint={T.accentLight}
-                label="השוואה לתלוש"
-                hint="בדיקה מול התלוש שקיבלת"
+                label={t("השוואה לתלוש")}
+                hint={t("בדיקה מול התלוש שקיבלת")}
                 action="payslip"
               />
               <Row
                 icon="logo-whatsapp"
                 color={T.green}
                 tint={T.greenLight}
-                label="שליחת דוח ב-WhatsApp"
-                hint="משמרות וסיכום שכר"
+                label={t("שליחת דוח ב-WhatsApp")}
+                hint={t("משמרות וסיכום שכר")}
                 action="whatsapp"
                 last
               />
             </Group>
 
             {/* Each opens the settings at that part. */}
-            <Group title="הגדרות">
+            <Group title={t("הגדרות")}>
               <Row
                 icon="person-circle-outline"
                 color={T.accent}
                 tint={T.accentLight}
-                label="פרופיל ומשרות"
+                label={t("פרופיל ומשרות")}
                 action="settings:profile"
               />
               <Row
                 icon="cash-outline"
                 color={T.orange}
                 tint={T.orangeLight}
-                label="שכר ושעות נוספות"
+                label={t("שכר ושעות נוספות")}
                 action="settings:salary"
               />
               <Row
                 icon="notifications-outline"
                 color={T.purple}
                 tint={T.purpleLight}
-                label="התראות"
+                label={t("התראות")}
                 action="settings:notifications"
               />
               <Row
                 icon="color-wand-outline"
                 color={T.green}
                 tint={T.greenLight}
-                label="עריכת המסכים"
+                label={t("עריכת המסכים")}
                 action="editLayout"
               />
               <Row
                 icon="grid-outline"
                 color={T.textSecondary}
                 tint={T.tintStrong}
-                label="תצוגה ונתונים"
+                label={t("תצוגה ונתונים")}
                 action="settings:display"
                 last
               />
             </Group>
 
-            <Group title="נתונים">
+            <Group title={t("נתונים")}>
               <Row
                 icon="cloud-upload-outline"
                 color={T.purple}
                 tint={T.purpleLight}
-                label="גיבוי עכשיו"
+                label={t("גיבוי עכשיו")}
                 hint={describeLastBackup(lastBackupAt)}
                 action="backup"
               />
@@ -380,7 +385,7 @@ export default function SideDrawer({
                 icon="cloud-download-outline"
                 color={T.purple}
                 tint={T.purpleLight}
-                label="שחזור מגיבוי"
+                label={t("שחזור מגיבוי")}
                 action="restore"
                 last
               />
@@ -395,7 +400,7 @@ export default function SideDrawer({
               activeOpacity={0.6}
             >
               <Ionicons name="information-circle-outline" size={16} color={T.textSecondary} />
-              <Text style={styles.footerText}>אודות · v{appJson.expo.version}</Text>
+              <Text style={styles.footerText}>{t("אודות · v")}{appJson.expo.version}</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.footerBtn}
@@ -403,7 +408,7 @@ export default function SideDrawer({
               activeOpacity={0.6}
             >
               <Ionicons name="trash-outline" size={15} color={T.red} />
-              <Text style={[styles.footerText, { color: T.red }]}>איפוס החודש</Text>
+              <Text style={[styles.footerText, { color: T.red }]}>{t("איפוס החודש")}</Text>
             </TouchableOpacity>
           </View>
         </View>

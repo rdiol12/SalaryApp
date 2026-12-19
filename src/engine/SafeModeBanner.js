@@ -3,8 +3,10 @@
  * screens are switched off for this launch and the default ones are drawn.
  */
 import React from "react";
-import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { View, TouchableOpacity, StyleSheet } from "react-native";
+import Text from "../i18n/Text";
+import Ionicons from "../i18n/Ionicons";
+import { t } from "../i18n";
 import { darkTheme as T, themedStyles } from "../constants/theme.js";
 
 export default function SafeModeBanner({ canUndo, onUndo, onRetry, onUseDefault }) {
@@ -12,22 +14,22 @@ export default function SafeModeBanner({ canUndo, onUndo, onRetry, onUseDefault 
     <View style={styles.box} accessibilityRole="alert">
       <View style={styles.titleRow}>
         <Ionicons name="shield-checkmark-outline" size={20} color={T.accent} />
-        <Text style={styles.title}>מצב בטוח</Text>
+        <Text style={styles.title}>{t("מצב בטוח")}</Text>
       </View>
       <Text style={styles.text}>
-        האפליקציה נסגרה כמה פעמים מיד אחרי שנפתחה, אז הפעם מוצגים המסכים הרגילים. המשמרות וההגדרות לא השתנו.
+        {t("האפליקציה נסגרה כמה פעמים מיד אחרי שנפתחה, אז הפעם מוצגים המסכים הרגילים. המשמרות וההגדרות לא השתנו.")}
       </Text>
       <View style={styles.buttons}>
         {canUndo ? (
           <TouchableOpacity style={[styles.btn, styles.primary]} onPress={onUndo}>
-            <Text style={[styles.btnText, { color: "#fff" }]}>ביטול השינוי האחרון</Text>
+            <Text style={[styles.btnText, { color: "#fff" }]}>{t("ביטול השינוי האחרון")}</Text>
           </TouchableOpacity>
         ) : null}
         <TouchableOpacity style={styles.btn} onPress={onRetry}>
-          <Text style={styles.btnText}>לנסות שוב את המסכים שלי</Text>
+          <Text style={styles.btnText}>{t("לנסות שוב את המסכים שלי")}</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.btn} onPress={onUseDefault}>
-          <Text style={styles.btnText}>להישאר עם המסכים הרגילים</Text>
+          <Text style={styles.btnText}>{t("להישאר עם המסכים הרגילים")}</Text>
         </TouchableOpacity>
       </View>
     </View>

@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 /**
  * What the block settings can offer: the live values a block can show,
  * how to format them, colors and icons. Labels are what users see.
@@ -57,7 +58,7 @@ export function formatValue(value, format = "number") {
     case "currency":
       return `₪${Math.round(n).toLocaleString()}`;
     case "hours":
-      return `${round2(n)} שע׳`;
+      return t("{0} שע׳", round2(n));
     case "percent":
       return `${Math.round(n)}%`;
     default:

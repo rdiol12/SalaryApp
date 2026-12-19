@@ -1,19 +1,20 @@
 import React, { useEffect, useRef } from "react";
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   Animated,
   Alert,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Text from "../i18n/Text";
+import Ionicons from "../i18n/Ionicons";
 import * as Haptics from "expo-haptics";
 import { darkTheme as T, themedStyles } from "../constants/theme.js";
 import useWorkAlert from "../hooks/useWorkAlert.js";
 import { timeLabel } from "../utils/workAlert.js";
 import useDailyTargetReminder from "../hooks/useDailyTargetReminder.js";
 import { formatClock, formatHoursMinutes } from "../utils/dailyTarget.js";
+import { t } from "../i18n";
 
 /**
  * `clock` is the shared useShiftClock() from App, so a shift started or ended
@@ -41,9 +42,9 @@ export default function ShiftClockBar({ clock, onShiftEnd, config, shifts }) {
   // "יעד היום 8:24" when idle, "יעד ב-16:54" while on shift.
   let targetLabel = null;
   if (target) {
-    if (target.hours <= 0) targetLabel = "עמדת במינימום ✓";
-    else if (clockedIn && reachedAt) targetLabel = `יעד ב-${formatClock(reachedAt)}`;
-    else if (target.isWorkDay) targetLabel = `יעד היום ${formatHoursMinutes(target.hours)}`;
+    if (target.hours <= 0) targetLabel = t("עמדת במינימום ✓");
+    else if (clockedIn && reachedAt) targetLabel = t("יעד ב-{0}", formatClock(reachedAt));
+    else if (target.isWorkDay) targetLabel = t("יעד היום {0}", formatHoursMinutes(target.hours));
   }
 
   // Pulse animation when clocked in
@@ -87,10 +88,10 @@ export default function ShiftClockBar({ clock, onShiftEnd, config, shifts }) {
   };
 
   const handleCancel = () => {
-    Alert.alert("ביטול משמרת", "לבטל את המשמרת הנוכחית?", [
-      { text: "לא", style: "cancel" },
+    Alert.alert(t("ביטול משמרת"), t("לבטל את המשמרת הנוכחית?"), [
+      { text: t("לא"), style: "cancel" },
       {
-        text: "ביטול משמרת",
+        text: t("ביטול משמרת"),
         style: "destructive",
         onPress: cancel,
       },
@@ -115,11 +116,11 @@ export default function ShiftClockBar({ clock, onShiftEnd, config, shifts }) {
         <Text
           style={[styles.alertText, passed && !approved && { color: T.red }]}
         >
-          {!clockedIn ? "משמרת ידנית: " : ""}
+          {!clockedIn ? t("משמרת ידנית: ") : ""}
           {passed
-            ? `עברת ${settings.thresholdHours} שעות`
-            : `${settings.thresholdHours} שעות ב-${timeLabel(reachTime)}`}
-          {!clockedIn && plannedEnd ? ` · סיום ${timeLabel(plannedEnd)}` : ""}
+            ? t("עברת {0} שעות", settings.thresholdHours)
+            : t("{0} שעות ב-{1}", settings.thresholdHours, timeLabel(reachTime))}
+          {!clockedIn && plannedEnd ? t(" · סיום {0}", timeLabel(plannedEnd)) : ""}
         </Text>
       </View>
       <TouchableOpacity
@@ -133,7 +134,7 @@ export default function ShiftClockBar({ clock, onShiftEnd, config, shifts }) {
           color={approved ? "#fff" : T.textSecondary}
         />
         <Text style={[styles.approveText, approved && { color: "#fff" }]}>
-          שעות נוספות אושרו היום
+          {t("שעות נוספות אושרו היום")}
         </Text>
       </TouchableOpacity>
     </View>
@@ -148,7 +149,7 @@ export default function ShiftClockBar({ clock, onShiftEnd, config, shifts }) {
           activeOpacity={0.75}
         >
           <Ionicons name="play-circle" size={22} color={T.accent} />
-          <Text style={styles.idleText}>התחל משמרת</Text>
+          <Text style={styles.idleText}>{t("התחל משמרת")}</Text>
           {targetLabel ? <Text style={styles.idleTarget}>· {targetLabel}</Text> : null}
           <Ionicons name="time-outline" size={16} color={T.textSecondary} />
         </TouchableOpacity>
@@ -166,7 +167,7 @@ export default function ShiftClockBar({ clock, onShiftEnd, config, shifts }) {
         <View style={styles.timerSection}>
           <Text style={styles.elapsed}>{formatElapsed()}</Text>
           <Text style={styles.since}>
-            מ-{startLabel}
+            {t("מ-")}{startLabel}
             {targetLabel ? ` · ${targetLabel}` : ""}
           </Text>
         </View>
@@ -178,7 +179,7 @@ export default function ShiftClockBar({ clock, onShiftEnd, config, shifts }) {
           activeOpacity={0.7}
         >
           <Ionicons name="stop-circle" size={20} color="#fff" />
-          <Text style={styles.stopText}>סיום</Text>
+          <Text style={styles.stopText}>{t("סיום")}</Text>
         </TouchableOpacity>
 
         {/* Cancel (trash) */}

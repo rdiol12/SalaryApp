@@ -15,7 +15,7 @@ import {
   ScrollView as GHScrollView,
 } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { darkTheme as T } from "../../constants/theme.js";
+import { darkTheme as T, themedStyles } from "../../constants/theme.js";
 
 const SheetContext = createContext(null);
 
@@ -195,7 +195,7 @@ export default function SwipeSheet({ visible, onClose, children, backgroundColor
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   root: { flex: 1 },
   // Explicit size: absoluteFillObject was laid out 0 high on device.
   backdrop: {
@@ -214,4 +214,4 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   content: { flex: 1 },
-});
+}));

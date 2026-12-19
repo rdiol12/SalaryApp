@@ -2,7 +2,7 @@ import React from "react";
 import { TouchableOpacity, StyleSheet, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "../i18n/Ionicons";
 import { darkTheme as T, themedStyles } from "../constants/theme.js";
 import GlassSurface, { useLiquidGlass } from "./common/GlassSurface.js";
 

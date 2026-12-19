@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { View, Text, StyleSheet, TouchableOpacity, Alert } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { View, StyleSheet, TouchableOpacity, Alert } from "react-native";
+import Text from "../../i18n/Text";
+import Ionicons from "../../i18n/Ionicons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system/legacy";
@@ -13,6 +14,7 @@ import {
   LAST_BACKUP_KEY,
 } from "../../utils/backup.js";
 import { darkTheme as T, themedStyles } from "../../constants/theme.js";
+import { t } from "../../i18n";
 
 /**
  * Pick a backup file, confirm, and hand it to onRestore. Used by the
@@ -32,20 +34,20 @@ export const pickAndRestoreBackup = async (onRestore) => {
     const backup = parseBackup(content);
 
     Alert.alert(
-      "שחזור נתונים",
-      `${describeBackup(backup)}.\n\nכל הנתונים שבטלפון עכשיו (הגדרות, עבודות ומשמרות) יוחלפו בנתוני הגיבוי. להמשיך?`,
+      t("שחזור נתונים"),
+      t("{0}.\n\nכל הנתונים שבטלפון עכשיו (הגדרות, עבודות ומשמרות) יוחלפו בנתוני הגיבוי. להמשיך?", describeBackup(backup)),
       [
-        { text: "ביטול", style: "cancel" },
+        { text: t("ביטול"), style: "cancel" },
         {
-          text: "שחזר",
+          text: t("שחזר"),
           style: "destructive",
           onPress: () => {
             try {
               onRestore(backup);
-              Alert.alert("הצלחה", "הנתונים שוחזרו בהצלחה");
+              Alert.alert(t("הצלחה"), t("הנתונים שוחזרו בהצלחה"));
             } catch (e) {
               console.error(e);
-              Alert.alert("שגיאה", "שחזור נכשל");
+              Alert.alert(t("שגיאה"), t("שחזור נכשל"));
             }
           },
         },
@@ -53,11 +55,11 @@ export const pickAndRestoreBackup = async (onRestore) => {
     );
   } catch (e) {
     if (e instanceof BackupError) {
-      Alert.alert("שגיאה", e.message);
+      Alert.alert(t("שגיאה"), e.message);
       return;
     }
     console.error(e);
-    Alert.alert("שגיאה", "שחזור נכשל");
+    Alert.alert(t("שגיאה"), t("שחזור נכשל"));
   }
 };
 
@@ -79,7 +81,7 @@ export default function DataManagement({ backupPayload, onRestore }) {
       await backupData(backupPayload());
       loadLastBackup();
     } catch (e) {
-      Alert.alert("שגיאה", "הגיבוי נכשל");
+      Alert.alert(t("שגיאה"), t("הגיבוי נכשל"));
     }
   };
 
@@ -87,7 +89,7 @@ export default function DataManagement({ backupPayload, onRestore }) {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.sectionTitle}>ניהול נתונים</Text>
+      <Text style={styles.sectionTitle}>{t("ניהול נתונים")}</Text>
 
       <View style={styles.row}>
         <TouchableOpacity
@@ -96,7 +98,7 @@ export default function DataManagement({ backupPayload, onRestore }) {
           activeOpacity={0.7}
         >
           <Ionicons name="cloud-upload-outline" size={20} color={T.accent} />
-          <Text style={styles.btnText}>גיבוי נתונים</Text>
+          <Text style={styles.btnText}>{t("גיבוי נתונים")}</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -105,16 +107,14 @@ export default function DataManagement({ backupPayload, onRestore }) {
           activeOpacity={0.7}
         >
           <Ionicons name="cloud-download-outline" size={20} color={T.red} />
-          <Text style={[styles.btnText, { color: T.red }]}>שחזור נתונים</Text>
+          <Text style={[styles.btnText, { color: T.red }]}>{t("שחזור נתונים")}</Text>
         </TouchableOpacity>
       </View>
 
       <Text style={styles.lastBackup}>{describeLastBackup(lastBackupAt)}</Text>
 
       <Text style={styles.infoText}>
-        המשמרות שמורות רק בטלפון. גיבוי יוצר קובץ עם כל העבודות והמשמרות: בחר
-        "שמור בקבצים" כדי לשמור אותו ב-iCloud Drive. שחזור מחליף את כל הנתונים
-        באפליקציה בנתוני הקובץ.
+        {t("המשמרות שמורות רק בטלפון. גיבוי יוצר קובץ עם כל העבודות והמשמרות: בחר \"שמור בקבצים\" כדי לשמור אותו ב-iCloud Drive. שחזור מחליף את כל הנתונים באפליקציה בנתוני הקובץ.")}
       </Text>
     </View>
   );

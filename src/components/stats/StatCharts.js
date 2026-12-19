@@ -1,11 +1,13 @@
 import React from "react";
 import { shiftPayPercent } from "../../utils/shiftUtils.js";
-import { View, Text, StyleSheet, Dimensions } from "react-native";
+import { View, StyleSheet, Dimensions } from "react-native";
+import Text from "../../i18n/Text";
 import { LineChart, BarChart, PieChart } from "react-native-chart-kit";
 import { darkTheme as T, themedStyles } from "../../constants/theme.js";
 import { parseDateLocal } from "../../utils/shiftFilters.js";
 import { computeTieredBreakdown } from "../../utils/overtimeUtils.js";
 import { getHourlyRate, isGlobalWorker } from "../../utils/employment.js";
+import { t } from "../../i18n";
 
 /**
  * `monthlyShifts` may mix jobs (the כל העבודות view): a shift that carries
@@ -81,10 +83,10 @@ export default function StatCharts({ monthlyShifts, config, chartWidth, hoursOnl
   const barSeries = normalizeSeries(weeklyLabels, weeklyOvertime);
 
   const pieData = [
-    { name: "עבודה", count: typeCounts.עבודה, color: T.accent },
-    { name: "שבת", count: typeCounts.שבת, color: T.orange },
-    { name: "מחלה", count: typeCounts.מחלה, color: T.red },
-    { name: "חופש", count: typeCounts.חופש, color: T.green },
+    { name: t("עבודה"), count: typeCounts.עבודה, color: T.accent },
+    { name: t("שבת"), count: typeCounts.שבת, color: T.orange },
+    { name: t("מחלה"), count: typeCounts.מחלה, color: T.red },
+    { name: t("חופש"), count: typeCounts.חופש, color: T.green },
   ]
     .filter((p) => p.count > 0)
     .map((p) => ({
@@ -132,7 +134,7 @@ export default function StatCharts({ monthlyShifts, config, chartWidth, hoursOnl
 
   return (
     <View style={styles.section}>
-      <Text style={styles.chartTitle}>{hoursOnly ? "שעות שבועיות" : "שכר שבועי"}</Text>
+      <Text style={styles.chartTitle}>{hoursOnly ? t("שעות שבועיות") : t("שכר שבועי")}</Text>
       <View style={styles.chartMirrorWrap}>
         <LineChart
           data={{
@@ -147,7 +149,7 @@ export default function StatCharts({ monthlyShifts, config, chartWidth, hoursOnl
         />
       </View>
 
-      <Text style={styles.chartTitle}>שעות נוספות לפי שבוע</Text>
+      <Text style={styles.chartTitle}>{t("שעות נוספות לפי שבוע")}</Text>
       <View style={styles.chartMirrorWrap}>
         <BarChart
           data={{
@@ -162,7 +164,7 @@ export default function StatCharts({ monthlyShifts, config, chartWidth, hoursOnl
         />
       </View>
 
-      <Text style={styles.chartTitle}>התפלגות סוגי משמרות</Text>
+      <Text style={styles.chartTitle}>{t("התפלגות סוגי משמרות")}</Text>
       {pieData.length > 0 ? (
         <PieChart
           data={pieData}
@@ -176,7 +178,7 @@ export default function StatCharts({ monthlyShifts, config, chartWidth, hoursOnl
           style={styles.chart}
         />
       ) : (
-        <Text style={styles.chartEmpty}>אין נתונים להצגה</Text>
+        <Text style={styles.chartEmpty}>{t("אין נתונים להצגה")}</Text>
       )}
     </View>
   );

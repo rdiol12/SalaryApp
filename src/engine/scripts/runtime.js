@@ -109,7 +109,7 @@ export const BULK_SHIFT_LIMIT = 3;
  *                 more than BULK_SHIFT_LIMIT shifts.
  *   changesData:  it saves or deletes shifts or changes settings (an
  *                 automatic backup is taken before those run).
- *   lines:        Hebrew sentences for the confirm card.
+ *   lines:        sentences for the confirm card, as [text, ...values] for t().
  */
 export function reviewScriptActions(specs = [], shifts = {}) {
   let added = 0;
@@ -126,12 +126,12 @@ export function reviewScriptActions(specs = [], shifts = {}) {
       settingKeys.push(...Object.keys(s.args?.values || {}));
     }
   }
-  const count = (n, one, many) => (n === 1 ? one : `${n} ${many}`);
+  // Each line is [text, ...values] for t().
   const lines = [];
-  if (deleted) lines.push(`למחוק ${count(deleted, "משמרת אחת", "משמרות")}`);
-  if (replaced) lines.push(`לשנות ${count(replaced, "משמרת קיימת אחת", "משמרות קיימות")}`);
-  if (added) lines.push(`להוסיף ${count(added, "משמרת אחת", "משמרות")}`);
-  if (settingKeys.length) lines.push(`לשנות הגדרות: ${settingKeys.join(", ")}`);
+  if (deleted) lines.push(deleted === 1 ? ["למחוק משמרת אחת"] : ["למחוק {0} משמרות", deleted]);
+  if (replaced) lines.push(replaced === 1 ? ["לשנות משמרת קיימת אחת"] : ["לשנות {0} משמרות קיימות", replaced]);
+  if (added) lines.push(added === 1 ? ["להוסיף משמרת אחת"] : ["להוסיף {0} משמרות", added]);
+  if (settingKeys.length) lines.push(["לשנות הגדרות: {0}", settingKeys.join(", ")]);
   const shiftChanges = added + replaced + deleted;
   return {
     added,

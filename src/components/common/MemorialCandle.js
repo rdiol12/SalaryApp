@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from "react";
 import { View, Animated, Easing, StyleSheet } from "react-native";
 import Svg, { Path, Defs, LinearGradient, RadialGradient, Stop, Rect, Ellipse } from "react-native-svg";
+import { t } from "../../i18n";
 
 /**
  * A memorial candle (נר נשמה): a glass jar with a softly flickering flame.
@@ -75,7 +76,7 @@ export default function MemorialCandle({ size = 64 }) {
   const jarH = h - jarTop;
 
   return (
-    <View style={{ width: w, height: h }} accessibilityLabel="נר נשמה">
+    <View style={{ width: w, height: h }} accessibilityLabel={t("נר נשמה")}>
       {/* Halo */}
       <Animated.View
         pointerEvents="none"

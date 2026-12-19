@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { isDateInSalaryMonth } from "./salaryCycle.js";
 
 export const parseDateLocal = (dateStr) => {
@@ -87,5 +88,5 @@ export const HEBREW_MONTHS = [
  * Format a month/year label in Hebrew
  */
 export const formatMonthLabel = (month, year) => {
-  return `${HEBREW_MONTHS[month]} ${year}`;
+  return `${t(HEBREW_MONTHS[month])} ${year}`;
 };

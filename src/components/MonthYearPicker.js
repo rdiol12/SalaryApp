@@ -1,16 +1,17 @@
 import React, { useState } from "react";
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   Modal,
   FlatList,
   Dimensions,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Text from "../i18n/Text";
+import Ionicons from "../i18n/Ionicons";
 import { BlurView } from "expo-blur";
 import { darkTheme as T, themedStyles } from "../constants/theme.js";
+import { t } from "../i18n";
 
 const { width } = Dimensions.get("window");
 
@@ -108,7 +109,7 @@ export default function MonthYearPicker({ visible, value, onClose, onSelect }) {
           </View>
 
           <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
-            <Text style={styles.closeBtnText}>סגור</Text>
+            <Text style={styles.closeBtnText}>{t("סגור")}</Text>
           </TouchableOpacity>
         </TouchableOpacity>
       </TouchableOpacity>

@@ -33,6 +33,7 @@ import { computeTieredTotal } from "./overtimeUtils.js";
 import { calculateNetSalary } from "./calculations.js";
 import { PRESETS, shiftPayPercent } from "./shiftUtils.js";
 import { newBonus, monthKeyOf } from "./bonuses.js";
+import { t } from "../i18n";
 
 export const MAIN_JOB_ID = "main";
 
@@ -119,7 +120,7 @@ export const newJobId = () =>
 
 export const createJob = ({ name, isPrimary = false, settings = {} } = {}) => ({
   id: newJobId(),
-  name: name || "עבודה נוספת",
+  name: name || t("עבודה נוספת"),
   isPrimary,
   taxCoordination: false,
   coordinatedTaxRate: "",
@@ -147,7 +148,7 @@ const migrateJobSettings = (settings) => {
     monthlyBonus: "0",
     bonuses: [
       ...(Array.isArray(settings.bonuses) ? settings.bonuses : []),
-      newBonus({ name: "בונוס חודשי", amount: String(legacy) }),
+      newBonus({ name: t("בונוס חודשי"), amount: String(legacy) }),
     ],
   };
 };
@@ -164,7 +165,7 @@ export const migrateConfig = (config = {}) => {
     jobs = [
       {
         id: MAIN_JOB_ID,
-        name: "עבודה 1",
+        name: t("עבודה 1"),
         isPrimary: true,
         taxCoordination: false,
         coordinatedTaxRate: "",
@@ -185,7 +186,7 @@ export const migrateConfig = (config = {}) => {
     coordinationAboveRate: "",
     coordinationStartMonth: "1",
     ...j,
-    name: j.name || `עבודה ${i + 1}`,
+    name: j.name || t("עבודה {0}", i + 1),
     isPrimary: i === primaryIdx,
     settings: migrateJobSettings({ ...DEFAULT_JOB_SETTINGS, ...(j.settings || {}) }),
   }));

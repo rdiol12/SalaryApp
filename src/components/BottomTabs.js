@@ -1,14 +1,14 @@
 import React from "react";
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   Dimensions,
   Platform,
 } from "react-native";
+import Text from "../i18n/Text";
 import GlassSurface from "./common/GlassSurface.js";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "../i18n/Ionicons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import { darkTheme as T, themedStyles } from "../constants/theme.js";

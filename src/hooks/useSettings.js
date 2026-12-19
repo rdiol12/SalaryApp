@@ -9,6 +9,7 @@ import {
   applyJobConfig,
   DEFAULT_JOB_SETTINGS,
 } from "../utils/jobs.js";
+import { t } from "../i18n";
 
 // Person-level defaults; pay settings live on each job (see utils/jobs.js).
 const DEFAULT_CONFIG = migrateConfig({
@@ -45,9 +46,9 @@ export default function useSettings() {
     } catch (e) {
       console.error("Error loading config", e);
       Alert.alert(
-        "שגיאה בטעינת הגדרות",
-        "לא הצלחנו לטעון את ההגדרות השמורות.",
-        [{ text: "אישור", style: "default" }],
+        t("שגיאה בטעינת הגדרות"),
+        t("לא הצלחנו לטעון את ההגדרות השמורות."),
+        [{ text: t("אישור"), style: "default" }],
       );
     } finally {
       setLoaded(true);

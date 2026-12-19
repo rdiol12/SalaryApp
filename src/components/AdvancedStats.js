@@ -1,15 +1,15 @@
 import React from "react";
 import {
   View,
-  Text,
   StyleSheet,
   ScrollView,
   Dimensions,
   TouchableOpacity,
   Platform,
 } from "react-native";
+import Text from "../i18n/Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "../i18n/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
 import { BlurView } from "expo-blur";
 import Animated, { FadeInUp, ZoomIn } from "react-native-reanimated";
@@ -38,6 +38,7 @@ import {
 } from "../utils/employment.js";
 import { isNightHoursCounted, formatHours } from "../utils/workHours.js";
 import { orderSections } from "../engine/sections.js";
+import { t } from "../i18n";
 
 /**
  * The monthly screen's cards, in their default order. The "all jobs" view
@@ -183,7 +184,7 @@ export default function AdvancedStats({
               end={{ x: 1, y: 1 }}
               style={styles.netCard}
             >
-              <Text style={styles.netLabelPremium}>נטו משוער לבנק · כל העבודות</Text>
+              <Text style={styles.netLabelPremium}>{t("נטו משוער לבנק · כל העבודות")}</Text>
               <Text style={styles.netValuePremium}>₪{safeLocale(total.net)}</Text>
               <Text style={styles.cyclePremium}>
                 {allSummary.jobs.map((j) => `${j.name} ₪${safeLocale(j.stats.net)}`).join(" · ")}
@@ -191,12 +192,12 @@ export default function AdvancedStats({
               <View style={styles.quickStatsPremium}>
                 <View style={styles.quickItem}>
                   <Text style={styles.quickValPremium}>{Math.round(total.totalHours * 100) / 100}</Text>
-                  <Text style={styles.quickLabPremium}>שעות</Text>
+                  <Text style={styles.quickLabPremium}>{t("שעות")}</Text>
                 </View>
                 <View style={styles.quickDividerPremium} />
                 <View style={styles.quickItem}>
                   <Text style={styles.quickValPremium}>{total.shiftCount}</Text>
-                  <Text style={styles.quickLabPremium}>משמרות</Text>
+                  <Text style={styles.quickLabPremium}>{t("משמרות")}</Text>
                 </View>
               </View>
             </LinearGradient>
@@ -229,17 +230,17 @@ export default function AdvancedStats({
         >
           <View style={styles.sectionHeader}>
             <Ionicons name="flag-outline" size={16} color={T.textSecondary} />
-            <Text style={styles.sectionTitle}>יעד חודשי · כל העבודות</Text>
+            <Text style={styles.sectionTitle}>{t("יעד חודשי · כל העבודות")}</Text>
           </View>
           <GoalProgressBar current={total.net} goal={allGoal} />
           <View style={styles.goalRow}>
-            <Text style={styles.goalText}>נותרו</Text>
+            <Text style={styles.goalText}>{t("נותרו")}</Text>
             <Text style={styles.goalValue}>₪{safeLocale(allRemaining)}</Text>
           </View>
           <View style={styles.goalRowSecondary}>
-            <Text style={styles.goalMeta}>ימים נותרו: {daysLeft}</Text>
+            <Text style={styles.goalMeta}>{t("ימים נותרו: ")}{daysLeft}</Text>
             <Text style={styles.goalMeta}>
-              נדרש ליום: ₪{safeLocale(daysLeft > 0 ? Math.ceil(allRemaining / daysLeft) : 0)}
+              {t("נדרש ליום: ₪")}{safeLocale(daysLeft > 0 ? Math.ceil(allRemaining / daysLeft) : 0)}
             </Text>
           </View>
         </Animated.View>
@@ -250,7 +251,7 @@ export default function AdvancedStats({
           <View style={[styles.section, { overflow: "hidden" }]}>
             <View style={styles.sectionHeader}>
               <Ionicons name="pulse-outline" size={16} color={T.textSecondary} />
-              <Text style={styles.sectionTitle}>גרפים חודשיים · כל העבודות</Text>
+              <Text style={styles.sectionTitle}>{t("גרפים חודשיים · כל העבודות")}</Text>
             </View>
             <StatCharts
               monthlyShifts={allJobsShifts}
@@ -267,7 +268,7 @@ export default function AdvancedStats({
           <View style={styles.sectionHeader}>
             <Ionicons name="shield-checkmark-outline" size={16} color={T.accent} />
             <Text style={[styles.sectionTitle, { color: T.accent }]}>
-              הפרשות מעסיק · כל העבודות
+              {t("הפרשות מעסיק · כל העבודות")}
             </Text>
           </View>
           {allSummary.jobs.map((j) => (
@@ -284,7 +285,7 @@ export default function AdvancedStats({
           ))}
           <View style={[styles.divider, { backgroundColor: T.accentLight }]} />
           <DetailRow
-            label="סה״כ הפרשות סוציאליות"
+            label={t("סה״כ הפרשות סוציאליות")}
             value={`₪${safeLocale(total.pensionEmployer + total.severanceEmployer + total.extraEmployer)}`}
             color={T.accent}
             isBold
@@ -295,7 +296,7 @@ export default function AdvancedStats({
 
     return (
       <ScrollView style={styles.container} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: bottomPad }}>
-        <Text style={styles.headerTitle}>סיכום כל העבודות</Text>
+        <Text style={styles.headerTitle}>{t("סיכום כל העבודות")}</Text>
         {orderSections(SECTION_IDS, sections).map((id) => (
           <React.Fragment key={id}>{allJobsViews[id]}</React.Fragment>
         ))}
@@ -317,9 +318,9 @@ export default function AdvancedStats({
           size={48}
           color={T.textPlaceholder}
         />
-        <Text style={styles.emptyTitle}>אין נתונים למחזור זה</Text>
+        <Text style={styles.emptyTitle}>{t("אין נתונים למחזור זה")}</Text>
         <Text style={styles.emptySubtext}>
-          הוסף משמרות כדי לראות סטטיסטיקות
+          {t("הוסף משמרות כדי לראות סטטיסטיקות")}
         </Text>
         <View style={{ alignSelf: "stretch", marginTop: 16 }}>
           <AllJobsSummary
@@ -351,25 +352,25 @@ export default function AdvancedStats({
             end={{ x: 1, y: 1 }}
             style={styles.netCard}
           >
-            <Text style={styles.netLabelPremium}>נטו משוער לבנק</Text>
+            <Text style={styles.netLabelPremium}>{t("נטו משוער לבנק")}</Text>
             <Text style={styles.netValuePremium}>₪{safeLocale(stats.net)}</Text>
             {displayDate && (
               // The salary month can start in the previous month (e.g. 25–24):
               // show which days are counted.
               <Text style={styles.cyclePremium}>
-                {`משמרות מ-${formatSalaryCycleRange(config, new Date(displayDate).getMonth(), new Date(displayDate).getFullYear())}`}
+                {t("משמרות מ-{0}", formatSalaryCycleRange(config, new Date(displayDate).getMonth(), new Date(displayDate).getFullYear()))}
               </Text>
             )}
 
             <View style={styles.quickStatsPremium}>
               <View style={styles.quickItem}>
                 <Text style={styles.quickValPremium}>{stats.totalHours}</Text>
-                <Text style={styles.quickLabPremium}>שעות</Text>
+                <Text style={styles.quickLabPremium}>{t("שעות")}</Text>
               </View>
               <View style={styles.quickDividerPremium} />
               <View style={styles.quickItem}>
                 <Text style={styles.quickValPremium}>{stats.shiftCount}</Text>
-                <Text style={styles.quickLabPremium}>משמרות</Text>
+                <Text style={styles.quickLabPremium}>{t("משמרות")}</Text>
               </View>
             </View>
           </LinearGradient>
@@ -382,12 +383,12 @@ export default function AdvancedStats({
         <View style={[styles.section, T.shadows.sm]}>
           <View style={styles.sectionHeader}>
             <Ionicons name="time-outline" size={16} color={T.textSecondary} />
-            <Text style={styles.sectionTitle}>שעות החודש</Text>
+            <Text style={styles.sectionTitle}>{t("שעות החודש")}</Text>
           </View>
           <GoalProgressBar
-            current={Number(stats.totalHours)}
+            current={stats.contractHours}
             goal={getStandardMonthlyHours(config)}
-            label="שעות שבוצעו מתוך שעות התקן"
+            label={t("שעות (כולל חופשה ומחלה) מתוך שעות התקן")}
             unit=""
           />
           {stats.monthlyMinimum && (
@@ -395,12 +396,12 @@ export default function AdvancedStats({
               <GoalProgressBar
                 current={stats.monthlyMinimum.hours}
                 goal={stats.monthlyMinimum.minimum}
-                label="שעות מתוך המינימום החודשי בחוזה"
+                label={t("שעות מתוך המינימום החודשי בחוזה")}
                 unit=""
               />
               <View style={styles.goalRow}>
                 <Text style={styles.goalText}>
-                  {stats.monthlyMinimum.met ? "עמדת במינימום החודשי" : "חסרות למינימום"}
+                  {stats.monthlyMinimum.met ? t("עמדת במינימום החודשי") : t("חסרות למינימום")}
                 </Text>
                 <Text
                   style={[
@@ -409,17 +410,17 @@ export default function AdvancedStats({
                   ]}
                 >
                   {stats.monthlyMinimum.met
-                    ? `+${formatHours(stats.monthlyMinimum.diff)} שע׳`
-                    : `${formatHours(stats.monthlyMinimum.missing)} שע׳`}
+                    ? t("+{0} שע׳", formatHours(stats.monthlyMinimum.diff))
+                    : t("{0} שע׳", formatHours(stats.monthlyMinimum.missing))}
                 </Text>
               </View>
               {hoursTarget?.monthly && hoursTarget.hours > 0 && (
                 <View style={styles.goalRow}>
                   <Text style={styles.goalText}>
-                    {`נדרש ליום עבודה · ${hoursTarget.monthly.daysLeft} ימי עבודה נותרו`}
+                    {t("נדרש ליום עבודה · {0} ימי עבודה נותרו", hoursTarget.monthly.daysLeft)}
                   </Text>
                   <Text style={styles.goalValue}>
-                    {formatHoursMinutes(hoursTarget.hours)} שע׳
+                    {formatHoursMinutes(hoursTarget.hours)}{t(" שע׳")}
                   </Text>
                 </View>
               )}
@@ -428,10 +429,10 @@ export default function AdvancedStats({
           {isNightHoursCounted(config) && (
             <View style={styles.goalRow}>
               <Text style={styles.goalText}>
-                שעות לילה (22:00–06:00)
-                {stats.nightShiftCount > 0 ? ` · ${stats.nightShiftCount} משמרות לילה` : ""}
+                {t("שעות לילה (22:00–06:00)")}
+                {stats.nightShiftCount > 0 ? t(" · {0} משמרות לילה", stats.nightShiftCount) : ""}
               </Text>
-              <Text style={styles.goalValue}>{formatHours(stats.nightHours)} שע׳</Text>
+              <Text style={styles.goalValue}>{formatHours(stats.nightHours)}{t(" שע׳")}</Text>
             </View>
           )}
         </View>
@@ -473,17 +474,17 @@ export default function AdvancedStats({
       >
         <View style={styles.sectionHeader}>
           <Ionicons name="flag-outline" size={16} color={T.textSecondary} />
-          <Text style={styles.sectionTitle}>יעד חודשי</Text>
+          <Text style={styles.sectionTitle}>{t("יעד חודשי")}</Text>
         </View>
         <GoalProgressBar current={stats.net} goal={config.monthlyGoal} />
         <View style={styles.goalRow}>
-          <Text style={styles.goalText}>נותרו</Text>
+          <Text style={styles.goalText}>{t("נותרו")}</Text>
           <Text style={styles.goalValue}>₪{safeLocale(remaining)}</Text>
         </View>
         <View style={styles.goalRowSecondary}>
-          <Text style={styles.goalMeta}>ימים נותרו: {daysLeft}</Text>
+          <Text style={styles.goalMeta}>{t("ימים נותרו: ")}{daysLeft}</Text>
           <Text style={styles.goalMeta}>
-            נדרש ליום: ₪{safeLocale(dailyTarget)}
+            {t("נדרש ליום: ₪")}{safeLocale(dailyTarget)}
           </Text>
         </View>
       </Animated.View>
@@ -492,7 +493,7 @@ export default function AdvancedStats({
       <View style={[styles.section, { overflow: 'hidden' }]}>
         <View style={styles.sectionHeader}>
           <Ionicons name="pulse-outline" size={16} color={T.textSecondary} />
-          <Text style={styles.sectionTitle}>גרפים חודשיים</Text>
+          <Text style={styles.sectionTitle}>{t("גרפים חודשיים")}</Text>
         </View>
         <StatCharts
           monthlyShifts={monthlyShifts}
@@ -509,48 +510,48 @@ export default function AdvancedStats({
             size={16}
             color={T.textSecondary}
           />
-          <Text style={styles.sectionTitle}>פירוט תלוש (משוער)</Text>
+          <Text style={styles.sectionTitle}>{t("פירוט תלוש (משוער)")}</Text>
         </View>
 
-        <DetailRow label="שכר ברוטו" value={`₪${safeLocale(stats.gross)}`} />
+        <DetailRow label={t("שכר ברוטו")} value={`₪${safeLocale(stats.gross)}`} />
         <DetailRow
-          label="דמי נסיעות (חודשי)"
+          label={t("דמי נסיעות (חודשי)")}
           value={`+ ₪${safeLocale(stats.travel)}`}
           isPositive
         />
         {(stats.monthBonuses || []).map((b) => (
           <DetailRow
             key={b.id}
-            label={`${b.name}${b.everyMonth ? " (חודשי)" : ""}`}
+            label={`${b.name}${b.everyMonth ? t(" (חודשי)") : ""}`}
             value={`+ ₪${safeLocale(b.amount)}`}
             isPositive
           />
         ))}
         {stats.sicknessPay > 0 && (
           <DetailRow
-            label="דמי מחלה ששולמו"
+            label={t("דמי מחלה ששולמו")}
             value={`+ ₪${safeLocale(stats.sicknessPay)}`}
             isPositive
           />
         )}
         <View style={styles.divider} />
         <DetailRow
-          label="מס הכנסה"
+          label={t("מס הכנסה")}
           value={`- ₪${safeLocale(stats.tax)}`}
           isNegative
         />
         <DetailRow
-          label="ביטוח לאומי"
+          label={t("ביטוח לאומי")}
           value={`- ₪${safeLocale(stats.nationalInsurance)}`}
           isNegative
         />
         <DetailRow
-          label="מס בריאות"
+          label={t("מס בריאות")}
           value={`- ₪${safeLocale(stats.healthTax)}`}
           isNegative
         />
         <DetailRow
-          label="פנסיה (חלק העובד)"
+          label={t("פנסיה (חלק העובד)")}
           value={`- ₪${safeLocale(stats.pensionEmployee)}`}
           isNegative
         />
@@ -559,7 +560,7 @@ export default function AdvancedStats({
           .map((f) => (
             <DetailRow
               key={f.id}
-              label={`${f.name} (חלק העובד)`}
+              label={t("{0} (חלק העובד)", f.name)}
               value={`- ₪${safeLocale(f.employee)}`}
               isNegative
             />
@@ -573,7 +574,7 @@ export default function AdvancedStats({
           activeOpacity={0.7}
         >
           <Ionicons name="receipt-outline" size={16} color={T.accent} />
-          <Text style={styles.fullPayslipText}>צפה בסימולציית תלוש מלאה</Text>
+          <Text style={styles.fullPayslipText}>{t("צפה בסימולציית תלוש מלאה")}</Text>
         </TouchableOpacity>
       </View>
     ),
@@ -586,16 +587,16 @@ export default function AdvancedStats({
             color={T.accent}
           />
           <Text style={[styles.sectionTitle, { color: T.accent }]}>
-            הפרשות מעסיק
+            {t("הפרשות מעסיק")}
           </Text>
         </View>
         <DetailRow
-          label="תגמולי מעסיק (6.5%)"
+          label={t("תגמולי מעסיק (6.5%)")}
           value={`₪${safeLocale(stats.pensionEmployer)}`}
           color={T.accent}
         />
         <DetailRow
-          label="פיצויים (6%)"
+          label={t("פיצויים (6%)")}
           value={`₪${safeLocale(stats.severanceEmployer)}`}
           color={T.accent}
         />
@@ -604,14 +605,14 @@ export default function AdvancedStats({
           .map((f) => (
             <DetailRow
               key={f.id}
-              label={`${f.name} (חלק המעסיק)`}
+              label={t("{0} (חלק המעסיק)", f.name)}
               value={`₪${safeLocale(f.employer)}`}
               color={T.accent}
             />
           ))}
         <View style={[styles.divider, { backgroundColor: T.accentLight }]} />
         <DetailRow
-          label="סה״כ הפרשות סוציאליות"
+          label={t("סה״כ הפרשות סוציאליות")}
           value={`₪${safeLocale(stats.pensionEmployer + stats.severanceEmployer + (stats.extraEmployerTotal || 0))}`}
           color={T.accent}
           isBold
@@ -622,7 +623,7 @@ export default function AdvancedStats({
 
   return (
     <ScrollView style={styles.container} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: bottomPad }}>
-      <Text style={styles.headerTitle}>סיכום שכר חודשי</Text>
+      <Text style={styles.headerTitle}>{t("סיכום שכר חודשי")}</Text>
 
       {orderSections(SECTION_IDS, sections).map((id) => (
         <React.Fragment key={id}>{sectionViews[id]}</React.Fragment>

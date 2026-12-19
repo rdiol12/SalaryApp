@@ -7,6 +7,7 @@
  * insurance, but not pensionable.
  */
 import { HEBREW_MONTHS } from "./shiftFilters.js";
+import { t } from "../i18n";
 
 /** Salary-month key of a date, e.g. "2026-11". */
 export const monthKeyOf = (date) =>
@@ -17,7 +18,7 @@ export const monthKeyOf = (date) =>
 export const monthKeyLabel = (key) => {
   if (!key) return "";
   const [y, m] = key.split("-").map(Number);
-  return `${HEBREW_MONTHS[m - 1]} ${y}`;
+  return `${t(HEBREW_MONTHS[m - 1])} ${y}`;
 };
 
 export const newBonus = ({ name = "", amount = "", month = null } = {}) => ({
@@ -36,7 +37,7 @@ export const getMonthBonuses = (config, monthKey) =>
     .filter((b) => !b.month || b.month === monthKey)
     .map((b) => ({
       id: b.id,
-      name: (b.name || "").trim() || "בונוס",
+      name: (b.name || "").trim() || t("בונוס"),
       amount: Math.max(0, Number(b.amount) || 0),
       everyMonth: !b.month,
     }))

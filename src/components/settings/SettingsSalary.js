@@ -3,13 +3,13 @@ import {
   View,
   StyleSheet,
   TextInput,
-  Text,
   Switch,
   TouchableOpacity,
 } from "react-native";
+import Text from "../../i18n/Text";
 import { ensureNotificationPermission } from "../../utils/notifications.js";
 import { darkTheme as T, themedStyles } from "../../constants/theme.js";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "../../i18n/Ionicons";
 import {
   EMPLOYMENT_HOURLY,
   EMPLOYMENT_GLOBAL,
@@ -23,6 +23,7 @@ import {
   getWorkDays,
   isDailyTargetReminderOn,
 } from "../../utils/dailyTarget.js";
+import { t } from "../../i18n";
 
 const Section = ({ title, icon, helper, children }) => (
   <View style={styles.section}>
@@ -73,12 +74,12 @@ const SettingRow = ({
 const EmploymentTypePicker = ({ value, onChange }) => (
   <View style={styles.settingRow}>
     <View style={styles.settingText}>
-      <Text style={styles.label}>סוג העסקה</Text>
+      <Text style={styles.label}>{t("סוג העסקה")}</Text>
     </View>
     <View style={styles.segment}>
       {[
-        { key: EMPLOYMENT_HOURLY, label: "שעתי" },
-        { key: EMPLOYMENT_GLOBAL, label: "גלובלי" },
+        { key: EMPLOYMENT_HOURLY, label: t("שעתי") },
+        { key: EMPLOYMENT_GLOBAL, label: t("גלובלי") },
       ].map((opt) => {
         const active = value === opt.key;
         return (
@@ -105,9 +106,9 @@ export default function SettingsSalary({ config, onChange, errors }) {
   const impliedRate = getHourlyRate(config);
   return (
     <Section
-      title="שכר ועבודה"
+      title={t("שכר ועבודה")}
       icon="cash-outline"
-      helper="כל הערכים בשקלים (₪)"
+      helper={t("כל הערכים בשקלים (₪)")}
     >
       <EmploymentTypePicker
         value={isGlobal ? EMPLOYMENT_GLOBAL : EMPLOYMENT_HOURLY}
@@ -117,27 +118,27 @@ export default function SettingsSalary({ config, onChange, errors }) {
       {isGlobal ? (
         <>
           <SettingRow
-            label="שכר חודשי גלובלי"
+            label={t("שכר חודשי גלובלי")}
             value={config.monthlySalary}
             onChange={(v) => onChange("monthlySalary", v)}
             suffix="₪"
-            helper="ברוטו חודשי קבוע"
+            helper={t("ברוטו חודשי קבוע")}
             error={errors.monthlySalary}
           />
           <View style={styles.cardDivider} />
           <SettingRow
-            label="שעות תקן בחודש"
+            label={t("שעות תקן בחודש")}
             value={config.standardMonthlyHours ?? String(DEFAULT_STANDARD_MONTHLY_HOURS)}
             onChange={(v) => onChange("standardMonthlyHours", v)}
-            helper={`לחישוב ערך שעה: ₪${impliedRate.toFixed(2)} לשעה`}
+            helper={t("לחישוב ערך שעה: ₪{0} לשעה", impliedRate.toFixed(2))}
             error={errors.standardMonthlyHours}
           />
           <View style={styles.cardDivider} />
           <View style={styles.settingRow}>
             <View style={styles.settingText}>
-              <Text style={styles.label}>שעות נוספות כלולות בשכר</Text>
+              <Text style={styles.label}>{t("שעות נוספות כלולות בשכר")}</Text>
               <Text style={styles.helperText}>
-                כבוי = שעות נוספות משולמות בנוסף לפי מדרגות השעות הנוספות
+                {t("כבוי = שעות נוספות משולמות בנוסף לפי מדרגות השעות הנוספות")}
               </Text>
             </View>
             <Switch
@@ -150,9 +151,9 @@ export default function SettingsSalary({ config, onChange, errors }) {
           <View style={styles.cardDivider} />
           <View style={styles.settingRow}>
             <View style={styles.settingText}>
-              <Text style={styles.label}>ספירת שעות לילה</Text>
+              <Text style={styles.label}>{t("ספירת שעות לילה")}</Text>
               <Text style={styles.helperText}>
-                מציג כמה שעות עבדת בין 22:00 ל־06:00. משמרת עם שעתיים לפחות בטווח הזה נחשבת משמרת לילה
+                {t("מציג כמה שעות עבדת בין 22:00 ל־06:00. משמרת עם שעתיים לפחות בטווח הזה נחשבת משמרת לילה")}
               </Text>
             </View>
             <Switch
@@ -164,25 +165,25 @@ export default function SettingsSalary({ config, onChange, errors }) {
           </View>
           <View style={styles.cardDivider} />
           <SettingRow
-            label="מינימום שעות שבועי"
+            label={t("מינימום שעות שבועי")}
             value={config.minWeeklyHours ?? ""}
             onChange={(v) => onChange("minWeeklyHours", v)}
-            helper="לפי החוזה. ריק = ללא מינימום"
+            helper={t("לפי החוזה. ריק = ללא מינימום")}
             error={errors.minWeeklyHours}
           />
           <View style={styles.cardDivider} />
           <SettingRow
-            label="מינימום שעות חודשי"
+            label={t("מינימום שעות חודשי")}
             value={config.minMonthlyHours ?? ""}
             onChange={(v) => onChange("minMonthlyHours", v)}
-            helper="לפי החוזה. ריק = ללא מינימום"
+            helper={t("לפי החוזה. ריק = ללא מינימום")}
             error={errors.minMonthlyHours}
           />
           <View style={styles.cardDivider} />
           <View style={styles.workDaysBlock}>
-            <Text style={styles.label}>ימי עבודה בשבוע</Text>
+            <Text style={styles.label}>{t("ימי עבודה בשבוע")}</Text>
             <Text style={styles.helperText}>
-              לפי הימים האלה האפליקציה מחשבת כמה שעות צריך לעבוד כל יום כדי להגיע למינימום
+              {t("לפי הימים האלה האפליקציה מחשבת כמה שעות צריך לעבוד כל יום כדי להגיע למינימום")}
             </Text>
             <View style={styles.workDaysRow}>
               {WEEKDAY_LABELS.map((label, day) => {
@@ -211,9 +212,9 @@ export default function SettingsSalary({ config, onChange, errors }) {
           <View style={styles.cardDivider} />
           <View style={styles.settingRow}>
             <View style={styles.settingText}>
-              <Text style={styles.label}>התראה כשמגיעים ליעד היומי</Text>
+              <Text style={styles.label}>{t("התראה כשמגיעים ליעד היומי")}</Text>
               <Text style={styles.helperText}>
-                כשמתחילים משמרת בשעון, תגיע התראה בשעה שבה השלמת את השעות הנדרשות להיום
+                {t("כשמתחילים משמרת בשעון, תגיע התראה בשעה שבה השלמת את השעות הנדרשות להיום")}
               </Text>
             </View>
             <Switch
@@ -229,7 +230,7 @@ export default function SettingsSalary({ config, onChange, errors }) {
         </>
       ) : (
         <SettingRow
-          label="שכר שעתי"
+          label={t("שכר שעתי")}
           value={config.hourlyRate}
           onChange={(v) => onChange("hourlyRate", v)}
           suffix="₪"
@@ -238,25 +239,25 @@ export default function SettingsSalary({ config, onChange, errors }) {
       )}
       <View style={styles.cardDivider} />
       <SettingRow
-        label="נסיעות יומי"
+        label={t("נסיעות יומי")}
         value={config.travelDaily}
         onChange={(v) => onChange("travelDaily", v)}
         suffix="₪"
-        helper="נוסף לכל יום עבודה"
+        helper={t("נוסף לכל יום עבודה")}
         error={errors.travelDaily}
       />
       <View style={styles.cardDivider} />
       <SettingRow
-        label="נסיעות חודשי קבוע"
+        label={t("נסיעות חודשי קבוע")}
         value={config.travelMonthlyFixed}
         onChange={(v) => onChange("travelMonthlyFixed", v)}
         suffix="₪"
-        helper="למשל חופשי חודשי. אם מולא, מחליף את הנסיעות היומיות"
+        helper={t("למשל חופשי חודשי. אם מולא, מחליף את הנסיעות היומיות")}
         error={errors.travelMonthlyFixed}
       />
       <View style={styles.cardDivider} />
       <SettingRow
-        label="יעד חודשי"
+        label={t("יעד חודשי")}
         value={config.monthlyGoal}
         onChange={(v) => onChange("monthlyGoal", v)}
         suffix="₪"

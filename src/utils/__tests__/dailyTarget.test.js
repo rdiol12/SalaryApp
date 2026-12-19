@@ -50,6 +50,31 @@ describe("computeDailyTarget", () => {
     expect(t.hours).toBeCloseTo(6);
   });
 
+  test("past vacation and sick days count as worked hours", () => {
+    const config = { ...base, minMonthlyHours: "160" };
+    const shifts = {
+      "2026-12-01": work(60),
+      "2026-12-10": { type: "חופש", totalHours: "8.00" },
+      "2026-12-15": { type: "מחלה", totalHours: "8.00" },
+    };
+    const t = computeDailyTarget(config, shifts, "2026-12-20");
+    expect(t.monthly.workedBefore).toBe(76);
+    expect(t.monthly.daysLeft).toBe(10);
+  });
+
+  test("planned vacation counts ahead and is not a day left to work", () => {
+    const config = { ...base, minMonthlyHours: "160" };
+    const shifts = {
+      "2026-12-01": work(100),
+      "2026-12-24": { type: "חופש", totalHours: "8.00" }, // Thursday
+      "2026-12-25": { type: "חופש", totalHours: "8.00" }, // Friday, not a work day
+    };
+    const t = computeDailyTarget(config, shifts, "2026-12-20");
+    expect(t.monthly.workedBefore).toBe(116);
+    expect(t.monthly.daysLeft).toBe(9);
+    expect(t.hours).toBeCloseTo(44 / 9);
+  });
+
   test("today's own shift is not counted as already worked", () => {
     const config = { ...base, minMonthlyHours: "160" };
     const t = computeDailyTarget(config, { "2026-12-20": work(5) }, "2026-12-20");

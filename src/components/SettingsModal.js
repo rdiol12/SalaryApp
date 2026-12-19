@@ -2,14 +2,14 @@ import React, { useState, useEffect, useMemo, useRef } from "react";
 import useModalSheet from "../hooks/useModalSheet.js";
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   Switch,
   TextInput,
 } from "react-native";
+import Text from "../i18n/Text";
 import { BottomSheetModal, BottomSheetScrollView } from "@gorhom/bottom-sheet";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "../i18n/Ionicons";
 import { darkTheme as T, themedStyles } from "../constants/theme.js";
 import { calculateNetSalary } from "../utils/calculations.js";
 import { getFilteredShiftsForMonth } from "../utils/shiftFilters.js";
@@ -41,6 +41,7 @@ import {
   applyJobConfig,
   calculateShiftEarned,
 } from "../utils/jobs.js";
+import { t } from "../i18n";
 
 // Titles of the parts the side menu opens on their own.
 const SECTION_TITLES = {
@@ -61,11 +62,12 @@ export default function SettingsModal({
   backupPayload,
   initialSection,
   onThemeChange,
+  onLanguageChange,
 }) {
   const sheet = useModalSheet(visible, onClose);
   // Opened from a side menu shortcut: show only that part of the settings.
   const show = (key) => !initialSection || initialSection === key;
-  const title = SECTION_TITLES[initialSection] || "הגדרות";
+  const title = SECTION_TITLES[initialSection] || t("הגדרות");
   const snapPoints = useMemo(() => ["95%"], []);
   // The whole config (all jobs) is edited; the pay sections below show the
   // job chosen in "העבודות שלי".
@@ -98,25 +100,25 @@ export default function SettingsModal({
     const out = {};
     jobs.forEach((j) => {
       if (!j.name || !j.name.trim()) {
-        out[j.id] = "חסר שם לעבודה";
+        out[j.id] = t("חסר שם לעבודה");
         return;
       }
       if (!j.isPrimary && j.taxCoordination) {
         const rate = Number(j.coordinatedTaxRate);
         if (j.coordinatedTaxRate === "" || !Number.isFinite(rate) || rate < 0 || rate > 50) {
-          out[j.id] = "שיעור מס בתיאום: 0-50%";
+          out[j.id] = t("שיעור מס בתיאום: 0-50%");
           return;
         }
         if (j.coordinationThreshold !== undefined && String(j.coordinationThreshold).trim() !== "") {
           const threshold = Number(j.coordinationThreshold);
           if (!Number.isFinite(threshold) || threshold < 0) {
-            out[j.id] = "סכום התיאום חייב להיות מספר חיובי";
+            out[j.id] = t("סכום התיאום חייב להיות מספר חיובי");
             return;
           }
           // A monthly gross below ₪1,000 is almost surely typed in thousands
           // ("24" for 24,000), which taxes nearly all pay at the higher rate.
           if (threshold > 0 && threshold < 1000) {
-            out[j.id] = "הזן את הסכום המלא בשקלים, למשל 24000 (לא 24)";
+            out[j.id] = t("הזן את הסכום המלא בשקלים, למשל 24000 (לא 24)");
             return;
           }
           const above = Number(j.coordinationAboveRate);
@@ -125,18 +127,18 @@ export default function SettingsModal({
             (String(j.coordinationAboveRate ?? "").trim() === "" ||
               !Number.isFinite(above) || above < 0 || above > 50)
           ) {
-            out[j.id] = "שיעור מס מעל הסכום: 0-50%";
+            out[j.id] = t("שיעור מס מעל הסכום: 0-50%");
             return;
           }
           const startMonth = Number(j.coordinationStartMonth ?? 1);
           if (threshold > 0 && !(Number.isInteger(startMonth) && startMonth >= 1 && startMonth <= 12)) {
-            out[j.id] = "חודש תחילת התיאום: 1-12";
+            out[j.id] = t("חודש תחילת התיאום: 1-12");
             return;
           }
         }
       }
       const errs = validateConfig(normalizeConfig(getJobConfig(localFull, j.id)));
-      if (Object.keys(errs).length > 0) out[j.id] = "יש שדות לא תקינים בהגדרות של עבודה זו";
+      if (Object.keys(errs).length > 0) out[j.id] = t("יש שדות לא תקינים בהגדרות של עבודה זו");
     });
     return out;
   }, [localFull]);
@@ -195,7 +197,7 @@ export default function SettingsModal({
       <View style={styles.container}>
         <View style={styles.header}>
             <TouchableOpacity onPress={onClose} activeOpacity={0.6}>
-              <Text style={styles.headerBtnText}>ביטול</Text>
+              <Text style={styles.headerBtnText}>{t("ביטול")}</Text>
             </TouchableOpacity>
             <Text style={styles.headerTitle}>{title}</Text>
             <TouchableOpacity
@@ -211,7 +213,7 @@ export default function SettingsModal({
                   !canSave && styles.headerBtnDisabled,
                 ]}
               >
-                שמור
+                {t("שמור")}
               </Text>
             </TouchableOpacity>
           </View>
@@ -221,7 +223,7 @@ export default function SettingsModal({
             showsVerticalScrollIndicator={false}
           >
             {show("profile") && (<>
-            <GroupLabel title="בסיסי" />
+            <GroupLabel title={t("בסיסי")} />
             <SettingsProfile
               config={localConfig}
               onChange={handleConfigChange}
@@ -240,22 +242,22 @@ export default function SettingsModal({
               <View style={styles.jobBanner}>
                 <Ionicons name="briefcase" size={14} color={T.accent} />
                 <Text style={styles.jobBannerText}>
-                  ההגדרות מכאן והלאה הן של: {editingJob?.name}
+                  {t("ההגדרות מכאן והלאה הן של: ")}{editingJob?.name}
                 </Text>
               </View>
             )}
 
             <Section
-              title="מחזור שכר"
+              title={t("מחזור שכר")}
               icon="calendar-outline"
               helper={describeSalaryCycle(localConfig)}
             >
               <View style={styles.switchRow}>
-                <Text style={styles.label}>סוג מחזור</Text>
+                <Text style={styles.label}>{t("סוג מחזור")}</Text>
                 <View style={styles.segment}>
                   {[
-                    { key: "month", label: "חודשי" },
-                    { key: "dates", label: "תאריכים" },
+                    { key: "month", label: t("חודשי") },
+                    { key: "dates", label: t("תאריכים") },
                   ].map((opt) => {
                     const active =
                       (opt.key === "month") === isEndOfMonthCycle(localConfig);
@@ -282,7 +284,7 @@ export default function SettingsModal({
               </View>
               {isEndOfMonthCycle(localConfig) ? (
                 <Text style={styles.helperText}>
-                  מה-1 ועד היום האחרון בחודש: 28 או 29 בפברואר, 30 או 31 בשאר החודשים
+                  {t("מה-1 ועד היום האחרון בחודש: 28 או 29 בפברואר, 30 או 31 בשאר החודשים")}
                 </Text>
               ) : (
                 <>
@@ -290,13 +292,13 @@ export default function SettingsModal({
                   {[
                     {
                       field: "salaryStartDay",
-                      label: "יום התחלה",
+                      label: t("יום התחלה"),
                       // The cycle ends the day before the next one starts.
                       patch: (n) => ({ salaryEndDay: String(n === 1 ? 31 : n - 1) }),
                     },
                     {
                       field: "salaryEndDay",
-                      label: "יום סיום",
+                      label: t("יום סיום"),
                       patch: (n) => ({ salaryStartDay: String(n === 31 ? 1 : n + 1) }),
                     },
                   ].map(({ field, label, patch }) => (
@@ -321,10 +323,10 @@ export default function SettingsModal({
                     </View>
                   ))}
                   {errors.salaryStartDay || errors.salaryEndDay ? (
-                    <Text style={styles.errorText}>טווח תקין: 1-31</Text>
+                    <Text style={styles.errorText}>{t("טווח תקין: 1-31")}</Text>
                   ) : null}
                   <Text style={styles.helperText}>
-                    יום שאין בחודש (29–31) עובר ליום האחרון של אותו חודש
+                    {t("יום שאין בחודש (29–31) עובר ליום האחרון של אותו חודש")}
                   </Text>
                 </>
               )}
@@ -337,11 +339,11 @@ export default function SettingsModal({
               <View style={styles.jobBanner}>
                 <Ionicons name="briefcase" size={14} color={T.accent} />
                 <Text style={styles.jobBannerText}>
-                  ההגדרות כאן הן של: {editingJob?.name}
+                  {t("ההגדרות כאן הן של: ")}{editingJob?.name}
                 </Text>
               </View>
             )}
-            <GroupLabel title="שכר" />
+            <GroupLabel title={t("שכר")} />
             <SettingsSalary
               config={localConfig}
               onChange={handleConfigChange}
@@ -355,12 +357,12 @@ export default function SettingsModal({
             />
 
             <Section
-              title="הפסקות"
+              title={t("הפסקות")}
               icon="pause-circle-outline"
-              helper="קיזוז אוטומטי למשמרות ארוכות"
+              helper={t("קיזוז אוטומטי למשמרות ארוכות")}
             >
               <View style={styles.switchRow}>
-                <Text style={styles.label}>לקזז הפסקה אוטומטית?</Text>
+                <Text style={styles.label}>{t("לקזז הפסקה אוטומטית?")}</Text>
                 <Switch
                   value={localConfig.isBreakDeducted}
                   onValueChange={(v) =>
@@ -374,33 +376,33 @@ export default function SettingsModal({
                 <>
                   <View style={styles.cardDivider} />
                   <SettingRow
-                    label="דקות לקיזוז"
+                    label={t("דקות לקיזוז")}
                     value={localConfig.breakDeduction}
                     onChange={(v) => handleConfigChange("breakDeduction", v)}
-                    suffix="דק׳"
+                    suffix={t("דק׳")}
                     error={errors.breakDeduction}
                   />
                 </>
               )}
             </Section>
 
-            <GroupLabel title="מתקדם" />
-            <Section title="מתקדם" icon="options-outline">
+            <GroupLabel title={t("מתקדם")} />
+            <Section title={t("מתקדם")} icon="options-outline">
               <SettingRow
-                label="נקודות זיכוי"
+                label={t("נקודות זיכוי")}
                 value={localConfig.creditPoints}
                 onChange={(v) => handleConfigChange("creditPoints", v)}
-                helper="משותף לכל העבודות. נחשב רק בעבודה הראשית"
+                helper={t("משותף לכל העבודות. נחשב רק בעבודה הראשית")}
                 error={errors.creditPoints}
               />
               <View style={styles.cardDivider} />
               <SettingRow
-                label="אחוז פנסיה עובד"
+                label={t("אחוז פנסיה עובד")}
                 value={Math.round((localConfig.pensionRate || 0) * 100)}
                 onChange={(v) =>
                   handleConfigChange("pensionRate", Number(v) / 100)
                 }
-                helper="לדוגמה: 6"
+                helper={t("לדוגמה: 6")}
                 suffix="%"
                 error={errors.pensionRate}
               />
@@ -419,11 +421,11 @@ export default function SettingsModal({
               error={errors.extraFunds}
             />
 
-            <GroupLabel title="קיצורי דרך (Presets)" />
+            <GroupLabel title={t("קיצורי דרך (Presets)")} />
             <Section
-              title="זמני משמרות קבועים"
+              title={t("זמני משמרות קבועים")}
               icon="flash-outline"
-              helper="הוסף או ערוך זמנים שמופיעים בהוספת משמרת"
+              helper={t("הוסף או ערוך זמנים שמופיעים בהוספת משמרת")}
             >
               <PresetsEditor
                 presets={localConfig.presets || []}
@@ -431,11 +433,11 @@ export default function SettingsModal({
               />
             </Section>
 
-            <GroupLabel title="סיכום" />
+            <GroupLabel title={t("סיכום")} />
             <Section
-              title="תצוגה מקדימה"
+              title={t("תצוגה מקדימה")}
               icon="analytics-outline"
-              helper="חישוב נטו חודשי לפי הנתונים"
+              helper={t("חישוב נטו חודשי לפי הנתונים")}
             >
               {previewStats ? (
                 <View style={styles.previewCard}>
@@ -444,19 +446,19 @@ export default function SettingsModal({
                   </Text>
                   <View style={styles.previewRow}>
                     <Text style={styles.previewItem}>
-                      ברוטו: ₪{previewStats.gross}
+                      {t("ברוטו: ₪")}{previewStats.gross}
                     </Text>
                     <Text style={styles.previewItem}>
-                      שעות: {previewStats.totalHours}
+                      {t("שעות: ")}{previewStats.totalHours}
                     </Text>
                     <Text style={styles.previewItem}>
-                      משמרות: {previewStats.shiftCount}
+                      {t("משמרות: ")}{previewStats.shiftCount}
                     </Text>
                   </View>
                 </View>
               ) : (
                 <Text style={styles.previewHint}>
-                  תקן ערכים כדי לראות חישוב
+                  {t("תקן ערכים כדי לראות חישוב")}
                 </Text>
               )}
             </Section>
@@ -464,7 +466,7 @@ export default function SettingsModal({
             </>)}
 
             {show("notifications") && (<>
-            <GroupLabel title="התראות" />
+            <GroupLabel title={t("התראות")} />
             <SettingsNotificationPermission />
             <SettingsWorkAlert
               config={localConfig}
@@ -474,13 +476,14 @@ export default function SettingsModal({
             </>)}
 
             {show("display") && (<>
-            <GroupLabel title="תצוגה" />
+            <GroupLabel title={t("תצוגה")} />
             <SettingsModules
               config={localConfig}
               onChange={(field, value) => {
                 handleConfigChange(field, value);
                 // The theme switches as soon as it is picked.
                 if (field === "themeMode") onThemeChange?.(value);
+                if (field === "language") onLanguageChange?.(value);
               }}
             />
             <SettingsShiftColors
@@ -488,7 +491,7 @@ export default function SettingsModal({
               onChange={handleConfigChange}
             />
 
-            <GroupLabel title="נתונים" />
+            <GroupLabel title={t("נתונים")} />
             <SettingsAppLock
               config={localConfig}
               onChange={handleConfigChange}
@@ -511,7 +514,7 @@ export default function SettingsModal({
 
 const PresetsEditor = ({ presets, onChange }) => {
   const addPreset = () => {
-    onChange([...presets, { label: "חדש", start: "08:00", end: "16:00" }]);
+    onChange([...presets, { label: t("חדש"), start: "08:00", end: "16:00" }]);
   };
 
   const updatePreset = (idx, field, val) => {
@@ -530,9 +533,9 @@ const PresetsEditor = ({ presets, onChange }) => {
         <View key={i} style={styles.presetRow}>
           <TextInput
             style={styles.presetLabelInput}
-            value={p.label}
+            value={t(p.label)}
             onChangeText={(v) => updatePreset(i, "label", v)}
-            placeholder="תווית"
+            placeholder={t("תווית")}
           />
           <View style={styles.presetTimes}>
             <TextInput
@@ -558,7 +561,7 @@ const PresetsEditor = ({ presets, onChange }) => {
       ))}
       <TouchableOpacity style={styles.addPresetBtn} onPress={addPreset}>
         <Ionicons name="add-circle-outline" size={18} color={T.accent} />
-        <Text style={styles.addPresetText}>הוסף קיצור דרך</Text>
+        <Text style={styles.addPresetText}>{t("הוסף קיצור דרך")}</Text>
       </TouchableOpacity>
     </View>
   );

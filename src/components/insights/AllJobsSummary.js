@@ -1,10 +1,12 @@
 import React, { useMemo, useState } from "react";
-import { View, Text, StyleSheet, TouchableOpacity, LayoutAnimation } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { View, StyleSheet, TouchableOpacity, LayoutAnimation } from "react-native";
+import Text from "../../i18n/Text";
+import Ionicons from "../../i18n/Ionicons";
 import { darkTheme as T, themedStyles } from "../../constants/theme.js";
 import { calculateAllJobsSummary, getJobs, getJobConfig } from "../../utils/jobs.js";
 import { formatSalaryCycleRange } from "../../utils/salaryCycle.js";
 import { describeTaxMode } from "../../utils/calculations.js";
+import { t as tr } from "../../i18n";
 
 const fmt = (n) => (n && isFinite(n) ? Math.round(n).toLocaleString() : "0");
 
@@ -34,7 +36,7 @@ export default function AllJobsSummary({ fullConfig, shiftsByJob, displayDate })
     <View style={[styles.section, T.shadows.sm]}>
       <View style={styles.sectionHeader}>
         <Ionicons name="layers-outline" size={16} color={T.textSecondary} />
-        <Text style={styles.sectionTitle}>כל העבודות</Text>
+        <Text style={styles.sectionTitle}>{tr("כל העבודות")}</Text>
       </View>
 
       {jobs.map((j) => {
@@ -50,59 +52,62 @@ export default function AllJobsSummary({ fullConfig, shiftsByJob, displayDate })
                 <View style={styles.jobHeader}>
                   <Text style={styles.jobName}>
                     {j.name}
-                    {j.isPrimary ? " · ראשית" : ""}
+                    {j.isPrimary ? tr(" · ראשית") : ""}
                   </Text>
                   <Text style={styles.jobNet}>₪{fmt(j.stats.net)}</Text>
                 </View>
                 <Text style={styles.jobMeta}>
                   {formatSalaryCycleRange(getJobConfig(fullConfig, j.id), displayDate.getMonth(), displayDate.getFullYear())}
                   {" · "}
-                  {j.stats.shiftCount} משמרות · {j.stats.totalHours} שעות · ברוטו ₪
-                  {fmt(j.stats.gross + j.stats.monthlyBonus)} · ניכויים ₪{fmt(deductions)}
+                  {j.stats.shiftCount}{tr(" משמרות · ")}{j.stats.totalHours}{tr(" שעות · ברוטו ₪")}
+                  {fmt(j.stats.gross + j.stats.monthlyBonus)}{tr(" · ניכויים ₪")}{fmt(deductions)}
                 </Text>
               </>
             }
             alwaysShown={
               j.payBasis.amount <= 0 && (
                 <Text style={styles.warning}>
-                  לא הוגדר {j.payBasis.type === "global" ? "שכר חודשי" : "שכר שעתי"} לעבודה הזו, ולכן
-                  השעות לא מחושבות. היכנס להגדרות, בחר את "{j.name}" ב"העבודות שלי" ומלא את השכר.
+                  {tr(
+                    "לא הוגדר {0} לעבודה הזו, ולכן השעות לא מחושבות. היכנס להגדרות, בחר את \"{1}\" ב\"העבודות שלי\" ומלא את השכר.",
+                    j.payBasis.type === "global" ? "שכר חודשי" : "שכר שעתי",
+                    j.name,
+                  )}
                 </Text>
               )
             }
           >
             <Text style={styles.jobMeta}>{taxLabel}</Text>
             <Row
-              label={j.payBasis.type === "global" ? "שכר גלובלי (הגדרה)" : "שכר שעתי (הגדרה)"}
+              label={j.payBasis.type === "global" ? tr("שכר גלובלי (הגדרה)") : tr("שכר שעתי (הגדרה)")}
               value={
                 j.payBasis.type === "global"
-                  ? `₪${fmt(j.payBasis.amount)} לחודש`
-                  : `₪${j.payBasis.amount} לשעה`
+                  ? tr("₪{0} לחודש", fmt(j.payBasis.amount))
+                  : tr("₪{0} לשעה", j.payBasis.amount)
               }
             />
-            <Row label="ברוטו (כולל נסיעות)" value={`₪${fmt(j.stats.gross + j.stats.monthlyBonus)}`} />
-            <Row label="מתוכם נסיעות" value={`₪${fmt(j.stats.travel)}`} />
-            <Row label="מתוכם בונוסים" value={`₪${fmt(j.bonuses)}`} />
+            <Row label={tr("ברוטו (כולל נסיעות)")} value={`₪${fmt(j.stats.gross + j.stats.monthlyBonus)}`} />
+            <Row label={tr("מתוכם נסיעות")} value={`₪${fmt(j.stats.travel)}`} />
+            <Row label={tr("מתוכם בונוסים")} value={`₪${fmt(j.bonuses)}`} />
             {(j.stats.monthBonuses || []).map((b) => (
               <Row key={b.id} label={`  • ${b.name}`} value={`₪${fmt(b.amount)}`} />
             ))}
-            <Row label="מס הכנסה" value={`- ₪${fmt(j.stats.tax)}`} negative />
-            <Row label="ביטוח לאומי" value={`- ₪${fmt(j.stats.nationalInsurance)}`} negative />
-            <Row label="מס בריאות" value={`- ₪${fmt(j.stats.healthTax)}`} negative />
+            <Row label={tr("מס הכנסה")} value={`- ₪${fmt(j.stats.tax)}`} negative />
+            <Row label={tr("ביטוח לאומי")} value={`- ₪${fmt(j.stats.nationalInsurance)}`} negative />
+            <Row label={tr("מס בריאות")} value={`- ₪${fmt(j.stats.healthTax)}`} negative />
             {j.stats.pensionEmployee > 0 && (
-              <Row label="פנסיה (חלק העובד)" value={`- ₪${fmt(j.stats.pensionEmployee)}`} negative />
+              <Row label={tr("פנסיה (חלק העובד)")} value={`- ₪${fmt(j.stats.pensionEmployee)}`} negative />
             )}
             {(j.stats.extraFunds || [])
               .filter((f) => f.employee > 0)
               .map((f) => (
                 <Row
                   key={f.id}
-                  label={`${f.name} (חלק העובד)`}
+                  label={tr("{0} (חלק העובד)", f.name)}
                   value={`- ₪${fmt(f.employee)}`}
                   negative
                 />
               ))}
-            <Row label="סה״כ ניכויים" value={`- ₪${fmt(deductions)}`} negative bold />
+            <Row label={tr("סה״כ ניכויים")} value={`- ₪${fmt(deductions)}`} negative bold />
           </Collapsible>
         );
       })}
@@ -112,36 +117,35 @@ export default function AllJobsSummary({ fullConfig, shiftsByJob, displayDate })
         header={
           <>
             <View style={styles.jobHeader}>
-              <Text style={styles.totalLabel}>סה״כ נטו מכל העבודות</Text>
+              <Text style={styles.totalLabel}>{tr("סה״כ נטו מכל העבודות")}</Text>
               <Text style={styles.totalNet}>₪{fmt(total.net)}</Text>
             </View>
             <Text style={styles.jobMeta}>
-              {total.shiftCount} משמרות · {total.totalHours.toFixed(1)} שעות
+              {total.shiftCount}{tr(" משמרות · ")}{total.totalHours.toFixed(1)}{tr(" שעות")}
             </Text>
           </>
         }
       >
-        <Row label="ברוטו כולל" value={`₪${fmt(total.gross + jobs.reduce((s, j) => s + j.stats.monthlyBonus, 0))}`} />
-        <Row label="נסיעות" value={`₪${fmt(total.travel)}`} />
-        <Row label="בונוסים" value={`₪${fmt(total.bonuses)}`} />
-        <Row label="מס הכנסה" value={`- ₪${fmt(total.tax)}`} negative />
+        <Row label={tr("ברוטו כולל")} value={`₪${fmt(total.gross + jobs.reduce((s, j) => s + j.stats.monthlyBonus, 0))}`} />
+        <Row label={tr("נסיעות")} value={`₪${fmt(total.travel)}`} />
+        <Row label={tr("בונוסים")} value={`₪${fmt(total.bonuses)}`} />
+        <Row label={tr("מס הכנסה")} value={`- ₪${fmt(total.tax)}`} negative />
         <Row
-          label="ביטוח לאומי"
+          label={tr("ביטוח לאומי")}
           value={`- ₪${fmt(jobs.reduce((t, j) => t + j.stats.nationalInsurance, 0))}`}
           negative
         />
         <Row
-          label="מס בריאות"
+          label={tr("מס בריאות")}
           value={`- ₪${fmt(jobs.reduce((t, j) => t + j.stats.healthTax, 0))}`}
           negative
         />
-        <Row label="פנסיה וקרנות" value={`- ₪${fmt(total.pension)}`} negative />
-        <Row label="שעות / משמרות" value={`${total.totalHours.toFixed(1)} / ${total.shiftCount}`} />
+        <Row label={tr("פנסיה וקרנות")} value={`- ₪${fmt(total.pension)}`} negative />
+        <Row label={tr("שעות / משמרות")} value={`${total.totalHours.toFixed(1)} / ${total.shiftCount}`} />
       </Collapsible>
 
       <Text style={styles.note}>
-        כל מעסיק מנכה מס וביטוח לאומי לפי השכר אצלו. בסוף השנה ייתכן הפרש מול
-        מס הכנסה וביטוח לאומי.
+        {tr("כל מעסיק מנכה מס וביטוח לאומי לפי השכר אצלו. בסוף השנה ייתכן הפרש מול מס הכנסה וביטוח לאומי.")}
       </Text>
     </View>
   );
@@ -164,7 +168,7 @@ const Collapsible = ({ header, alwaysShown, children, style }) => {
       >
         {header}
         <View style={styles.toggleRow}>
-          <Text style={styles.toggleText}>{open ? "הסתר פירוט" : "הצג פירוט"}</Text>
+          <Text style={styles.toggleText}>{open ? tr("הסתר פירוט") : tr("הצג פירוט")}</Text>
           <Ionicons name={open ? "chevron-up" : "chevron-down"} size={14} color={T.accent} />
         </View>
       </TouchableOpacity>

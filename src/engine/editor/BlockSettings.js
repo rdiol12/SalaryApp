@@ -4,11 +4,13 @@
  * onChange gets { key: value, ... } with every setting that changed.
  */
 import React, { useEffect, useState } from "react";
-import { View, Text, TextInput, Switch, ScrollView, TouchableOpacity, StyleSheet, Platform } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { View, TextInput, Switch, ScrollView, TouchableOpacity, StyleSheet, Platform } from "react-native";
+import Text from "../../i18n/Text";
+import Ionicons from "../../i18n/Ionicons";
 import { darkTheme as T, themedStyles } from "../../constants/theme.js";
 import { DATA_FIELDS, FORMATS, COLORS, ICONS, formatValue } from "../fields.js";
 import { runFormula, FUNCTION_NAMES } from "../formula.js";
+import { t, isRTL } from "../../i18n";
 
 const ACTION_CHOICES = [
   { action: "openAddShift", label: "הוספת משמרת" },
@@ -40,7 +42,7 @@ const Preview = ({ formula, data, format }) => {
   const { value, error } = runFormula(formula, data);
   return (
     <Text style={[styles.preview, error && { color: T.red }]}>
-      {error ? `שגיאה: ${error}` : `תוצאה עכשיו: ${formatValue(value, format || (typeof value === "number" ? "number" : "text"))}`}
+      {error ? t("שגיאה: {0}", error) : t("תוצאה עכשיו: {0}", formatValue(value, format || (typeof value === "number" ? "number" : "text")))}
     </Text>
   );
 };
@@ -72,13 +74,13 @@ const CommitInput = ({ value, onCommit, numeric, data, format, formulaOnly }) =>
         keyboardType={numeric && !asFormula ? "numeric" : "default"}
         autoCapitalize="none"
         autoCorrect={false}
-        textAlign={asFormula ? "left" : "right"}
+        textAlign={asFormula || !isRTL() ? "left" : "right"}
         placeholder={formulaOnly ? "month.net - 3000" : undefined}
         placeholderTextColor={T.textSecondary}
       />
       {asFormula ? <Preview formula={formula} data={data} format={format} /> : null}
       {formulaOnly ? (
-        <Text style={styles.hint}>{`+ - * / ( ) · ${FUNCTION_NAMES.join(", ")} · לחצו על ערך כדי להוסיף אותו:`}</Text>
+        <Text style={styles.hint}>{t("+ - * / ( ) · {0} · לחצו על ערך כדי להוסיף אותו:", FUNCTION_NAMES.join(", "))}</Text>
       ) : null}
       {formulaOnly ? (
         <Chips
@@ -111,9 +113,9 @@ const CodeInput = ({ value, onCommit, onTest }) => {
     const asks = (answer.actions || []).map((a) => a.action);
     setTest({
       text:
-        `תוצאה: ${result.length > 300 ? `${result.slice(0, 300)}…` : result}` +
-        (asks.length ? `\nבלחיצה היה מבצע: ${asks.join(", ")}` : "") +
-        (answer.alerts?.length ? `\nהודעות: ${answer.alerts.join(" | ")}` : ""),
+        t("תוצאה: {0}", result.length > 300 ? `${result.slice(0, 300)}…` : result) +
+        (asks.length ? t("\nבלחיצה היה מבצע: {0}", asks.join(", ")) : "") +
+        (answer.alerts?.length ? t("\nהודעות: {0}", answer.alerts.join(" | ")) : ""),
     });
   };
   return (
@@ -134,11 +136,11 @@ const CodeInput = ({ value, onCommit, onTest }) => {
       {onTest ? (
         <TouchableOpacity style={styles.testBtn} onPress={runTest} disabled={test?.running}>
           <Ionicons name="play-outline" size={16} color={T.accent} />
-          <Text style={{ color: T.accent, fontWeight: "700" }}>{test?.running ? "רץ…" : "הרצת בדיקה"}</Text>
+          <Text style={{ color: T.accent, fontWeight: "700" }}>{test?.running ? t("רץ…") : t("הרצת בדיקה")}</Text>
         </TouchableOpacity>
       ) : null}
       {test?.text ? <Text style={styles.preview} selectable>{test.text}</Text> : null}
-      {test?.error ? <Text style={[styles.preview, { color: T.red }]} selectable>{`שגיאה: ${test.error}`}</Text> : null}
+      {test?.error ? <Text style={[styles.preview, { color: T.red }]} selectable>{t("שגיאה: {0}", test.error)}</Text> : null}
       <Text style={styles.hint}>
         {"api.data · api.shifts · api.saveShift(date, shift) · api.deleteShift(date) · api.setSetting(key, value) · api.goTo(page) · api.alert(text) · api.storage.get/set · api.block(type, props, children)"}
       </Text>
@@ -191,7 +193,7 @@ export default function BlockSettings({ block, def, pages, data, onChange, onTes
       case "icon":
         return (
           <Chips
-            items={[{ key: "", label: "בלי" }, ...ICONS.map((i) => ({ key: i, icon: i }))]}
+            items={[{ key: "", label: t("בלי") }, ...ICONS.map((i) => ({ key: i, icon: i }))]}
             selected={value || ""}
             onSelect={(it) => onChange({ [f.key]: it.key || undefined })}
           />
@@ -205,7 +207,7 @@ export default function BlockSettings({ block, def, pages, data, onChange, onTes
             <Chips
               items={[
                 ...DATA_FIELDS.map((d) => ({ key: `=${d.path}`, label: d.label, format: d.format })),
-                { key: "@formula", label: "נוסחה…", icon: "calculator-outline" },
+                { key: "@formula", label: t("נוסחה…"), icon: "calculator-outline" },
               ]}
               selected={formulaMode ? "@formula" : value}
               onSelect={(it) => {
@@ -231,11 +233,11 @@ export default function BlockSettings({ block, def, pages, data, onChange, onTes
       }
       case "action": {
         const items = [
-          { key: "", label: "כלום" },
+          { key: "", label: t("כלום") },
           ...ACTION_CHOICES.map((a) => ({ key: a.action, label: a.label, spec: { action: a.action } })),
           ...pages.map((p) => ({
             key: `goToPage:${p.id}`,
-            label: `מעבר ל${p.title || p.id}`,
+            label: t("מעבר ל{0}", p.title || p.id),
             spec: { action: "goToPage", args: { page: p.id } },
           })),
         ];
@@ -257,7 +259,7 @@ export default function BlockSettings({ block, def, pages, data, onChange, onTes
         <View key={f.key} style={styles.field}>
           <Text style={styles.label}>{f.label}</Text>
           {control(f)}
-          {f.type === "text" ? <Text style={styles.hint}>אפשר גם נוסחה: התחילו ב-=</Text> : null}
+          {f.type === "text" ? <Text style={styles.hint}>{t("אפשר גם נוסחה: התחילו ב-=")}</Text> : null}
         </View>
       ))}
     </View>

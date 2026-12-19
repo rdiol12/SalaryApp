@@ -1,8 +1,10 @@
 import React from "react";
-import { View, StyleSheet, TextInput, Text } from "react-native";
+import { View, StyleSheet, TextInput } from "react-native";
+import Text from "../../i18n/Text";
 import { LinearGradient } from "expo-linear-gradient";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "../../i18n/Ionicons";
 import { darkTheme as T, themedStyles } from "../../constants/theme.js";
+import { t, isRTL } from "../../i18n";
 
 export default function SettingsProfile({ config, onChange, errors }) {
   return (
@@ -18,9 +20,9 @@ export default function SettingsProfile({ config, onChange, errors }) {
           <Ionicons name="person" size={40} color="#fff" />
         </LinearGradient>
         <Text style={styles.displayName}>
-          {config.userName ? config.userName : "שם עובד"}
+          {config.userName ? config.userName : t("שם עובד")}
         </Text>
-        <Text style={styles.displaySub}>לחץ לשינוי הפרופיל</Text>
+        <Text style={styles.displaySub}>{t("לחץ לשינוי הפרופיל")}</Text>
       </View>
 
       {/* Name input card */}
@@ -28,15 +30,15 @@ export default function SettingsProfile({ config, onChange, errors }) {
         <View style={styles.inputRow}>
           <Ionicons name="person-outline" size={16} color={T.accent} style={styles.inputIcon} />
           <View style={styles.inputWrapper}>
-            <Text style={styles.inputLabel}>שם מלא</Text>
+            <Text style={styles.inputLabel}>{t("שם מלא")}</Text>
             <TextInput
               style={[styles.textInput, errors.userName && styles.inputError]}
               value={config.userName || ""}
               onChangeText={(v) => onChange("userName", v)}
-              placeholder="הכנס שם..."
+              placeholder={t("הכנס שם...")}
               placeholderTextColor={T.textPlaceholder}
               keyboardType="default"
-              textAlign="right"
+              textAlign={isRTL() ? "right" : "left"}
             />
           </View>
         </View>

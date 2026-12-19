@@ -1,4 +1,5 @@
 import { Appearance } from "react-native";
+import { getLanguage } from "../i18n";
 
 /**
  * App colors. The app has a light and a dark palette; the user picks one in
@@ -249,6 +250,59 @@ export function applyNativeColorScheme(mode) {
   } catch {}
 }
 
+/*
+ * Left-to-right mirroring. The screens were laid out by hand for Hebrew
+ * (row-reverse rows, right-aligned text, right margins). In English every
+ * style is mirrored: rows flip, left and right swap, and column content that
+ * hugged the right edge hugs the left one.
+ */
+const SWAP = {
+  row: "row-reverse",
+  "row-reverse": "row",
+};
+const SIDE_KEYS = [
+  ["marginLeft", "marginRight"],
+  ["paddingLeft", "paddingRight"],
+  ["left", "right"],
+  ["borderLeftWidth", "borderRightWidth"],
+  ["borderLeftColor", "borderRightColor"],
+  ["borderTopLeftRadius", "borderTopRightRadius"],
+  ["borderBottomLeftRadius", "borderBottomRightRadius"],
+];
+const ALIGN = { "flex-start": "flex-end", "flex-end": "flex-start", left: "right", right: "left" };
+
+/** One style object mirrored left-to-right (always, whatever the language). */
+export function mirrorStyle(style) {
+  if (!style || typeof style !== "object" || Array.isArray(style)) return style;
+  const out = { ...style };
+  if (SWAP[style.flexDirection]) out.flexDirection = SWAP[style.flexDirection];
+  if (ALIGN[style.textAlign]) out.textAlign = ALIGN[style.textAlign];
+  if (style.writingDirection === "rtl") out.writingDirection = "ltr";
+  const isRow = style.flexDirection === "row" || style.flexDirection === "row-reverse";
+  if (!isRow && ALIGN[style.alignItems]) out.alignItems = ALIGN[style.alignItems];
+  if (ALIGN[style.alignSelf]) out.alignSelf = ALIGN[style.alignSelf];
+  for (const [a, b] of SIDE_KEYS) {
+    delete out[a];
+    delete out[b];
+    if (style[a] !== undefined) out[b] = style[a];
+    if (style[b] !== undefined) out[a] = style[b];
+  }
+  return out;
+}
+
+/** An inline style, mirrored when the app is in English. */
+export const flip = (style) =>
+  getLanguage() === "en"
+    ? Array.isArray(style) ? style.map(flip) : mirrorStyle(style)
+    : style;
+
+function mirrorStyles(sheet) {
+  if (getLanguage() !== "en" || !sheet) return sheet;
+  const out = {};
+  for (const k of Object.keys(sheet)) out[k] = mirrorStyle(sheet[k]);
+  return out;
+}
+
 /**
  * Like StyleSheet.create, but built per palette: pass a function that
  * returns the styles object. Reading `styles.x` gives the style for the
@@ -257,8 +311,9 @@ export function applyNativeColorScheme(mode) {
 export function themedStyles(factory) {
   const cache = {};
   const get = () => {
-    if (!cache[currentName]) cache[currentName] = factory();
-    return cache[currentName];
+    const key = currentName + ":" + getLanguage();
+    if (!cache[key]) cache[key] = mirrorStyles(factory());
+    return cache[key];
   };
   return new Proxy(
     {},

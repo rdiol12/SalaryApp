@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from "react";
 import {
   View,
-  Text,
   StyleSheet,
   Modal,
   TextInput,
@@ -10,11 +9,13 @@ import {
   SafeAreaView,
   Platform,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Text from "../i18n/Text";
+import Ionicons from "../i18n/Ionicons";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { Picker } from "@react-native-picker/picker";
 import { darkTheme as T, themedStyles } from "../constants/theme.js";
 import { emptyTemplate } from "../utils/validation.js";
+import { t } from "../i18n";
 
 const Section = ({ title, icon, children }) => (
   <View style={styles.section}>
@@ -90,14 +91,14 @@ export default function TemplateEditorModal({
       <SafeAreaView style={styles.container}>
         <View style={styles.header}>
           <TouchableOpacity onPress={onClose} activeOpacity={0.6}>
-            <Text style={styles.headerBtnText}>ביטול</Text>
+            <Text style={styles.headerBtnText}>{t("ביטול")}</Text>
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>תבנית משמרת</Text>
+          <Text style={styles.headerTitle}>{t("תבנית משמרת")}</Text>
           <TouchableOpacity
             onPress={() => onSave(localTemplate)}
             activeOpacity={0.6}
           >
-            <Text style={styles.headerBtnText}>שמור</Text>
+            <Text style={styles.headerBtnText}>{t("שמור")}</Text>
           </TouchableOpacity>
         </View>
 
@@ -105,10 +106,10 @@ export default function TemplateEditorModal({
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
         >
-          <Section title="פרטי תבנית" icon="bookmark-outline">
+          <Section title={t("פרטי תבנית")} icon="bookmark-outline">
             <SettingRow
-              label="שם תבנית"
-              value={localTemplate.name}
+              label={t("שם תבנית")}
+              value={t(localTemplate.name)}
               onChange={(v) => setLocalTemplate({ ...localTemplate, name: v })}
               keyboardType="default"
               fullWidth
@@ -116,7 +117,7 @@ export default function TemplateEditorModal({
             <View style={styles.cardDivider} />
             <View style={styles.settingRow}>
               <View style={styles.settingText}>
-                <Text style={styles.label}>סוג משמרת</Text>
+                <Text style={styles.label}>{t("סוג משמרת")}</Text>
               </View>
               <View style={styles.valueWrap}>
                 <Picker
@@ -126,23 +127,23 @@ export default function TemplateEditorModal({
                   }
                   style={styles.picker}
                 >
-                  <Picker.Item label="עבודה" value="עבודה" />
-                  <Picker.Item label="שבת" value="שבת" />
-                  <Picker.Item label="מחלה" value="מחלה" />
-                  <Picker.Item label="חופש" value="חופש" />
+                  <Picker.Item label={t("עבודה")} value="עבודה" />
+                  <Picker.Item label={t("שבת")} value="שבת" />
+                  <Picker.Item label={t("מחלה")} value="מחלה" />
+                  <Picker.Item label={t("חופש")} value="חופש" />
                 </Picker>
               </View>
             </View>
           </Section>
 
-          <Section title="זמנים" icon="time-outline">
+          <Section title={t("זמנים")} icon="time-outline">
             <View style={styles.timeRow}>
               <TouchableOpacity
                 style={styles.timeBox}
                 onPress={() => setPicker({ field: "start", visible: true })}
                 activeOpacity={0.7}
               >
-                <Text style={styles.timeLabel}>התחלה</Text>
+                <Text style={styles.timeLabel}>{t("התחלה")}</Text>
                 <Text style={styles.timeValue}>{localTemplate.startTime}</Text>
               </TouchableOpacity>
               <TouchableOpacity
@@ -150,15 +151,15 @@ export default function TemplateEditorModal({
                 onPress={() => setPicker({ field: "end", visible: true })}
                 activeOpacity={0.7}
               >
-                <Text style={styles.timeLabel}>סיום</Text>
+                <Text style={styles.timeLabel}>{t("סיום")}</Text>
                 <Text style={styles.timeValue}>{localTemplate.endTime}</Text>
               </TouchableOpacity>
             </View>
           </Section>
 
-          <Section title="שכר" icon="cash-outline">
+          <Section title={t("שכר")} icon="cash-outline">
             <SettingRow
-              label="אחוז שכר"
+              label={t("אחוז שכר")}
               value={localTemplate.hourlyPercent}
               onChange={(v) =>
                 setLocalTemplate({ ...localTemplate, hourlyPercent: v })
@@ -167,7 +168,7 @@ export default function TemplateEditorModal({
             />
             <View style={styles.cardDivider} />
             <SettingRow
-              label="בונוס"
+              label={t("בונוס")}
               value={localTemplate.bonus}
               onChange={(v) => setLocalTemplate({ ...localTemplate, bonus: v })}
               suffix="₪"
@@ -182,7 +183,7 @@ export default function TemplateEditorModal({
                 activeOpacity={0.7}
               >
                 <Ionicons name="trash-outline" size={16} color="#fff" />
-                <Text style={styles.deleteText}>מחיקת תבנית</Text>
+                <Text style={styles.deleteText}>{t("מחיקת תבנית")}</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -230,7 +231,7 @@ export default function TemplateEditorModal({
                 onPress={() => setPicker({ field: null, visible: false })}
                 activeOpacity={0.7}
               >
-                <Text style={styles.pickerDoneText}>סיום</Text>
+                <Text style={styles.pickerDoneText}>{t("סיום")}</Text>
               </TouchableOpacity>
             )}
           </View>

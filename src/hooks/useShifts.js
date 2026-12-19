@@ -11,6 +11,7 @@ import {
 } from "../utils/jobs.js";
 import { setCoordinationShiftsSource } from "../utils/calculations.js";
 import { colorShifts } from "../utils/shiftColors.js";
+import { t } from "../i18n";
 
 // One warning at a time: several saves can fail together.
 let saveWarningOpen = false;
@@ -18,9 +19,9 @@ export const warnSaveFailed = () => {
   if (saveWarningOpen) return;
   saveWarningOpen = true;
   Alert.alert(
-    "השמירה נכשלה",
-    "השינוי מוצג במסך אבל לא נשמר בטלפון, ויאבד כשהאפליקציה תיסגר. ייתכן שהאחסון בטלפון מלא. נסה שוב, ושמור גיבוי.",
-    [{ text: "אישור", onPress: () => { saveWarningOpen = false; } }],
+    t("השמירה נכשלה"),
+    t("השינוי מוצג במסך אבל לא נשמר בטלפון, ויאבד כשהאפליקציה תיסגר. ייתכן שהאחסון בטלפון מלא. נסה שוב, ושמור גיבוי."),
+    [{ text: t("אישור"), onPress: () => { saveWarningOpen = false; } }],
     { onDismiss: () => { saveWarningOpen = false; } },
   );
 };
@@ -69,9 +70,9 @@ export default function useShifts(config, fullConfig = config) {
     } catch (e) {
       console.error("Error loading shifts", e);
       Alert.alert(
-        "שגיאה בטעינת נתונים",
-        "לא הצלחנו לטעון את המשמרות השמורות.",
-        [{ text: "אישור", style: "default" }],
+        t("שגיאה בטעינת נתונים"),
+        t("לא הצלחנו לטעון את המשמרות השמורות."),
+        [{ text: t("אישור"), style: "default" }],
       );
     }
   };
@@ -160,9 +161,9 @@ export default function useShifts(config, fullConfig = config) {
       };
 
       if (shifts[targetDate]) {
-        Alert.alert("דריסה", "קיימת משמרת בתאריך זה. להחליף?", [
-          { text: "ביטול", style: "cancel" },
-          { text: "להחליף", style: "destructive", onPress: doSave },
+        Alert.alert(t("דריסה"), t("קיימת משמרת בתאריך זה. להחליף?"), [
+          { text: t("ביטול"), style: "cancel" },
+          { text: t("להחליף"), style: "destructive", onPress: doSave },
         ]);
       } else {
         doSave();

@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 /**
  * Salary cycle (מחזור שכר): which days belong to a salary month.
  *
@@ -95,6 +96,6 @@ export const formatSalaryCycleRange = (config, month, year) => {
 /** Short description of the cycle for settings: "1 עד סוף החודש" / "25 עד 24". */
 export const describeSalaryCycle = (config) => {
   const startDay = getCycleStartDay(config);
-  if (startDay === 1) return "מה-1 ועד סוף החודש (28–31 ימים לפי החודש)";
-  return `מה-${startDay} ועד ה-${startDay - 1} בחודש הבא`;
+  if (startDay === 1) return t("מה-1 ועד סוף החודש (28–31 ימים לפי החודש)");
+  return t("מה-{0} ועד ה-{1} בחודש הבא", startDay, startDay - 1);
 };

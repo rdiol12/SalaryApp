@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import SwipeSheet from "./common/SwipeSheet.js";
+import MemorialCandle from "./common/MemorialCandle.js";
 import { darkTheme as T } from "../constants/theme";
 import appJson from "../../app.json";
 
@@ -75,7 +76,7 @@ export default function AboutModal({ visible, onClose }) {
             </View>
 
             <View style={styles.memorial}>
-              <Ionicons name="flame-outline" size={20} color={T.textSecondary} />
+              <MemorialCandle size={48} />
               <Text style={styles.memorialText}>
                 האפליקציה מוקדשת לזכרו של יוסי טהר ז״ל,{"\n"}שנפל ב־7.10
               </Text>

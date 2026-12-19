@@ -1,13 +1,27 @@
 import React from "react";
 import { shiftPayPercent } from "../../utils/shiftUtils.js";
 import { View, Text, StyleSheet, TouchableOpacity, Alert } from "react-native";
-import Animated, { FadeInDown } from "react-native-reanimated";
+import Animated, {
+  FadeInDown,
+  useAnimatedStyle,
+} from "react-native-reanimated";
 import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import { darkTheme as T } from "../../constants/theme.js";
 import { computeTieredBreakdown } from "../../utils/overtimeUtils.js";
 import { getHourlyRate, isGlobalWorker } from "../../utils/employment.js";
+
+function SwipeAction({ progress, children }) {
+  const style = useAnimatedStyle(() => ({
+    opacity: progress.value > 0 ? 1 : 0,
+  }));
+  return (
+    <Animated.View style={[styles.swipeActionWrap, style]}>
+      {children}
+    </Animated.View>
+  );
+}
 
 /**
  * Shift detail card shown below calendar for selected date.
@@ -30,35 +44,42 @@ export default function ShiftDetailCard({
       ? computeTieredBreakdown(hours, rate, percent, config)
       : [];
 
-  const renderSwipeRight = () => (
-    <TouchableOpacity
-      style={styles.swipeDelete}
-      onPress={() => {
-        Alert.alert("מחיקה", "למחוק משמרת זו?", [
-          { text: "ביטול", style: "cancel" },
-          {
-            text: "מחק",
-            style: "destructive",
-            onPress: () => onDeleteShift?.(selectedDate),
-          },
-        ]);
-      }}
-      activeOpacity={0.7}
-    >
-      <Ionicons name="trash-outline" size={20} color="#fff" />
-      <Text style={styles.swipeText}>מחיקה</Text>
-    </TouchableOpacity>
+  // The swipe actions sit behind the card. While the card fades in they
+  // would show through as red and blue, so each one stays hidden until its
+  // side is actually being swiped open.
+  const renderSwipeRight = (progress) => (
+    <SwipeAction progress={progress}>
+      <TouchableOpacity
+        style={styles.swipeDelete}
+        onPress={() => {
+          Alert.alert("מחיקה", "למחוק משמרת זו?", [
+            { text: "ביטול", style: "cancel" },
+            {
+              text: "מחק",
+              style: "destructive",
+              onPress: () => onDeleteShift?.(selectedDate),
+            },
+          ]);
+        }}
+        activeOpacity={0.7}
+      >
+        <Ionicons name="trash-outline" size={20} color="#fff" />
+        <Text style={styles.swipeText}>מחיקה</Text>
+      </TouchableOpacity>
+    </SwipeAction>
   );
 
-  const renderSwipeLeft = () => (
-    <TouchableOpacity
-      style={styles.swipeEdit}
-      onPress={() => onDayPress(selectedDate)}
-      activeOpacity={0.7}
-    >
-      <Ionicons name="create-outline" size={20} color="#fff" />
-      <Text style={styles.swipeText}>עדכון</Text>
-    </TouchableOpacity>
+  const renderSwipeLeft = (progress) => (
+    <SwipeAction progress={progress}>
+      <TouchableOpacity
+        style={styles.swipeEdit}
+        onPress={() => onDayPress(selectedDate)}
+        activeOpacity={0.7}
+      >
+        <Ionicons name="create-outline" size={20} color="#fff" />
+        <Text style={styles.swipeText}>עדכון</Text>
+      </TouchableOpacity>
+    </SwipeAction>
   );
 
   if (!shift) return null;
@@ -403,6 +424,9 @@ const styles = StyleSheet.create({
     fontSize: 12,
     textAlign: "right",
     fontStyle: "italic",
+  },
+  swipeActionWrap: {
+    flexDirection: "row",
   },
   swipeDelete: {
     backgroundColor: T.red,

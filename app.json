@@ -59,6 +59,13 @@
           "faceIDPermission": "האפליקציה משתמשת ב-Face ID כדי לנעול את נתוני השכר שלך."
         }
       ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "האפליקציה משתמשת במצלמה רק כדי לסרוק קוד QR של מסכים ששיתפו איתך.",
+          "recordAudioAndroid": false
+        }
+      ],
       "./plugins/withSalaryWidget.js"
     ]
   }

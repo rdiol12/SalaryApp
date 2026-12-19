@@ -42,6 +42,10 @@ import { DEFAULT_LAYOUT } from "./layout.js";
 import { allSectionsInOrder } from "./sections.js";
 import { ICONS } from "./fields.js";
 import BlockSettings from "./editor/BlockSettings.js";
+import DragList, { DragScrollContext } from "./editor/DragList.js";
+import { QrShowModal, QrScanModal } from "./editor/QrModals.js";
+import { encodeLayoutQr, decodeLayoutQr } from "./qr.js";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useScriptHost } from "./scripts/ScriptHost.js";
 import { runScriptWith } from "./blocks/script.js";
 import {
@@ -84,8 +88,9 @@ const ArrowButtons = ({ onUp, onDown, canUp, canDown }) => (
   </View>
 );
 
-const EditRow = ({ label, icon, shown = true, onToggle, canHide = true, arrows, depth = 0, onPress, open, last }) => (
+const EditRow = ({ label, icon, shown = true, onToggle, canHide = true, arrows, depth = 0, onPress, open, last, handle }) => (
   <View style={[styles.row, depth > 0 && flip({ paddingRight: 12 + depth * 20, backgroundColor: T.bg }), !last && styles.rowBorder]}>
+    {handle || null}
     {icon ? <Ionicons name={icon} size={18} color={shown ? T.accent : T.textSecondary} /> : null}
     <TouchableOpacity style={{ flex: 1 }} onPress={onPress} disabled={!onPress} accessibilityLabel={label}>
       <View style={flip({ flexDirection: "row-reverse", alignItems: "center", gap: 6 })}>
@@ -140,6 +145,18 @@ export default function LayoutEditor({
   const [incoming, setIncoming] = useState(null);
   const [fileMessage, setFileMessage] = useState(null); // { text, error }
   const [showVersions, setShowVersions] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [qr, setQr] = useState(null); // { text, title } being shown
+  const [scanning, setScanning] = useState(false);
+  const dragScroll = React.useMemo(() => ({ setDragging }), []);
+
+  // A drop moves an item several places as one change (one undo step).
+  const moveSteps = (moveOne, from, to) => {
+    let next = layout;
+    const dir = to > from ? 1 : -1;
+    for (let k = from; k !== to; k += dir) next = moveOne(next, dir);
+    if (next !== layout) onChangeLayout(next);
+  };
   const scroller = useRef(null);
 
   useEffect(() => {
@@ -199,6 +216,31 @@ export default function LayoutEditor({
     } catch (e) {
       setFileMessage({
         text: e instanceof LayoutFileError ? e.message : t("הקובץ לא נפתח"),
+        error: true,
+      });
+    }
+    scroller.current?.scrollTo?.({ y: 0, animated: true });
+  };
+
+  const showQr = (build, title) => {
+    setFileMessage(null);
+    const text = encodeLayoutQr(build());
+    if (!text) {
+      setFileMessage({ text: t("המסכים גדולים מדי לקוד QR. אפשר לשתף אותם בקובץ"), error: true });
+      return;
+    }
+    setQr({ text, title });
+  };
+
+  const onQrScanned = (text) => {
+    setScanning(false);
+    setFileMessage(null);
+    try {
+      setIncoming(parseLayoutFile(decodeLayoutQr(text), isKnownBlockType));
+    } catch (e) {
+      setIncoming(null);
+      setFileMessage({
+        text: e instanceof LayoutFileError ? e.message : t("הקוד לא נקרא"),
         error: true,
       });
     }
@@ -265,7 +307,7 @@ export default function LayoutEditor({
   );
 
   // One block, its settings, its cards (sections), and its children.
-  const renderBlock = (block, siblings, index, depth, isRoot) => {
+  const renderBlock = (block, siblings, index, depth, isRoot, handle) => {
     const def = getBlockDef(block.type);
     const label = def?.describe ? def.describe(block) : def?.label || block.type;
     const sectionIds = (def?.sections || []).map((s) => s.id);
@@ -281,6 +323,7 @@ export default function LayoutEditor({
           <EditRow
             label={label}
             depth={depth}
+            handle={handle}
             shown={!block.hidden}
             onToggle={isRoot ? null : (v) => onChangeLayout(setBlockHidden(layout, pageId, block.id, !v))}
             onPress={canEdit ? () => setOpenBlock(isOpen ? null : block.id) : null}
@@ -323,11 +366,17 @@ export default function LayoutEditor({
           </View>
         ) : null}
 
-        {order.map((sid, si) => {
+        <DragList
+          items={order}
+          keyOf={(sid) => sid}
+          onMove={(from, to) =>
+            moveSteps((l, dir) => moveSection(l, pageId, block.id, sectionIds, order[from], dir), from, to)
+          }
+          renderItem={(sid, si, handle) => {
           const meta = def.sections.find((s) => s.id === sid);
           return (
             <EditRow
-              key={sid}
+              handle={handle}
               depth={childDepth}
               label={meta?.label || sid}
               shown={!hiddenSections.has(sid)}
@@ -342,13 +391,21 @@ export default function LayoutEditor({
               }
             />
           );
-        })}
+          }}
+        />
 
         {def?.container ? (
           <>
-            {(block.children || []).map((child, ci, all) =>
-              renderBlock(child, all.length, ci, childDepth, false),
-            )}
+            <DragList
+              items={block.children || []}
+              keyOf={(child, ci) => child.id || ci}
+              onMove={(from, to) =>
+                moveSteps((l, dir) => moveBlock(l, pageId, block.children[from].id, dir), from, to)
+              }
+              renderItem={(child, ci, handle) =>
+                renderBlock(child, block.children.length, ci, childDepth, false, handle)
+              }
+            />
             {addRow(block.id, childDepth)}
           </>
         ) : null}
@@ -358,6 +415,9 @@ export default function LayoutEditor({
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => onClose(pageId)}>
+      {/* Gestures inside a Modal need their own root view. */}
+      <GestureHandlerRootView style={{ flex: 1 }}>
+      <DragScrollContext.Provider value={dragScroll}>
       <View style={[styles.sheet, { paddingTop: 12 }]}>
         <View style={styles.header}>
           <TouchableOpacity onPress={() => onClose(pageId)} hitSlop={10} accessibilityLabel={t("סגירה")}>
@@ -378,6 +438,7 @@ export default function LayoutEditor({
 
         <ScrollView
           ref={scroller}
+          scrollEnabled={!dragging}
           contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32 }}
           keyboardShouldPersistTaps="handled"
         >
@@ -415,12 +476,16 @@ export default function LayoutEditor({
           <Text style={styles.groupTitle}>{t("לשוניות")}</Text>
           <Text style={styles.hint}>{t("הסדר בסרגל התחתון, מימין לשמאל.")}</Text>
           <View style={styles.card}>
-            {layout.tabs.map((id, i) => {
+            <DragList
+              items={layout.tabs}
+              keyOf={(id) => id}
+              onMove={(from, to) => moveSteps((l, dir) => moveTab(l, layout.tabs[from], dir), from, to)}
+              renderItem={(id, i, handle) => {
               const p = layout.pages[id];
               const shown = enabledModules[id] !== false;
               return (
                 <EditRow
-                  key={id}
+                  handle={handle}
                   label={p.tabLabel || p.title || id}
                   icon={p.icon}
                   shown={shown}
@@ -436,7 +501,8 @@ export default function LayoutEditor({
                   }
                 />
               );
-            })}
+              }}
+            />
             <TouchableOpacity style={styles.row} onPress={addNewPage}>
               <Ionicons name="add-circle" size={20} color={T.accent} />
               <Text style={[styles.rowLabel, { color: T.accent }]}>{t("מסך חדש")}</Text>
@@ -563,7 +629,18 @@ export default function LayoutEditor({
               label={t("שיתוף כל המסכים")}
               onPress={() => shareFile(() => buildLayoutFile(layout))}
             />
-            <EditRow icon="folder-open-outline" label={t("פתיחת קובץ מסכים")} onPress={openFile} last />
+            <EditRow icon="folder-open-outline" label={t("פתיחת קובץ מסכים")} onPress={openFile} />
+            <EditRow
+              icon="qr-code-outline"
+              label={t("קוד QR למסך \"{0}\"", page?.title || "")}
+              onPress={() => showQr(() => buildPageFile(layout, pageId), page?.title || "")}
+            />
+            <EditRow
+              icon="qr-code-outline"
+              label={t("קוד QR לכל המסכים")}
+              onPress={() => showQr(() => buildLayoutFile(layout), t("כל המסכים"))}
+            />
+            <EditRow icon="scan-outline" label={t("סריקת קוד QR")} onPress={() => setScanning(true)} last />
           </View>
 
           <TouchableOpacity
@@ -581,6 +658,10 @@ export default function LayoutEditor({
           </TouchableOpacity>
         </ScrollView>
       </View>
+      </DragScrollContext.Provider>
+      <QrShowModal visible={!!qr} text={qr?.text} title={qr?.title} onClose={() => setQr(null)} />
+      <QrScanModal visible={scanning} onScanned={onQrScanned} onClose={() => setScanning(false)} />
+      </GestureHandlerRootView>
     </Modal>
   );
 }

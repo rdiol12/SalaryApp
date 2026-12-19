@@ -351,6 +351,13 @@ export default function SideDrawer({
                 action="settings:notifications"
               />
               <Row
+                icon="color-wand-outline"
+                color={T.green}
+                tint={T.greenLight}
+                label="עריכת המסכים"
+                action="editLayout"
+              />
+              <Row
                 icon="grid-outline"
                 color={T.textSecondary}
                 tint={T.tintStrong}

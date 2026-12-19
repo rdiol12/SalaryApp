@@ -37,6 +37,25 @@ import {
   getStandardMonthlyHours,
 } from "../utils/employment.js";
 import { isNightHoursCounted, formatHours } from "../utils/workHours.js";
+import { orderSections } from "../engine/sections.js";
+
+/**
+ * The monthly screen's cards, in their default order. The "all jobs" view
+ * draws the ones it has (net, allJobs, comparison, goal, charts, employer)
+ * in the same order.
+ */
+export const MONTHLY_SECTIONS = [
+  { id: "net", label: "נטו משוער לבנק" },
+  { id: "hours", label: "שעות החודש (עובד גלובלי)" },
+  { id: "allJobs", label: "כל העבודות" },
+  { id: "predictor", label: "תחזית לסוף החודש" },
+  { id: "comparison", label: "השוואה לחודש הקודם" },
+  { id: "goal", label: "יעד חודשי" },
+  { id: "charts", label: "גרפים חודשיים" },
+  { id: "payslip", label: "פירוט תלוש" },
+  { id: "employer", label: "הפרשות מעסיק" },
+];
+const SECTION_IDS = MONTHLY_SECTIONS.map((s) => s.id);
 
 export default function AdvancedStats({
   monthlyShifts,
@@ -48,6 +67,7 @@ export default function AdvancedStats({
   calculateEarned,
   onOpenPayslip,
   allJobs = false,
+  sections,
 }) {
   const insets = useSafeAreaInsets();
   const allSummary = React.useMemo(
@@ -148,9 +168,10 @@ export default function AdvancedStats({
     // measured against what every job pays together.
     const allGoal = Number(fullConfig?.monthlyGoal ?? config.monthlyGoal) || 0;
     const allRemaining = Math.max(allGoal - total.net, 0);
-    return (
-      <ScrollView style={styles.container} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: bottomPad }}>
-        <Text style={styles.headerTitle}>סיכום כל העבודות</Text>
+  // Each card is a section the UI engine can reorder or hide
+  // (sections prop: { order, hidden }).
+  const allJobsViews = {
+    net: (
         <Animated.View
           entering={FadeInUp.delay(100).duration(600)}
           style={[styles.premiumHeader]}
@@ -181,12 +202,16 @@ export default function AdvancedStats({
             </LinearGradient>
           </BlurView>
         </Animated.View>
+    ),
+    allJobs: (
         <AllJobsSummary
           fullConfig={fullConfig}
           shiftsByJob={shiftsByJob}
           displayDate={displayDate}
         />
-
+    ),
+    comparison: (
+      <>
         {prevAllSummary && (
           <Animated.View
             entering={FadeInUp.delay(200).duration(600)}
@@ -195,7 +220,9 @@ export default function AdvancedStats({
             <ComparisonInsight current={total} previous={prevAllSummary} />
           </Animated.View>
         )}
-
+      </>
+    ),
+    goal: (
         <Animated.View
           entering={FadeInUp.delay(300).duration(600)}
           style={[styles.section, T.shadows.sm]}
@@ -216,7 +243,9 @@ export default function AdvancedStats({
             </Text>
           </View>
         </Animated.View>
-
+    ),
+    charts: (
+      <>
         {allJobsShifts.length > 0 && (
           <View style={[styles.section, { overflow: "hidden" }]}>
             <View style={styles.sectionHeader}>
@@ -231,7 +260,9 @@ export default function AdvancedStats({
             />
           </View>
         )}
-
+      </>
+    ),
+    employer: (
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <Ionicons name="shield-checkmark-outline" size={16} color={T.accent} />
@@ -259,6 +290,15 @@ export default function AdvancedStats({
             isBold
           />
         </View>
+    ),
+  };
+
+    return (
+      <ScrollView style={styles.container} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: bottomPad }}>
+        <Text style={styles.headerTitle}>סיכום כל העבודות</Text>
+        {orderSections(SECTION_IDS, sections).map((id) => (
+          <React.Fragment key={id}>{allJobsViews[id]}</React.Fragment>
+        ))}
       </ScrollView>
     );
   }
@@ -292,10 +332,10 @@ export default function AdvancedStats({
     );
   }
 
-  return (
-    <ScrollView style={styles.container} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: bottomPad }}>
-      <Text style={styles.headerTitle}>סיכום שכר חודשי</Text>
-
+  // Each card is a section the UI engine can reorder or hide
+  // (sections prop: { order, hidden }).
+  const sectionViews = {
+    net: (
       <Animated.View
         entering={FadeInUp.delay(100).duration(600)}
         style={[styles.premiumHeader]}
@@ -335,7 +375,9 @@ export default function AdvancedStats({
           </LinearGradient>
         </BlurView>
       </Animated.View>
-
+    ),
+    hours: (
+      <>
       {isGlobalWorker(config) && (
         <View style={[styles.section, T.shadows.sm]}>
           <View style={styles.sectionHeader}>
@@ -394,19 +436,26 @@ export default function AdvancedStats({
           )}
         </View>
       )}
-
+      </>
+    ),
+    allJobs: (
       <AllJobsSummary
         fullConfig={fullConfig}
         shiftsByJob={shiftsByJob}
         displayDate={displayDate}
       />
-
+    ),
+    predictor: (
+      <>
       {isCurrentMonth && stats.shiftCount > 3 && (
         <Animated.View entering={FadeInUp.delay(200).duration(600)}>
           <SalaryPredictor predictedNet={predictedNet} currentNet={stats.net} />
         </Animated.View>
       )}
-
+      </>
+    ),
+    comparison: (
+      <>
       {prevMonthStats && (
         <Animated.View
           entering={FadeInUp.delay(300).duration(600)}
@@ -415,7 +464,9 @@ export default function AdvancedStats({
           <ComparisonInsight current={stats} previous={prevMonthStats} />
         </Animated.View>
       )}
-
+      </>
+    ),
+    goal: (
       <Animated.View
         entering={FadeInUp.delay(400).duration(600)}
         style={[styles.section, T.shadows.sm]}
@@ -436,7 +487,8 @@ export default function AdvancedStats({
           </Text>
         </View>
       </Animated.View>
-
+    ),
+    charts: (
       <View style={[styles.section, { overflow: 'hidden' }]}>
         <View style={styles.sectionHeader}>
           <Ionicons name="pulse-outline" size={16} color={T.textSecondary} />
@@ -448,7 +500,8 @@ export default function AdvancedStats({
           chartWidth={chartWidth}
         />
       </View>
-
+    ),
+    payslip: (
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
           <Ionicons
@@ -523,7 +576,8 @@ export default function AdvancedStats({
           <Text style={styles.fullPayslipText}>צפה בסימולציית תלוש מלאה</Text>
         </TouchableOpacity>
       </View>
-
+    ),
+    employer: (
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
           <Ionicons
@@ -563,6 +617,16 @@ export default function AdvancedStats({
           isBold
         />
       </View>
+    ),
+  };
+
+  return (
+    <ScrollView style={styles.container} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: bottomPad }}>
+      <Text style={styles.headerTitle}>סיכום שכר חודשי</Text>
+
+      {orderSections(SECTION_IDS, sections).map((id) => (
+        <React.Fragment key={id}>{sectionViews[id]}</React.Fragment>
+      ))}
 
       <View style={{ height: 40 }} />
     </ScrollView>

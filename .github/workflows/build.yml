@@ -1,12 +1,31 @@
 name: Build iOS & Android
 
+# Runs only when started by hand (Actions > Build iOS & Android > Run
+# workflow), with the build number typed in. Pushes no longer start it.
 on:
-  push:
-    branches: [ main, master ]
   workflow_dispatch:
+    inputs:
+      build_number:
+        description: 'Build number (a whole number, e.g. 250)'
+        required: true
+        type: string
+
+env:
+  BUILD_NUMBER: ${{ inputs.build_number }}
 
 jobs:
+  check-input:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check build number
+        run: |
+          if ! [[ "$BUILD_NUMBER" =~ ^[1-9][0-9]{0,8}$ ]]; then
+            echo "::error::Build number must be a whole number above 0 (got '$BUILD_NUMBER')"
+            exit 1
+          fi
+
   build-ios:
+    needs: check-input
     runs-on: macos-latest
 
     steps:
@@ -23,15 +42,15 @@ jobs:
         # uses the CLI bundled with the expo package; the old global
         # expo-cli is deprecated and only added warnings.
         run: npm ci --no-audit --no-fund
-      # Every build gets its own build number, so iOS (and the widget
-      # gallery) treats an install as an update instead of keeping what it
-      # cached for "build 1".
+      # The build number you chose when starting the run. Give each build a
+      # higher number than the last, so iOS (and the widget gallery) treats
+      # an install as an update instead of keeping what it cached.
       - name: Set build number
         run: |
           node -e "
             const fs = require('fs');
             const a = JSON.parse(fs.readFileSync('app.json', 'utf8'));
-            a.expo.ios.buildNumber = String(process.env.GITHUB_RUN_NUMBER);
+            a.expo.ios.buildNumber = String(process.env.BUILD_NUMBER);
             fs.writeFileSync('app.json', JSON.stringify(a, null, 2));
           "
           grep -n buildNumber app.json
@@ -95,6 +114,7 @@ jobs:
           path: dist/SalaryApp.ipa
 
   build-android:
+    needs: check-input
     runs-on: ubuntu-latest
 
     steps:
@@ -124,6 +144,16 @@ jobs:
         # uses the CLI bundled with the expo package; the old global
         # expo-cli is deprecated and only added warnings.
         run: npm ci --no-audit --no-fund
+
+      - name: Set build number
+        run: |
+          node -e "
+            const fs = require('fs');
+            const a = JSON.parse(fs.readFileSync('app.json', 'utf8'));
+            a.expo.android.versionCode = Number(process.env.BUILD_NUMBER);
+            fs.writeFileSync('app.json', JSON.stringify(a, null, 2));
+          "
+          grep -n versionCode app.json
 
       - name: Generate Android folder
         run: npx expo prebuild --platform android --no-install
@@ -175,7 +205,7 @@ jobs:
         run: |
           VERSION=$(node -p "require('./package.json').version")
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "tag=v${VERSION}-build.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+          echo "tag=v${VERSION}-build.${BUILD_NUMBER}" >> "$GITHUB_OUTPUT"
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3

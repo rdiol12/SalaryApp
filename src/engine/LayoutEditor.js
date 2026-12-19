@@ -105,6 +105,7 @@ export default function LayoutEditor({
   onToggleTab,
   onResetAll,
   onPageDeleted,
+  data,
 }) {
   const insets = useSafeAreaInsets();
   const [pageId, setPageId] = useState(currentPageId);
@@ -231,6 +232,7 @@ export default function LayoutEditor({
               block={block}
               def={def}
               pages={pagesList}
+              data={data}
               onChange={(patch) => applyFields(block.id, patch)}
             />
             <TouchableOpacity

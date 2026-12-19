@@ -726,6 +726,7 @@ export default function App() {
               }}
               layout={layout}
               currentPageId={viewMode}
+              data={engine.data}
               enabledModules={config.enabledModules}
               onChangeLayout={(next) => saveFullConfig({ ...fullConfig, uiLayout: next })}
               onResetAll={() => {

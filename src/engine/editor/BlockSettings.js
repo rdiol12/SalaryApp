@@ -4,10 +4,11 @@
  * onChange gets { key: value, ... } with every setting that changed.
  */
 import React, { useEffect, useState } from "react";
-import { View, Text, TextInput, Switch, ScrollView, TouchableOpacity, StyleSheet } from "react-native";
+import { View, Text, TextInput, Switch, ScrollView, TouchableOpacity, StyleSheet, Platform } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { darkTheme as T, themedStyles } from "../../constants/theme.js";
-import { DATA_FIELDS, FORMATS, COLORS, ICONS } from "../fields.js";
+import { DATA_FIELDS, FORMATS, COLORS, ICONS, formatValue } from "../fields.js";
+import { runFormula, FUNCTION_NAMES } from "../formula.js";
 
 const ACTION_CHOICES = [
   { action: "openAddShift", label: "הוספת משמרת" },
@@ -33,28 +34,66 @@ const Chips = ({ items, selected, onSelect }) => (
   </ScrollView>
 );
 
-const CommitInput = ({ value, onCommit, numeric }) => {
-  const [draft, setDraft] = useState(value ?? "");
-  useEffect(() => setDraft(value ?? ""), [value]);
-  const commit = () => {
-    const v = numeric ? Number(draft) || 0 : draft;
-    if (v !== value) onCommit(v);
-  };
+/** The result of a formula as it would show, or its error. */
+const Preview = ({ formula, data, format }) => {
+  if (!data) return null;
+  const { value, error } = runFormula(formula, data);
   return (
-    <TextInput
-      style={styles.input}
-      value={String(draft)}
-      onChangeText={setDraft}
-      onEndEditing={commit}
-      onBlur={commit}
-      keyboardType={numeric ? "numeric" : "default"}
-      textAlign="right"
-      placeholderTextColor={T.textSecondary}
-    />
+    <Text style={[styles.preview, error && { color: T.red }]}>
+      {error ? `שגיאה: ${error}` : `תוצאה עכשיו: ${formatValue(value, format || (typeof value === "number" ? "number" : "text"))}`}
+    </Text>
   );
 };
 
-export default function BlockSettings({ block, def, pages, onChange }) {
+/**
+ * A text field that saves when editing ends. Text starting with "=" is a
+ * formula: it shows its result (or error) as you type, and is saved only
+ * when it works.
+ */
+const CommitInput = ({ value, onCommit, numeric, data, format, formulaOnly }) => {
+  const shown = formulaOnly ? String(value ?? "").replace(/^=/, "") : value ?? "";
+  const [draft, setDraft] = useState(shown);
+  useEffect(() => setDraft(shown), [value]);
+  const asFormula = formulaOnly || String(draft).startsWith("=");
+  const formula = formulaOnly ? draft : String(draft).slice(1);
+  const commit = () => {
+    if (asFormula && runFormula(formula, data || {}).error && data) return;
+    const v = formulaOnly ? `=${draft}` : numeric && !asFormula ? Number(draft) || 0 : draft;
+    if (v !== value) onCommit(v);
+  };
+  return (
+    <View style={{ gap: 4 }}>
+      <TextInput
+        style={[styles.input, asFormula && styles.formulaInput]}
+        value={String(draft)}
+        onChangeText={setDraft}
+        onEndEditing={commit}
+        onBlur={commit}
+        keyboardType={numeric && !asFormula ? "numeric" : "default"}
+        autoCapitalize="none"
+        autoCorrect={false}
+        textAlign={asFormula ? "left" : "right"}
+        placeholder={formulaOnly ? "month.net - 3000" : undefined}
+        placeholderTextColor={T.textSecondary}
+      />
+      {asFormula ? <Preview formula={formula} data={data} format={format} /> : null}
+      {formulaOnly ? (
+        <Text style={styles.hint}>{`+ - * / ( ) · ${FUNCTION_NAMES.join(", ")} · לחצו על ערך כדי להוסיף אותו:`}</Text>
+      ) : null}
+      {formulaOnly ? (
+        <Chips
+          items={DATA_FIELDS.map((d) => ({ key: d.path, label: d.path }))}
+          selected={null}
+          onSelect={(it) => setDraft((d) => `${d}${d && !/[\s(]$/.test(d) ? " " : ""}${it.key}`)}
+        />
+      ) : null}
+    </View>
+  );
+};
+
+const isPlainField = (v) => typeof v === "string" && DATA_FIELDS.some((d) => `=${d.path}` === v);
+
+export default function BlockSettings({ block, def, pages, data, onChange }) {
   const fields = def?.fields || [];
   if (!fields.length) return null;
   const props = block.props || {};
@@ -63,9 +102,9 @@ export default function BlockSettings({ block, def, pages, onChange }) {
     const value = f.key === "@onPress" ? block.onPress : props[f.key];
     switch (f.type) {
       case "text":
-        return <CommitInput value={value} onCommit={(v) => onChange({ [f.key]: v })} />;
+        return <CommitInput value={value} data={data} onCommit={(v) => onChange({ [f.key]: v })} />;
       case "number":
-        return <CommitInput numeric value={value} onCommit={(v) => onChange({ [f.key]: v })} />;
+        return <CommitInput numeric value={value} data={data} onCommit={(v) => onChange({ [f.key]: v })} />;
       case "boolean":
         return <Switch value={!!value} onValueChange={(v) => onChange({ [f.key]: v })} trackColor={{ true: T.accent }} />;
       case "select":
@@ -100,18 +139,39 @@ export default function BlockSettings({ block, def, pages, onChange }) {
             onSelect={(it) => onChange({ [f.key]: it.key || undefined })}
           />
         );
-      case "data":
+      case "data": {
+        // A live value from the list, or "נוסחה" for a formula of your own.
+        const formulaMode = value !== undefined && !isPlainField(value);
+        const withFormat = fields.some((x) => x.key === "format");
         return (
-          <Chips
-            items={DATA_FIELDS.map((d) => ({ key: `=${d.path}`, label: d.label, format: d.format }))}
-            selected={value}
-            onSelect={(it) => {
-              // A number card shows the new value in its natural format.
-              const withFormat = fields.some((x) => x.key === "format");
-              onChange(withFormat ? { [f.key]: it.key, format: it.format } : { [f.key]: it.key });
-            }}
-          />
+          <View style={{ gap: 6 }}>
+            <Chips
+              items={[
+                ...DATA_FIELDS.map((d) => ({ key: `=${d.path}`, label: d.label, format: d.format })),
+                { key: "@formula", label: "נוסחה…", icon: "calculator-outline" },
+              ]}
+              selected={formulaMode ? "@formula" : value}
+              onSelect={(it) => {
+                if (it.key === "@formula") {
+                  if (!formulaMode) onChange({ [f.key]: `${value || "=month.net"} + 0` });
+                  return;
+                }
+                // A number card shows the new value in its natural format.
+                onChange(withFormat ? { [f.key]: it.key, format: it.format } : { [f.key]: it.key });
+              }}
+            />
+            {formulaMode ? (
+              <CommitInput
+                formulaOnly
+                value={value}
+                data={data}
+                format={props.format}
+                onCommit={(v) => onChange({ [f.key]: v })}
+              />
+            ) : null}
+          </View>
         );
+      }
       case "action": {
         const items = [
           { key: "", label: "כלום" },
@@ -140,6 +200,7 @@ export default function BlockSettings({ block, def, pages, onChange }) {
         <View key={f.key} style={styles.field}>
           <Text style={styles.label}>{f.label}</Text>
           {control(f)}
+          {f.type === "text" ? <Text style={styles.hint}>אפשר גם נוסחה: התחילו ב-=</Text> : null}
         </View>
       ))}
     </View>
@@ -150,6 +211,9 @@ const styles = themedStyles(() => StyleSheet.create({
   form: { gap: 12, paddingVertical: 8 },
   field: { gap: 6, alignItems: "stretch" },
   label: { fontSize: 12, fontWeight: "700", color: T.textSecondary, textAlign: "right" },
+  hint: { fontSize: 11, color: T.textSecondary, textAlign: "right", opacity: 0.8 },
+  preview: { fontSize: 12, color: T.textSecondary, textAlign: "right" },
+  formulaInput: { fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace", fontSize: 14 },
   input: {
     borderWidth: 1,
     borderColor: T.border,

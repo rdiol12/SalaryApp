@@ -609,6 +609,8 @@ const styles = StyleSheet.create({
   premiumHeader: {
     marginHorizontal: 0,
     marginTop: 8,
+    // Space between the blue net-to-bank card and the card below it.
+    marginBottom: 16,
     borderRadius: T.radiusLg,
     overflow: "hidden",
     ...T.shadows.lg,

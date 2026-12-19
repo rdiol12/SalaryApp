@@ -54,28 +54,38 @@ export default function SettingsModal({
   initialSection,
 }) {
   const sheet = useModalSheet(visible, onClose);
-  // Opened from a side menu shortcut: scroll to that part once it is laid out.
+  // Opened from a side menu shortcut: scroll to that part. The sheet keeps
+  // its scroll view at the top until it has finished opening, so wait for
+  // both the open sheet and the section's layout before scrolling.
   const scrollRef = useRef(null);
   const anchors = useRef({});
   const pendingSection = useRef(null);
-  const scrollToSection = (key) => {
+  const sheetOpen = useRef(false);
+  const tryScroll = () => {
+    const key = pendingSection.current;
+    if (!key || !sheetOpen.current || !scrollRef.current) return;
     const y = anchors.current[key];
-    if (y == null || !scrollRef.current) return false;
-    scrollRef.current.scrollTo({ y: Math.max(0, y - 8), animated: false });
-    return true;
+    if (y == null) return;
+    pendingSection.current = null;
+    requestAnimationFrame(() =>
+      scrollRef.current?.scrollTo({ y: Math.max(0, y - 8), animated: true }),
+    );
   };
   const anchor = (key) => (e) => {
     anchors.current[key] = e.nativeEvent.layout.y;
-    if (pendingSection.current === key && scrollToSection(key)) {
-      pendingSection.current = null;
-    }
+    tryScroll();
+  };
+  const handleSheetChange = (index) => {
+    sheetOpen.current = index >= 0;
+    tryScroll();
   };
   useEffect(() => {
-    if (!visible) return;
-    pendingSection.current = initialSection || null;
-    if (initialSection && scrollToSection(initialSection)) {
-      pendingSection.current = null;
+    if (!visible) {
+      sheetOpen.current = false;
+      return;
     }
+    pendingSection.current = initialSection || null;
+    tryScroll();
   }, [visible, initialSection]);
   const snapPoints = useMemo(() => ["95%"], []);
   // The whole config (all jobs) is edited; the pay sections below show the
@@ -189,6 +199,7 @@ export default function SettingsModal({
   return (
     <BottomSheetModal
       {...sheet}
+      onChange={handleSheetChange}
       snapPoints={snapPoints}
       // bottom-sheet v5 sizes to content by default; keep the fixed height.
       enableDynamicSizing={false}

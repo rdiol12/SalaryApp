@@ -60,7 +60,8 @@ export const scriptDataOf = (engine) =>
 /** A short key that changes when the numbers a script may use change. */
 const dataKeyOf = (engine) => {
   const d = engine.data;
-  return [d.month.key, d.month.shiftCount, d.month.hours, d.month.net, d.today.hours, d.shift.running, d.job.id].join("|");
+  const store = engine.miniApp ? JSON.stringify(engine.miniApp.getStore()) : "";
+  return [d.month.key, d.month.shiftCount, d.month.hours, d.month.net, d.today.hours, d.shift.running, d.job.id, store].join("|");
 };
 
 export const SCRIPT_BACKUP_KEY = "script_backup";
@@ -69,7 +70,7 @@ export const SCRIPT_BACKUP_KEY = "script_backup";
  * Runs a script with what it may see. Inside a mini app it also gets the
  * app's shared store (api.store), which is saved here when it changed.
  */
-export async function runScriptWith(host, engine, blockId, code, extra) {
+export async function runScriptWith(host, engine, blockId, code, extra, { keepStore = true } = {}) {
   const mini = engine.miniApp || null;
   const answer = await host.run(code, {
     data: { ...scriptDataOf(engine), ...extra },
@@ -78,7 +79,7 @@ export async function runScriptWith(host, engine, blockId, code, extra) {
     modules: mini ? mini.modules : undefined,
     lang: extra?.lang,
   });
-  if (mini && answer?.ok && answer.appStore) mini.saveStore(answer.appStore);
+  if (keepStore && mini && answer?.ok && answer.appStore) mini.saveStore(answer.appStore);
   return answer;
 }
 
@@ -162,7 +163,8 @@ function RunnableScript({ block, engine, code = "", mode = "show", buttonLabel =
     if (mode !== "show" || !host || !code.trim()) return undefined;
     let live = true;
     setState((s) => ({ ...s, running: true }));
-    runScriptWith(host, engine, block.id, code, langArg).then((answer) => {
+    // Show scripts only read the mini app's store, so they can't loop on it.
+    runScriptWith(host, engine, block.id, code, langArg, { keepStore: false }).then((answer) => {
       if (!live) return;
       if (answer.ok) host.saveStorage(block.id, answer.storage);
       show(answer);

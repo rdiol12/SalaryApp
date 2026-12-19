@@ -7,7 +7,7 @@
  * mini app's own data), and its scripts get api.store and api.require for
  * its code modules. goToPage stays inside the mini app.
  */
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useMemo, useRef } from "react";
 import { View, TouchableOpacity, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Text from "../i18n/Text";
@@ -20,10 +20,14 @@ import { darkTheme as T, flip } from "../constants/theme.js";
 import { t } from "../i18n";
 
 export function useMiniAppEngine({ engine, app, layout, store, onSaveStore, onClose, pageId, setPageId }) {
+  // Kept current during render (not in an effect), so blocks that run
+  // scripts in their own effects already see the saved store.
   const storeRef = useRef(store || {});
-  useEffect(() => {
+  const lastStore = useRef(store);
+  if (store !== lastStore.current) {
+    lastStore.current = store;
     storeRef.current = store || {};
-  }, [store]);
+  }
   return useMemo(() => {
     if (!app) return null;
     const saveStore = (next) => {
@@ -69,7 +73,7 @@ export default function MiniAppScreen({ app, layout, miniEngine, pageId, setPage
   const showHeader = behavior.header !== false;
 
   return (
-    <View style={[StyleSheet.absoluteFill, { backgroundColor: T.bg, paddingTop: insets.top, zIndex: 50 }]}>
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: T.bg, paddingTop: insets.top, zIndex: 1500, elevation: 15 }]}>
       {showHeader ? (
         <View style={flip({ flexDirection: "row-reverse", alignItems: "center", paddingHorizontal: 14, paddingVertical: 10, gap: 10 })}>
           <View

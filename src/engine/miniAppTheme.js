@@ -125,5 +125,6 @@ export function themeOverrideOf(theme, appId = "mini") {
 export const fontFamilyFor = (fontId, os) => {
   const f = FONTS.find((x) => x.id === fontId);
   if (!f) return null;
-  return os === "android" ? f.android : f.ios;
+  if (os === "android") return f.android;
+  return os === "ios" ? f.ios : null;
 };

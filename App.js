@@ -822,16 +822,21 @@ export default function App() {
               }}
             />
 
-            <FloatingButton
-              isVisible={!!currentPage?.fab}
-              onPress={() => runAction(currentPage?.fab)}
-            />
+            {/* A mini app open full screen has its own button and tabs. */}
+            {!openMini ? (
+              <>
+                <FloatingButton
+                  isVisible={!!currentPage?.fab}
+                  onPress={() => runAction(currentPage?.fab)}
+                />
 
-            <BottomTabs
-              viewMode={viewMode}
-              setViewMode={setViewMode}
-              tabs={tabPages}
-            />
+                <BottomTabs
+                  viewMode={viewMode}
+                  setViewMode={setViewMode}
+                  tabs={tabPages}
+                />
+              </>
+            ) : null}
 
             <SideDrawer
               isOpen={drawerOpen}

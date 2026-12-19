@@ -50,6 +50,7 @@ export default function ModalManager({
         templates={config.shiftTemplates || []}
         presets={config.presets || []}
         jobName={config.hasMultipleJobs ? config.jobName : null}
+        config={config}
         onClose={closeQuickAdd}
       />
 

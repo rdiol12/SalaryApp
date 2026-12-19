@@ -35,6 +35,8 @@ import * as Haptics from "expo-haptics";
 import { darkTheme as T } from "../constants/theme.js";
 import { parseDateLocal, formatDateLocal } from "../utils/shiftFilters.js";
 import TimePickerSection from "./shift/TimePickerSection.js";
+import ShiftColorPicker from "./shift/ShiftColorPicker.js";
+import { getShiftColorLabel } from "../utils/shiftColors.js";
 import useSheetKeyboard from "../hooks/useSheetKeyboard.js";
 import EarningsBreakdown from "./shift/EarningsBreakdown.js";
 
@@ -75,6 +77,7 @@ export default function ShiftDetailsModal({
   const [localDate, setLocalDate] = useState(new Date());
   const [receiptImage, setReceiptImage] = useState(null);
   const [attachedFile, setAttachedFile] = useState(null);
+  const [colorLabel, setColorLabel] = useState("");
   const [showPicker, setShowPicker] = useState({ field: null, visible: false });
   const [dupPickerVisible, setDupPickerVisible] = useState(false);
   const [dupDateDraft, setDupDateDraft] = useState(null);
@@ -85,6 +88,7 @@ export default function ShiftDetailsModal({
   const sheet = useModalSheet(visible, onClose);
   const { scrollProps, keyboardHeight, revealField } = useSheetKeyboard();
   const notesRef = useRef(null);
+  const colorLabelRef = useRef(null);
   const snapPoints = useMemo(() => ["92%"], []);
 
   // Drag-to-close for dup modal (raw touch events — works inside Modal on iOS)
@@ -145,6 +149,7 @@ export default function ShiftDetailsModal({
           "0.00";
         setShift({ notes: "", bonus: "0", hourlyPercent: "100", ...existingData, startTime, endTime, totalHours });
       }
+      setColorLabel(getShiftColorLabel(config, existingData.color));
       setReceiptImage(existingData.receiptImage || null);
       setAttachedFile(existingData.attachedFile || null);
     } else {
@@ -158,6 +163,7 @@ export default function ShiftDetailsModal({
         notes: "",
         hourlyPercent: "100",
       });
+      setColorLabel("");
     }
     setLocalDate(date ? parseDateLocal(date) : new Date());
   }, [visible, existingData, date]);
@@ -169,7 +175,13 @@ export default function ShiftDetailsModal({
         "0.00"
       : "8.00";
     const finalDate = formatDateLocal(localDate);
-    onSave(finalDate, { ...shift, totalHours, receiptImage, attachedFile });
+    onSave(finalDate, {
+      ...shift,
+      totalHours,
+      receiptImage,
+      attachedFile,
+      colorLabel: shift.color ? colorLabel : undefined,
+    });
   };
 
   const handleApplyPreset = (preset) => {
@@ -376,6 +388,20 @@ export default function ShiftDetailsModal({
                 <Text style={styles.cardLabel}>סוג</Text>
               </View>
             </TouchableOpacity>
+          </View>
+
+          <View style={styles.section}>
+            <Text style={styles.sectionLabel}>צבע ומשמעות</Text>
+            <ShiftColorPicker
+              value={{ color: shift.color || null, label: colorLabel }}
+              onChange={({ color, label }) => {
+                setShift((prev) => ({ ...prev, color: color || undefined }));
+                setColorLabel(label);
+              }}
+              config={config}
+              inputRef={colorLabelRef}
+              onInputFocus={() => revealField(colorLabelRef)}
+            />
           </View>
 
           <View style={styles.section}>

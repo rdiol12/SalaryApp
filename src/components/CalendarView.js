@@ -18,6 +18,10 @@ import { darkTheme as T } from "../constants/theme.js";
 import { formatDateLocal } from "../utils/shiftFilters.js";
 import { isDateInSalaryMonth } from "../utils/salaryCycle.js";
 import { getOvertimeTiers, getTypeColor } from "../utils/overtimeUtils.js";
+import {
+  getShiftCustomColor,
+  getShiftColorPresets,
+} from "../utils/shiftColors.js";
 import WeekSummaryCard from "./calendar/WeekSummaryCard.js";
 import ShiftDetailCard from "./calendar/ShiftDetailCard.js";
 
@@ -95,10 +99,10 @@ export default function CalendarView({
               Number(shift.totalHours || 0) > Number(t.from || 0),
           )
         : false;
+    const customColor = shift ? getShiftCustomColor(shift) : null;
     const dotColor = shift
-      ? hasOvertime
-        ? T.orange
-        : getTypeColor(shift.type, T)
+      ? customColor ||
+        (hasOvertime ? T.orange : getTypeColor(shift.type, T))
       : "transparent";
     const hours = shift ? Number(shift.totalHours || 0).toFixed(1) : "";
 
@@ -121,11 +125,19 @@ export default function CalendarView({
             isToday && styles.dayToday,
             isSelected && styles.daySelected,
             isDisabled && styles.dayDisabled,
+            // A shift with its own color tints its day.
+            customColor && !isSelected && { backgroundColor: `${customColor}2E` },
           ]}
         >
           <Text style={[styles.dayText, { color: dayColor }]}>{date.day}</Text>
         </View>
-        <View style={[styles.dayDot, { backgroundColor: dotColor }]} />
+        <View
+          style={[
+            styles.dayDot,
+            customColor && styles.dayDotCustom,
+            { backgroundColor: dotColor },
+          ]}
+        />
         {shift ? (
           <Text style={styles.dayHours}>{hours}</Text>
         ) : (
@@ -134,6 +146,9 @@ export default function CalendarView({
       </TouchableOpacity>
     );
   };
+
+  // The user's own colors, with the meaning they gave them.
+  const customLegend = getShiftColorPresets(config).filter((p) => p.label);
 
   const insets = useSafeAreaInsets();
   const bottomPad = (Platform.OS === "ios" ? insets.bottom || 20 : 20) + 68;
@@ -197,6 +212,9 @@ export default function CalendarView({
         <LegendItem color={T.purple} label="שבת" />
         <LegendItem color={T.green} label="חופש" />
         <LegendItem color={T.red} label="מחלה" />
+        {customLegend.map((p) => (
+          <LegendItem key={p.color} color={p.color} label={p.label} />
+        ))}
       </View>
 
       <ShiftDetailCard
@@ -268,9 +286,11 @@ const styles = StyleSheet.create({
   },
   legend: {
     flexDirection: "row-reverse",
+    flexWrap: "wrap",
     justifyContent: "center",
     marginTop: 12,
     gap: 16,
+    rowGap: 8,
   },
   legendItem: {
     flexDirection: "row-reverse",
@@ -329,6 +349,11 @@ const styles = StyleSheet.create({
     height: 6,
     borderRadius: 3,
     marginTop: 2,
+  },
+  dayDotCustom: {
+    width: 14,
+    height: 4,
+    borderRadius: 2,
   },
   dayHours: {
     fontSize: 9,

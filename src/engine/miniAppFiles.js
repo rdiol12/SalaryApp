@@ -176,6 +176,13 @@ export async function readOutsideFile(uri, name = "", webFile = null) {
 }
 
 /** Copies a picked photo into the mini app's folder, so it stays. Returns its uri. */
+/** Deletes the app's whole folder: app.json, code, database and pictures. */
+export async function deleteMiniAppFolder(id) {
+  if (!native || typeof id !== "string" || !/^[\w-]+$/.test(id)) return;
+  lastWritten.delete(id);
+  await FileSystem.deleteAsync(`${MINI_APPS_DIR}${id}`, { idempotent: true });
+}
+
 export async function keepImage(appId, uri) {
   if (!native || !uri) return uri;
   const dir = `${MINI_APPS_DIR}${appId}/images/`;

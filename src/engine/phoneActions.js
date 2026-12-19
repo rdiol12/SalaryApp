@@ -28,6 +28,15 @@ const mimeOf = (name) => {
   return { csv: "text/csv", json: "application/json", html: "text/html", md: "text/markdown" }[ext] || "text/plain";
 };
 
+/** Cancels the reminders an app scheduled and hasn't shown yet. */
+export async function cancelAppNotifications(appId) {
+  if (Platform.OS === "web" || !appId) return 0;
+  const all = await Notifications.getAllScheduledNotificationsAsync();
+  const mine = all.filter((n) => n?.content?.data?.appId === appId);
+  await Promise.all(mine.map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)));
+  return mine.length;
+}
+
 export const PHONE_ACTIONS = ["haptic", "notify", "share", "print", "saveFile", "pickImage"];
 
 export async function runPhoneAction(name, args = {}, { appId } = {}) {
@@ -42,7 +51,7 @@ export async function runPhoneAction(name, args = {}, { appId } = {}) {
       if (!(await ensureNotificationPermission())) return undefined;
       const seconds = Math.max(0, Math.min(Number(args.inSeconds) || 0, 60 * 60 * 24 * 365));
       return Notifications.scheduleNotificationAsync({
-        content: { title: String(args.title || ""), body: String(args.body || "") },
+        content: { title: String(args.title || ""), body: String(args.body || ""), data: appId ? { appId } : {} },
         trigger: seconds >= 1 ? { type: "timeInterval", seconds: Math.round(seconds), repeats: false } : null,
       });
     }

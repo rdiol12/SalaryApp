@@ -10,13 +10,19 @@ import {
   Easing,
   I18nManager,
   PanResponder,
+  ScrollView,
 } from "react-native";
 import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { darkTheme as T } from "../constants/theme.js";
 import { calculateNetSalary } from "../utils/calculations.js";
+import { monthKeyOf } from "../utils/bonuses.js";
+import { formatMonthLabel } from "../utils/shiftFilters.js";
+import { describeLastBackup, LAST_BACKUP_KEY } from "../utils/backup.js";
+import appJson from "../../app.json";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const DRAWER_WIDTH = SCREEN_WIDTH * 0.78;
@@ -26,7 +32,11 @@ export default function SideDrawer({
   onClose,
   onAction,
   config,
-  shifts,
+  monthShifts,
+  displayDate,
+  jobs = [],
+  activeJobId,
+  onSelectJob,
 }) {
   // Open/close with React Native's own Animated (native driver) rather than
   // Reanimated layout animations: after the Expo 58 / Reanimated 4 upgrade
@@ -70,6 +80,9 @@ export default function SideDrawer({
       onStartShouldSetPanResponder: (e) => e.nativeEvent.pageX > DRAWER_WIDTH,
       onMoveShouldSetPanResponder: (_, g) =>
         Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
+      // Claim sideways drags before the menu's scroll view and rows can.
+      onMoveShouldSetPanResponderCapture: (_, g) =>
+        Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
       onPanResponderMove: (_, g) =>
         progress.setValue(Math.max(0, Math.min(1, 1 + Math.min(0, g.dx) / DRAWER_WIDTH))),
       onPanResponderRelease: (_, g) => {
@@ -87,26 +100,59 @@ export default function SideDrawer({
     } catch (e) {}
   };
 
-  const DrawerItem = ({ icon, label, action, color = T.text }) => (
+  // Job list under the header, opened from the job chip.
+  const [jobsOpen, setJobsOpen] = useState(false);
+  const [lastBackupAt, setLastBackupAt] = useState(null);
+  useEffect(() => {
+    if (!isOpen) {
+      setJobsOpen(false);
+      return;
+    }
+    AsyncStorage.getItem(LAST_BACKUP_KEY)
+      .then((v) => setLastBackupAt(Number(v) || null))
+      .catch(() => {});
+  }, [isOpen]);
+
+  const act = (action) => {
+    triggerHaptic();
+    onAction(action);
+  };
+
+  const activeJob = jobs.find((j) => j.id === activeJobId);
+  const multiJob = jobs.length > 1;
+
+  const month = displayDate || new Date();
+  const stats = calculateNetSalary(monthShifts || [], config, monthKeyOf(month));
+  const net = Math.round(stats.net || 0);
+  const goal = Number(config.monthlyGoal) || 0;
+  const hasGoal = goal > 0;
+  const ratio = hasGoal ? Math.min(net / goal, 1) : 0;
+  const isReached = hasGoal && ratio >= 1;
+
+  const Row = ({ icon, color, tint, label, hint, action, last }) => (
     <TouchableOpacity
-      style={styles.item}
-      onPress={() => {
-        triggerHaptic();
-        onAction(action);
-      }}
+      style={[styles.row, !last && styles.rowBorder]}
+      onPress={() => act(action)}
       activeOpacity={0.6}
+      accessibilityRole="button"
+      accessibilityLabel={label}
     >
-      <View style={[styles.iconWrapper, { backgroundColor: color + "15" }]}>
-        <Ionicons name={icon} size={20} color={color} />
+      <View style={[styles.rowIcon, { backgroundColor: tint }]}>
+        <Ionicons name={icon} size={18} color={color} />
       </View>
-      <Text style={[styles.itemLabel, { color: T.text }]}>{label}</Text>
-      <Ionicons
-        name="chevron-back"
-        size={14}
-        color={T.textMuted}
-        style={{ marginLeft: "auto" }}
-      />
+      <View style={styles.rowText}>
+        <Text style={styles.rowLabel}>{label}</Text>
+        {hint ? <Text style={styles.rowHint}>{hint}</Text> : null}
+      </View>
+      <Ionicons name="chevron-back" size={14} color={T.disabled} />
     </TouchableOpacity>
+  );
+
+  const Group = ({ title, children }) => (
+    <>
+      <Text style={styles.groupTitle}>{title}</Text>
+      <View style={[styles.group, T.shadows.sm]}>{children}</View>
+    </>
   );
 
   return (
@@ -140,128 +186,209 @@ export default function SideDrawer({
           pointerEvents="none"
         />
 
-        <LinearGradient
-          colors={["rgba(255,255,255,0.7)", "rgba(255,255,255,0.4)"]}
-          style={styles.gradientOverlay}
-        >
-          <View style={styles.header}>
-            <LinearGradient
-              colors={T.gradients.accent}
-              style={styles.profileCircle}
-            >
-              <Ionicons name="person" size={28} color="#fff" />
-            </LinearGradient>
-            <View style={styles.headerInfo}>
-              <Text style={styles.username}>{config.userName || "משתמש"}</Text>
-              <Text style={styles.subtitle}>ניהול שכר חכם</Text>
-            </View>
-          </View>
-
-          {shifts &&
-            (() => {
-              const shiftsArray = Object.entries(shifts).map(
-                ([date, data]) => ({
-                  ...data,
-                  date,
-                }),
-              );
-              const stats = calculateNetSalary(shiftsArray, config);
-              const goal = Number(config.monthlyGoal) || 0;
-              const hasGoal = goal > 0;
-              const progress = hasGoal ? Math.min(stats.net / goal, 1) : 0;
-              const isReached = hasGoal && progress >= 1;
-              return (
-                <View style={[styles.progressArea, T.shadows.sm]}>
-                  <View style={styles.goalRow}>
-                    <Text style={styles.goalLabel}>התקדמות ליעד</Text>
-                    <Text
-                      style={[
-                        styles.goalPercent,
-                        { color: isReached ? T.green : T.accent },
-                      ]}
-                    >
-                      {Math.round(progress * 100)}%
+        <View style={styles.inner}>
+          <ScrollView
+            contentContainerStyle={styles.scroll}
+            showsVerticalScrollIndicator={false}
+          >
+            {/* Name and the job on screen; the chip switches jobs. */}
+            <View style={styles.header}>
+              <LinearGradient
+                colors={T.gradients.accent}
+                style={styles.avatar}
+              >
+                <Ionicons name="person" size={24} color="#fff" />
+              </LinearGradient>
+              <View style={styles.headerInfo}>
+                <Text style={styles.username} numberOfLines={1}>
+                  {config.userName || "משתמש"}
+                </Text>
+                {activeJob ? (
+                  <TouchableOpacity
+                    style={styles.jobChip}
+                    disabled={!multiJob}
+                    onPress={() => {
+                      triggerHaptic();
+                      setJobsOpen((o) => !o);
+                    }}
+                    activeOpacity={0.7}
+                    accessibilityRole="button"
+                    accessibilityLabel={`עבודה: ${activeJob.name}${multiJob ? ", החלפת עבודה" : ""}`}
+                  >
+                    <Ionicons name="briefcase" size={12} color={T.accentDark} />
+                    <Text style={styles.jobChipText} numberOfLines={1}>
+                      {activeJob.name}
                     </Text>
-                  </View>
+                    {multiJob && (
+                      <Ionicons
+                        name={jobsOpen ? "chevron-up" : "chevron-down"}
+                        size={12}
+                        color={T.accentDark}
+                      />
+                    )}
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+            </View>
+
+            {jobsOpen && (
+              <View style={[styles.group, styles.jobList, T.shadows.sm]}>
+                {jobs.map((job, i) => {
+                  const active = job.id === activeJobId;
+                  return (
+                    <TouchableOpacity
+                      key={job.id}
+                      style={[styles.jobRow, i < jobs.length - 1 && styles.rowBorder]}
+                      activeOpacity={0.6}
+                      onPress={() => {
+                        triggerHaptic();
+                        setJobsOpen(false);
+                        if (!active) onSelectJob?.(job.id);
+                      }}
+                    >
+                      <Text style={[styles.jobRowText, active && styles.jobRowActive]}>
+                        {job.name}
+                      </Text>
+                      {active && <Ionicons name="checkmark" size={16} color={T.accent} />}
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            )}
+
+            {/* This month at a glance; opens the monthly screen. */}
+            <TouchableOpacity
+              style={[styles.monthCard, T.shadows.sm]}
+              activeOpacity={0.8}
+              onPress={() => act("month")}
+              accessibilityRole="button"
+              accessibilityLabel="לסיכום החודש"
+            >
+              <View style={styles.monthTop}>
+                <Text style={styles.monthLabel}>
+                  {formatMonthLabel(month.getMonth(), month.getFullYear())} · נטו משוער
+                </Text>
+                <View style={styles.monthLink}>
+                  <Text style={styles.monthLinkText}>לסיכום החודש</Text>
+                  <Ionicons name="chevron-back" size={12} color={T.accent} />
+                </View>
+              </View>
+              <Text style={styles.monthNet}>₪{net.toLocaleString()}</Text>
+              {hasGoal ? (
+                <>
                   <View style={styles.track}>
                     <LinearGradient
-                      colors={
-                        isReached ? T.gradients.green : T.gradients.accent
-                      }
+                      colors={isReached ? T.gradients.green : T.gradients.accent}
                       start={{ x: 0, y: 0 }}
                       end={{ x: 1, y: 0 }}
-                      style={[styles.bar, { width: `${progress * 100}%` }]}
+                      style={[styles.bar, { width: `${ratio * 100}%` }]}
                     />
                   </View>
-                  <View style={styles.goalAmountRow}>
-                    <Text style={styles.goalAmount}>
-                      {hasGoal
-                        ? `₪${Math.round(stats.net).toLocaleString()} / ₪${goal.toLocaleString()}`
-                        : "לא הוגדר יעד"}
+                  <View style={styles.goalRow}>
+                    <Text style={[styles.goalText, isReached && { color: T.green }]}>
+                      {Math.round(ratio * 100)}% מהיעד
                     </Text>
+                    <Text style={styles.goalText}>יעד ₪{goal.toLocaleString()}</Text>
                   </View>
-                </View>
-              );
-            })()}
+                </>
+              ) : (
+                <Text style={styles.goalText}>לא הוגדר יעד חודשי</Text>
+              )}
+            </TouchableOpacity>
 
-          <View style={styles.menuContent}>
-            <Text style={styles.sectionTitle}>תפריט ראשי</Text>
-            <DrawerItem
-              icon="settings-outline"
-              label="הגדרות פרופיל"
-              action="settings"
-              color={T.accent}
-            />
-            <DrawerItem
-              icon="bar-chart-outline"
-              label="סטטיסטיקה וגרפים"
-              action="stats"
-              color={T.accent}
-            />
-            <DrawerItem
-              icon="document-text-outline"
-              label="השוואת תלוש שכר"
-              action="payslip"
-              color={T.accent}
-            />
-            <DrawerItem
-              icon="logo-whatsapp"
-              label="שלח דוח ב-WhatsApp"
-              action="whatsapp"
-              color={T.green}
-            />
+            <Group title="החודש">
+              <Row
+                icon="document-text-outline"
+                color={T.accent}
+                tint={T.accentLight}
+                label="השוואה לתלוש"
+                hint="בדיקה מול התלוש שקיבלת"
+                action="payslip"
+              />
+              <Row
+                icon="logo-whatsapp"
+                color={T.green}
+                tint={T.greenLight}
+                label="שליחת דוח ב-WhatsApp"
+                hint="משמרות וסיכום שכר"
+                action="whatsapp"
+                last
+              />
+            </Group>
 
-            <View style={styles.divider} />
+            {/* Each opens the settings at that part. */}
+            <Group title="הגדרות">
+              <Row
+                icon="person-circle-outline"
+                color={T.accent}
+                tint={T.accentLight}
+                label="פרופיל ומשרות"
+                action="settings:profile"
+              />
+              <Row
+                icon="cash-outline"
+                color="#E0962E"
+                tint={T.orangeLight}
+                label="שכר ושעות נוספות"
+                action="settings:salary"
+              />
+              <Row
+                icon="notifications-outline"
+                color={T.purple}
+                tint={T.purpleLight}
+                label="התראות"
+                action="settings:notifications"
+              />
+              <Row
+                icon="grid-outline"
+                color={T.textSecondary}
+                tint="#EEF1F4"
+                label="תצוגה ומודולים"
+                action="settings:display"
+                last
+              />
+            </Group>
 
-            <Text style={styles.sectionTitle}>נתונים</Text>
-            <DrawerItem
-              icon="cloud-upload-outline"
-              label="גיבוי נתונים"
-              action="backup"
-              color={T.purple}
-            />
-            <DrawerItem
-              icon="trash-outline"
-              label="איפוס נתוני חודש"
-              action="reset"
-              color={T.red}
-            />
+            <Group title="נתונים">
+              <Row
+                icon="cloud-upload-outline"
+                color={T.purple}
+                tint={T.purpleLight}
+                label="גיבוי עכשיו"
+                hint={describeLastBackup(lastBackupAt)}
+                action="backup"
+              />
+              <Row
+                icon="cloud-download-outline"
+                color={T.purple}
+                tint={T.purpleLight}
+                label="שחזור מגיבוי"
+                action="restore"
+                last
+              />
+            </Group>
+          </ScrollView>
 
-            <View style={styles.divider} />
-
-            <Text style={styles.sectionTitle}>אודות</Text>
-            <DrawerItem
-              icon="information-circle-outline"
-              label="מידע על האפליקציה"
-              action="info"
-              color={T.textSecondary}
-            />
-          </View>
-
+          {/* Reset sits apart from backup, at the bottom. */}
           <View style={styles.footer}>
-            <Text style={styles.footerText}>SalaryApp Premium v1.2.0</Text>
+            <TouchableOpacity
+              style={styles.footerBtn}
+              onPress={() => act("info")}
+              activeOpacity={0.6}
+            >
+              <Ionicons name="information-circle-outline" size={16} color={T.textSecondary} />
+              <Text style={styles.footerText}>אודות · v{appJson.expo.version}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.footerBtn}
+              onPress={() => act("reset")}
+              activeOpacity={0.6}
+            >
+              <Ionicons name="trash-outline" size={15} color={T.red} />
+              <Text style={[styles.footerText, { color: T.red }]}>איפוס החודש</Text>
+            </TouchableOpacity>
           </View>
-        </LinearGradient>
+        </View>
       </Animated.View>
       </>
       )}
@@ -290,131 +417,201 @@ const styles = StyleSheet.create({
     borderRightWidth: 1,
     borderRightColor: "rgba(255,255,255,0.8)",
   },
-  gradientOverlay: {
+  inner: {
     flex: 1,
+    backgroundColor: "rgba(241,244,247,0.86)",
+  },
+  scroll: {
     paddingTop: 60,
+    paddingHorizontal: 12,
+    paddingBottom: 12,
   },
   header: {
     flexDirection: "row-reverse",
     alignItems: "center",
-    paddingHorizontal: 20,
-    marginBottom: 32,
-    gap: 14,
+    paddingHorizontal: 6,
+    marginBottom: 16,
+    gap: 12,
   },
-  profileCircle: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
+  avatar: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     justifyContent: "center",
     alignItems: "center",
-    ...T.shadows.md,
   },
   headerInfo: {
+    flex: 1,
     alignItems: "flex-end",
   },
   username: {
     color: T.text,
-    fontSize: 19,
+    fontSize: 17,
     fontWeight: "800",
   },
-  subtitle: {
-    color: T.textMuted,
-    fontSize: 12,
-    fontWeight: "500",
+  jobChip: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 4,
+    marginTop: 4,
+    backgroundColor: T.accentLight,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 12,
+    maxWidth: "100%",
   },
-  progressArea: {
-    marginHorizontal: 16,
-    marginBottom: 8,
-    backgroundColor: "rgba(255,255,255,0.5)",
+  jobChipText: {
+    color: T.accentDark,
+    fontSize: 12,
+    fontWeight: "700",
+    flexShrink: 1,
+  },
+  jobList: {
+    marginTop: -6,
+    marginBottom: 12,
+  },
+  jobRow: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 11,
+    paddingHorizontal: 14,
+  },
+  jobRowText: {
+    color: T.text,
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  jobRowActive: {
+    color: T.accent,
+    fontWeight: "800",
+  },
+  monthCard: {
+    backgroundColor: T.cardBg,
     borderRadius: T.radiusLg,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.8)",
+    padding: 14,
+    marginBottom: 4,
+  },
+  monthTop: {
+    flexDirection: "row-reverse",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  monthLabel: {
+    color: T.textSecondary,
+    fontSize: 12,
+    fontWeight: "600",
+    flexShrink: 1,
+    textAlign: "right",
+  },
+  monthLink: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 2,
+  },
+  monthLinkText: {
+    color: T.accent,
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  monthNet: {
+    color: T.text,
+    fontSize: 24,
+    fontWeight: "800",
+    textAlign: "right",
+    marginTop: 2,
+    marginBottom: 10,
+  },
+  track: {
+    height: 8,
+    backgroundColor: "rgba(0,0,0,0.06)",
+    borderRadius: 4,
+    overflow: "hidden",
+    flexDirection: "row-reverse",
+  },
+  bar: {
+    height: "100%",
+    borderRadius: 4,
   },
   goalRow: {
     flexDirection: "row-reverse",
     justifyContent: "space-between",
-    marginBottom: 10,
+    marginTop: 6,
   },
-  goalLabel: {
-    color: T.text,
-    fontSize: 13,
-    fontWeight: "700",
-  },
-  goalPercent: {
-    fontSize: 13,
-    fontWeight: "800",
-  },
-  track: {
-    height: 10,
-    backgroundColor: "rgba(0,0,0,0.06)",
-    borderRadius: 5,
-    overflow: "hidden",
-  },
-  bar: {
-    height: "100%",
-    borderRadius: 5,
-  },
-  goalAmountRow: {
-    flexDirection: "row-reverse",
-    justifyContent: "center",
-    marginTop: 8,
-  },
-  goalAmount: {
+  goalText: {
     color: T.textSecondary,
     fontSize: 11,
     fontWeight: "600",
-  },
-  menuContent: {
-    flex: 1,
-    paddingHorizontal: 12,
-  },
-  sectionTitle: {
-    color: T.textMuted,
-    fontSize: 11,
-    fontWeight: "700",
-    textTransform: "uppercase",
-    marginRight: 12,
-    marginBottom: 12,
-    marginTop: 18,
     textAlign: "right",
-    letterSpacing: 1,
   },
-  item: {
+  groupTitle: {
+    color: T.textMuted,
+    fontSize: 12,
+    fontWeight: "700",
+    textAlign: "right",
+    marginTop: 16,
+    marginBottom: 6,
+    marginHorizontal: 10,
+  },
+  group: {
+    backgroundColor: T.cardBg,
+    borderRadius: T.radiusLg,
+    overflow: "hidden",
+  },
+  row: {
     flexDirection: "row-reverse",
     alignItems: "center",
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderRadius: T.radiusLg,
-    gap: 14,
-    marginBottom: 4,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    gap: 12,
+    minHeight: 50,
   },
-  iconWrapper: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
+  rowBorder: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: T.divider,
+  },
+  rowIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 9,
     justifyContent: "center",
     alignItems: "center",
   },
-  itemLabel: {
+  rowText: {
+    flex: 1,
+    alignItems: "flex-end",
+  },
+  rowLabel: {
+    color: T.text,
     fontSize: 15,
     fontWeight: "600",
+    textAlign: "right",
   },
-  divider: {
-    height: 1,
-    backgroundColor: "rgba(0,0,0,0.05)",
-    marginVertical: 18,
-    marginHorizontal: 16,
+  rowHint: {
+    color: T.textMuted,
+    fontSize: 11,
+    marginTop: 1,
+    textAlign: "right",
   },
   footer: {
-    padding: 24,
-    borderTopWidth: 1,
-    borderTopColor: "rgba(0,0,0,0.05)",
+    flexDirection: "row-reverse",
+    justifyContent: "space-between",
     alignItems: "center",
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 34,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: T.divider,
+  },
+  footerBtn: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 5,
+    paddingVertical: 6,
   },
   footerText: {
-    color: T.textMuted,
-    fontSize: 10,
-    fontWeight: "600",
+    color: T.textSecondary,
+    fontSize: 12,
+    fontWeight: "700",
   },
 });

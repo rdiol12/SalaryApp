@@ -15,6 +15,7 @@
  */
 import { useCallback, useEffect, useRef } from "react";
 import { Alert, Platform } from "react-native";
+import { ruleToCode } from "../rules.js";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { t } from "../../i18n";
 import { scriptActionsToRun, reviewScriptActions } from "./runtime.js";
@@ -36,6 +37,10 @@ export function findEventScripts(layout, event) {
     if (!block || block.hidden) return;
     if (block.type === "script" && block.props?.mode === "event" && (block.props?.on || "shiftEnd") === event && block.props?.code) {
       out.push({ pageId, block });
+    }
+    // A simple rule runs as the small script it stands for.
+    if (block.type === "rule" && (block.props?.on || "shiftEnd") === event) {
+      out.push({ pageId, block: { ...block, props: { ...block.props, code: ruleToCode(block.props) } } });
     }
     (block.children || []).forEach((c) => walk(c, pageId));
   };

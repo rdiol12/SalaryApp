@@ -46,6 +46,7 @@ import DragList, { DragScrollContext } from "./editor/DragList.js";
 import { QrShowModal, QrScanModal } from "./editor/QrModals.js";
 import TemplatesGallery from "./editor/TemplatesGallery.js";
 import CustomFieldsCard from "./editor/CustomFieldsCard.js";
+import EditorTour, { useEditorTour } from "./editor/EditorTour.js";
 import { newBlockId } from "./blocks/basic.js";
 import { encodeLayoutQr, decodeLayoutQr } from "./qr.js";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -147,6 +148,7 @@ export default function LayoutEditor({
     ? (code, lang) => scriptHost.run(code, { check: true, lang, modules: engine?.miniApp?.modules })
     : null;
   const insets = useSafeAreaInsets();
+  const tour = useEditorTour(visible);
   const [pageId, setPageId] = useState(currentPageId);
   const [openBlock, setOpenBlock] = useState(null);
   const [paletteFor, setPaletteFor] = useState(null);
@@ -452,7 +454,12 @@ export default function LayoutEditor({
           <TouchableOpacity onPress={() => onClose(pageId)} hitSlop={10} accessibilityLabel={t("סגירה")}>
             <Text style={styles.done}>{t("סיום")}</Text>
           </TouchableOpacity>
-          <Text style={styles.title}>{title || t("עריכת המסכים")}</Text>
+          <View style={flip({ flexDirection: "row-reverse", alignItems: "center", gap: 6 })}>
+            <Text style={styles.title}>{title || t("עריכת המסכים")}</Text>
+            <TouchableOpacity onPress={tour.open} hitSlop={10} accessibilityLabel={t("איך זה עובד")}>
+              <Ionicons name="help-circle-outline" size={20} color={T.accent} />
+            </TouchableOpacity>
+          </View>
           <TouchableOpacity
             onPress={onUndo}
             disabled={!history.length || !onUndo}
@@ -703,6 +710,7 @@ export default function LayoutEditor({
         pageTitle={page?.title}
       />
       <QrScanModal visible={scanning} onScanned={onQrScanned} onClose={() => setScanning(false)} />
+      {tour.show ? <EditorTour onClose={tour.close} /> : null}
       </GestureHandlerRootView>
     </Modal>
   );

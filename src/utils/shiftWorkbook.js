@@ -3,6 +3,7 @@
  */
 import { parseDateLocal } from "./shiftFilters.js";
 import { isTimedShift } from "./shiftUtils.js";
+import { t } from "../i18n";
 
 const HEBREW_DAYS = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
 const bold = (v) => ({ v, bold: true });
@@ -38,7 +39,7 @@ export const buildMonthSheets = ({ shifts, stats, title, jobName }) => {
     const d = parseDateLocal(s.date);
     return [
       displayDate(s.date),
-      d && !isNaN(d.getTime()) ? HEBREW_DAYS[d.getDay()] : "",
+      d && !isNaN(d.getTime()) ? t(HEBREW_DAYS[d.getDay()]) : "",
       s.type || "",
       timed ? s.startTime || "" : "",
       timed ? s.endTime || "" : "",
@@ -49,34 +50,34 @@ export const buildMonthSheets = ({ shifts, stats, title, jobName }) => {
     ];
   });
   const shiftSheet = {
-    name: "משמרות",
+    name: t("משמרות"),
     rtl: true,
     widths: [12, 9, 9, 9, 9, 9, 10, 11, 32],
-    rows: [header, ...rows, [bold("סה״כ"), null, bold(`${rows.length} רשומות`), null, null, bold(totalHours), null, totalBonus ? bold(totalBonus) : null, null]],
+    rows: [header, ...rows, [bold(t("סה״כ")), null, bold(t("{0} רשומות", rows.length)), null, null, bold(totalHours), null, totalBonus ? bold(totalBonus) : null, null]],
   };
 
   const st = stats || {};
   const line = (label, value) => [label, number(value)];
   const summary = [
-    [bold("סיכום שכר"), bold(title || "")],
-    ...(jobName ? [["עבודה", jobName]] : []),
+    [bold(t("סיכום שכר")), bold(title || "")],
+    ...(jobName ? [[t("עבודה"), jobName]] : []),
     [],
-    line("שעות עבודה", st.totalHours),
-    line("מספר משמרות", st.shiftCount),
-    line("ברוטו", st.gross),
-    line("נסיעות", st.travel),
-    line("דמי מחלה", st.sicknessPay),
-    line("בונוסים", st.monthlyBonus),
+    line(t("שעות עבודה"), st.totalHours),
+    line(t("מספר משמרות"), st.shiftCount),
+    line(t("ברוטו"), st.gross),
+    line(t("נסיעות"), st.travel),
+    line(t("דמי מחלה"), st.sicknessPay),
+    line(t("בונוסים"), st.monthlyBonus),
     [],
-    line("מס הכנסה", st.tax),
-    line("ביטוח לאומי", st.nationalInsurance),
-    line("מס בריאות", st.healthTax),
-    line("פנסיה (עובד)", st.pensionEmployee),
-    line("הפרשות נוספות (עובד)", st.extraEmployeeTotal),
+    line(t("מס הכנסה"), st.tax),
+    line(t("ביטוח לאומי"), st.nationalInsurance),
+    line(t("מס בריאות"), st.healthTax),
+    line(t("פנסיה (עובד)"), st.pensionEmployee),
+    line(t("הפרשות נוספות (עובד)"), st.extraEmployeeTotal),
     [],
-    [bold("נטו לתשלום"), bold(number(st.net))],
+    [bold(t("נטו לתשלום")), bold(number(st.net))],
     [],
-    ["סימולציה בלבד — אינו תלוש שכר רשמי"],
+    [t("סימולציה בלבד — אינו תלוש שכר רשמי")],
   ];
-  return [shiftSheet, { name: "סיכום", rtl: true, widths: [26, 16], rows: summary }];
+  return [shiftSheet, { name: t("סיכום"), rtl: true, widths: [26, 16], rows: summary }];
 };

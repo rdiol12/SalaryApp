@@ -11,15 +11,17 @@
  *            shows its messages, then draws what it returns.
  */
 import React, { useEffect, useState } from "react";
-import { View, Text, TouchableOpacity, ActivityIndicator, Alert } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { View, TouchableOpacity, ActivityIndicator, Alert } from "react-native";
+import Text from "../../i18n/Text";
+import Ionicons from "../../i18n/Ionicons";
 import { registerBlock, isKnownBlockType } from "../registry.js";
 import { BlockView } from "../Renderer.js";
 import { useScriptHost } from "../scripts/ScriptHost.js";
 import { buildScriptData, scriptActionsToRun, resultToBlock } from "../scripts/runtime.js";
 import { getJobs } from "../../utils/jobs.js";
-import { darkTheme as T } from "../../constants/theme.js";
+import { darkTheme as T, flip } from "../../constants/theme.js";
 import { newBlockId } from "./basic.js";
+import { t } from "../../i18n";
 
 export const EXAMPLE_SCRIPT = `// api.data: הערכים החיים (month.net, month.hours, goal…)
 // api.shifts: כל המשמרות לפי תאריך
@@ -54,8 +56,8 @@ export async function runScriptWith(host, engine, blockId, code) {
 
 function ErrorText({ error }) {
   return (
-    <Text style={{ color: T.red, fontSize: 13, textAlign: "right" }} selectable>
-      {`שגיאה בסקריפט: ${error}`}
+    <Text style={flip({ color: T.red, fontSize: 13, textAlign: "right" })} selectable>
+      {t("שגיאה בסקריפט: {0}", error)}
     </Text>
   );
 }
@@ -100,7 +102,7 @@ function ScriptBlock({ block, engine, code = "", mode = "show", buttonLabel = "�
           await engine.runAction(spec);
         } catch (e) {
           answer.ok = false;
-          answer.error = `הפעולה ${spec.action} נכשלה`;
+          answer.error = t("הפעולה {0} נכשלה", spec.action);
           break;
         }
       }
@@ -123,7 +125,7 @@ function ScriptBlock({ block, engine, code = "", mode = "show", buttonLabel = "�
           onPress={press}
           disabled={state.running}
           activeOpacity={0.7}
-          style={{
+          style={flip({
             flexDirection: "row-reverse",
             alignItems: "center",
             justifyContent: "center",
@@ -131,7 +133,7 @@ function ScriptBlock({ block, engine, code = "", mode = "show", buttonLabel = "�
             paddingVertical: 14,
             borderRadius: T.radiusMd,
             backgroundColor: T.purple,
-          }}
+          })}
         >
           {state.running ? (
             <ActivityIndicator color="#fff" />
@@ -155,7 +157,7 @@ registerBlock("script", {
   component: ScriptBlock,
   group: "custom",
   label: "סקריפט",
-  describe: (b) => `סקריפט · ${b.props?.mode === "button" ? b.props?.buttonLabel || "כפתור" : "תצוגה"}`,
+  describe: (b) => t("סקריפט · {0}", b.props?.mode === "button" ? b.props?.buttonLabel || "כפתור" : "תצוגה"),
   fields: [
     {
       key: "mode",
@@ -172,6 +174,6 @@ registerBlock("script", {
   create: () => ({
     id: newBlockId(),
     type: "script",
-    props: { mode: "show", buttonLabel: "הרץ", code: EXAMPLE_SCRIPT },
+    props: { mode: "show", buttonLabel: t("הרץ"), code: EXAMPLE_SCRIPT },
   }),
 });

@@ -8,6 +8,7 @@ import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import * as DocumentPicker from "expo-document-picker";
 import { layoutFileName } from "./share.js";
+import { t } from "../i18n";
 
 /** Shares a file built by buildLayoutFile / buildPageFile. */
 export async function shareLayoutFile(file) {
@@ -24,11 +25,11 @@ export async function shareLayoutFile(file) {
   }
   const path = `${FileSystem.cacheDirectory}${name}`;
   await FileSystem.writeAsStringAsync(path, json);
-  if (!(await Sharing.isAvailableAsync())) throw new Error("אין אפשרות לשתף במכשיר הזה");
+  if (!(await Sharing.isAvailableAsync())) throw new Error(t("אין אפשרות לשתף במכשיר הזה"));
   await Sharing.shareAsync(path, {
     mimeType: "application/json",
     UTI: "public.json",
-    dialogTitle: file.kind === "page" ? "שיתוף המסך" : "שיתוף המסכים",
+    dialogTitle: file.kind === "page" ? t("שיתוף המסך") : t("שיתוף המסכים"),
   });
   return true;
 }

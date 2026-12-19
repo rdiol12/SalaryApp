@@ -13,6 +13,7 @@
  *   functions: if, round, floor, ceil, abs, min, max, sum, avg, text, number
  */
 import { readPath } from "./paths.js";
+import { t } from "../i18n";
 
 export class FormulaError extends Error {}
 
@@ -51,7 +52,7 @@ function tokenize(src) {
       let j = i;
       while (j < src.length && /[0-9.]/.test(src[j])) j++;
       const text = src.slice(i, j);
-      if (!/^(\d+\.?\d*|\.\d+)$/.test(text)) throw new FormulaError(`מספר לא תקין: ${text}`);
+      if (!/^(\d+\.?\d*|\.\d+)$/.test(text)) throw new FormulaError(t("מספר לא תקין: {0}", text));
       tokens.push({ t: "num", v: Number(text) });
       i = j;
       continue;
@@ -63,7 +64,7 @@ function tokenize(src) {
         if (src[j] === "\\" && j + 1 < src.length) j++;
         out += src[j++];
       }
-      if (j >= src.length) throw new FormulaError("חסר מרכאות סוגרות");
+      if (j >= src.length) throw new FormulaError(t("חסר מרכאות סוגרות"));
       tokens.push({ t: "str", v: out });
       i = j + 1;
       continue;
@@ -86,7 +87,7 @@ function tokenize(src) {
       i++;
       continue;
     }
-    throw new FormulaError(`תו לא מוכר: ${ch}`);
+    throw new FormulaError(t("תו לא מוכר: {0}", ch));
   }
   return tokens;
 }
@@ -115,19 +116,19 @@ function parse(src) {
   const peek = () => tokens[pos];
   const isOp = (v) => peek()?.t === "op" && peek().v === v;
   const expect = (v) => {
-    if (!isOp(v)) throw new FormulaError(`חסר "${v}"`);
+    if (!isOp(v)) throw new FormulaError(t("חסר \"{0}\"", v));
     pos++;
   };
 
   function primary() {
     const tok = tokens[pos++];
-    if (!tok) throw new FormulaError("הנוסחה נגמרה באמצע");
+    if (!tok) throw new FormulaError(t("הנוסחה נגמרה באמצע"));
     if (tok.t === "num" || tok.t === "str") return { k: "lit", v: tok.v };
     if (tok.t === "name") {
       if (tok.v === "true" || tok.v === "false") return { k: "lit", v: tok.v === "true" };
       if (isOp("(")) {
         pos++;
-        if (!FUNCTIONS[tok.v]) throw new FormulaError(`אין פונקציה בשם ${tok.v}`);
+        if (!FUNCTIONS[tok.v]) throw new FormulaError(t("אין פונקציה בשם {0}", tok.v));
         const args = [];
         if (!isOp(")")) {
           args.push(expression());
@@ -147,7 +148,7 @@ function parse(src) {
       return inner;
     }
     if (tok.v === "-" || tok.v === "!" || tok.v === "+") return { k: "unary", op: tok.v, arg: unary() };
-    throw new FormulaError(`לא צפוי: ${tok.v}`);
+    throw new FormulaError(t("לא צפוי: {0}", tok.v));
   }
 
   function unary() {
@@ -179,7 +180,7 @@ function parse(src) {
   }
 
   const ast = expression();
-  if (pos < tokens.length) throw new FormulaError(`לא צפוי: ${tokens[pos].v}`);
+  if (pos < tokens.length) throw new FormulaError(t("לא צפוי: {0}", tokens[pos].v));
   return ast;
 }
 
@@ -191,7 +192,7 @@ function evaluate(node, data) {
       return node.v;
     case "var": {
       const v = readPath(data, node.path);
-      if (v === undefined) throw new FormulaError(`אין ערך בשם ${node.path}`);
+      if (v === undefined) throw new FormulaError(t("אין ערך בשם {0}", node.path));
       return v;
     }
     case "unary": {
@@ -206,7 +207,7 @@ function evaluate(node, data) {
       // if() only works out the branch it needs.
       if (node.name === "if") {
         const [c, a, b] = node.args;
-        if (!c) throw new FormulaError("if צריך תנאי");
+        if (!c) throw new FormulaError(t("if צריך תנאי"));
         return evaluate(c, data) ? (a ? evaluate(a, data) : undefined) : b ? evaluate(b, data) : undefined;
       }
       return FUNCTIONS[node.name](...node.args.map((a) => evaluate(a, data)));
@@ -240,11 +241,11 @@ function evaluate(node, data) {
         case ">=":
           return l >= r;
         default:
-          throw new FormulaError(`פעולה לא מוכרת ${node.op}`);
+          throw new FormulaError(t("פעולה לא מוכרת {0}", node.op));
       }
     }
     default:
-      throw new FormulaError("נוסחה לא תקינה");
+      throw new FormulaError(t("נוסחה לא תקינה"));
   }
 }
 
@@ -262,8 +263,8 @@ export function checkFormula(src) {
 
 function compile(src) {
   const text = String(src ?? "").trim();
-  if (!text) throw new FormulaError("הנוסחה ריקה");
-  if (text.length > MAX_LENGTH) throw new FormulaError("הנוסחה ארוכה מדי");
+  if (!text) throw new FormulaError(t("הנוסחה ריקה"));
+  if (text.length > MAX_LENGTH) throw new FormulaError(t("הנוסחה ארוכה מדי"));
   if (!cache.has(text)) {
     if (cache.size > 500) cache.clear();
     cache.set(text, parse(text));
@@ -275,9 +276,9 @@ function compile(src) {
 export function runFormula(src, data) {
   try {
     const value = evaluate(compile(src), data);
-    if (typeof value === "number" && !Number.isFinite(value)) return { value: undefined, error: "התוצאה אינה מספר" };
+    if (typeof value === "number" && !Number.isFinite(value)) return { value: undefined, error: t("התוצאה אינה מספר") };
     return { value, error: null };
   } catch (e) {
-    return { value: undefined, error: e instanceof FormulaError ? e.message : "שגיאה בנוסחה" };
+    return { value: undefined, error: e instanceof FormulaError ? e.message : t("שגיאה בנוסחה") };
   }
 }

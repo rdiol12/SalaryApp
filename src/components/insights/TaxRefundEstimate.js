@@ -1,9 +1,11 @@
 import React, { useMemo } from "react";
-import { View, Text, StyleSheet } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { View, StyleSheet } from "react-native";
+import Text from "../../i18n/Text";
+import Ionicons from "../../i18n/Ionicons";
 import { darkTheme as T, themedStyles } from "../../constants/theme.js";
 import { HEBREW_MONTHS } from "../../utils/shiftFilters.js";
 import { estimateAnnualTaxRefund } from "../../utils/taxRefund.js";
+import { t } from "../../i18n";
 
 const fmt = (n) => (n && isFinite(n) ? Math.round(Math.abs(n)).toLocaleString() : "0");
 
@@ -28,18 +30,18 @@ export default function TaxRefundEstimate({ fullConfig, shiftsByJob, year }) {
   const color = isRefund ? T.green : T.red;
   const period =
     r.months === 12
-      ? `ינואר–דצמבר ${year}`
-      : `${HEBREW_MONTHS[r.firstMonth]}–${HEBREW_MONTHS[r.lastMonth]} ${year} (${r.months} חודשים)`;
+      ? t("ינואר–דצמבר {0}", year)
+      : t("{0}–{1} {2} ({3} חודשים)", HEBREW_MONTHS[r.firstMonth], HEBREW_MONTHS[r.lastMonth], year, r.months);
 
   return (
     <View style={[styles.section, T.shadows.sm]}>
       <View style={styles.sectionHeader}>
         <Ionicons name="receipt-outline" size={16} color={T.textSecondary} />
-        <Text style={styles.sectionTitle}>הערכת החזר מס שנתי</Text>
+        <Text style={styles.sectionTitle}>{t("הערכת החזר מס שנתי")}</Text>
       </View>
 
       <View style={[styles.hero, { backgroundColor: isRefund ? T.greenLight : T.redLight }]}>
-        <Text style={styles.heroLabel}>{isRefund ? "החזר מס משוער" : "חוב מס משוער"}</Text>
+        <Text style={styles.heroLabel}>{isRefund ? t("החזר מס משוער") : t("חוב מס משוער")}</Text>
         <Text style={[styles.heroValue, { color }]}>₪{fmt(r.refund)}</Text>
         <Text style={styles.heroSub}>{period}</Text>
       </View>
@@ -49,37 +51,32 @@ export default function TaxRefundEstimate({ fullConfig, shiftsByJob, year }) {
         .map((j) => (
           <Row
             key={j.id}
-            label={`מס שנוכה: ${j.name} (${
-              j.taxMode === "regular" ? TAX_LABEL.regular : TAX_LABEL[j.taxMode]
-            })`}
+            label={t("מס שנוכה: {0} ({1})", j.name, j.taxMode === "regular" ? TAX_LABEL.regular : TAX_LABEL[j.taxMode])}
             value={`₪${fmt(j.withheld)}`}
           />
         ))}
-      <Row label="סה״כ מס שנוכה" value={`₪${fmt(r.withheld)}`} bold />
+      <Row label={t("סה״כ מס שנוכה")} value={`₪${fmt(r.withheld)}`} bold />
 
       <View style={styles.divider} />
-      <Row label="הכנסה חייבת מכל העבודות" value={`₪${fmt(r.taxable)}`} />
-      <Row label="מס לפי מדרגות על ההכנסה המשותפת" value={`₪${fmt(r.taxBeforeCredits)}`} />
+      <Row label={t("הכנסה חייבת מכל העבודות")} value={`₪${fmt(r.taxable)}`} />
+      <Row label={t("מס לפי מדרגות על ההכנסה המשותפת")} value={`₪${fmt(r.taxBeforeCredits)}`} />
       <Row
-        label={`נקודות זיכוי (${r.creditPoints} × ${r.months} חודשים)`}
+        label={t("נקודות זיכוי ({0} × {1} חודשים)", r.creditPoints, r.months)}
         value={`- ₪${fmt(r.creditPointsValue)}`}
         negative
       />
       {r.pensionCredit > 0 && (
-        <Row label="זיכוי על הפקדה לפנסיה (35%)" value={`- ₪${fmt(r.pensionCredit)}`} negative />
+        <Row label={t("זיכוי על הפקדה לפנסיה (35%)")} value={`- ₪${fmt(r.pensionCredit)}`} negative />
       )}
-      <Row label="מס שהיה צריך לשלם" value={`₪${fmt(r.liability)}`} bold />
+      <Row label={t("מס שהיה צריך לשלם")} value={`₪${fmt(r.liability)}`} bold />
 
       <Text style={styles.note}>
-        זוהי הערכה בלבד, לפי המשמרות והשכר שהוזנו באפליקציה ומדרגות המס של
-        2026. המס בפועל נקבע לפי טופסי 106 מהמעסיקים, וההחזר מתקבל רק לאחר
-        הגשת בקשה (טופס 135) למס הכנסה, עד 6 שנים אחורה. לא נכללים זיכויים
-        ותרומות נוספים, וגם לא החזר ביטוח לאומי.
+        {t("זוהי הערכה בלבד, לפי המשמרות והשכר שהוזנו באפליקציה ומדרגות המס של 2026. המס בפועל נקבע לפי טופסי 106 מהמעסיקים, וההחזר מתקבל רק לאחר הגשת בקשה (טופס 135) למס הכנסה, עד 6 שנים אחורה. לא נכללים זיכויים ותרומות נוספים, וגם לא החזר ביטוח לאומי.")}
         {r.isPartialYear
-          ? " החישוב כולל רק את החודשים שיש עליהם נתונים, ולכן ייתכן שינוי עד סוף השנה."
+          ? t(" החישוב כולל רק את החודשים שיש עליהם נתונים, ולכן ייתכן שינוי עד סוף השנה.")
           : ""}
         {!isRefund
-          ? " נראה שנוכה פחות מס מהנדרש. כדאי לבדוק תיאום מס כדי לא לצבור חוב."
+          ? t(" נראה שנוכה פחות מס מהנדרש. כדאי לבדוק תיאום מס כדי לא לצבור חוב.")
           : ""}
       </Text>
     </View>

@@ -1,9 +1,10 @@
 import React from "react";
 import { shiftPayPercent } from "../../utils/shiftUtils.js";
-import { View, Text, StyleSheet } from "react-native";
+import { View, StyleSheet } from "react-native";
+import Text from "../../i18n/Text";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "../../i18n/Ionicons";
 import { darkTheme as T, themedStyles } from "../../constants/theme.js";
 import { formatDateLocal, parseDateLocal } from "../../utils/shiftFilters.js";
 import { computeTieredBreakdown } from "../../utils/overtimeUtils.js";
@@ -17,6 +18,7 @@ import {
   compareToMinimum,
   formatHours,
 } from "../../utils/workHours.js";
+import { t } from "../../i18n";
 
 /**
  * Weekly summary card showing hours, earnings, and overtime stats.
@@ -42,41 +44,41 @@ export default function WeekSummaryCard({
     <Animated.View entering={FadeInDown.duration(200)} style={styles.container}>
       <LinearGradient colors={[T.cardBg, T.cardBgElevated]} style={styles.card}>
         <View style={styles.header}>
-          <Text style={styles.title}>סיכום שבועי{jobLabel}</Text>
+          <Text style={styles.title}>{t("סיכום שבועי")}{jobLabel}</Text>
           <Text style={styles.range}>{week.range}</Text>
         </View>
 
         <View style={styles.mainStats}>
           {!hoursOnly && (
             <>
-              <SummaryItem label="שכר" value={`\u20AA${week.totalEarned}`} isMain />
+              <SummaryItem label={t("שכר")} value={`\u20AA${week.totalEarned}`} isMain />
               <View style={styles.divider} />
             </>
           )}
           <SummaryItem
-            label="משמרות"
+            label={t("משמרות")}
             value={week.shiftCount.toString()}
             isMain
           />
           <View style={styles.divider} />
-          <SummaryItem label="שעות" value={week.totalHours} isMain />
+          <SummaryItem label={t("שעות")} value={week.totalHours} isMain />
         </View>
 
         <View style={styles.secondaryGrid}>
           <View style={styles.secondaryItem}>
             <Text style={styles.secValue}>{week.overtimeHours}</Text>
-            <Text style={styles.secLabel}>שעות נוספות</Text>
+            <Text style={styles.secLabel}>{t("שעות נוספות")}</Text>
           </View>
           {!hoursOnly && (
             <View style={styles.secondaryItem}>
               <Text style={styles.secValue}>{`\u20AA${week.overtimeExtra}`}</Text>
-              <Text style={styles.secLabel}>תוספת</Text>
+              <Text style={styles.secLabel}>{t("תוספת")}</Text>
             </View>
           )}
           {showNight && (
             <View style={styles.secondaryItem}>
               <Text style={styles.secValue}>{formatHours(week.nightHours)}</Text>
-              <Text style={styles.secLabel}>שעות לילה</Text>
+              <Text style={styles.secLabel}>{t("שעות לילה")}</Text>
             </View>
           )}
           <View style={styles.secondaryItem}>
@@ -84,7 +86,7 @@ export default function WeekSummaryCard({
               {hoursOnly ? week.dailyAvgHours : week.dailyAvg}
             </Text>
             <Text style={styles.secLabel}>
-              {hoursOnly ? "ממוצע שעות ליום" : "ממוצע יומי"}
+              {hoursOnly ? t("ממוצע שעות ליום") : t("ממוצע יומי")}
             </Text>
           </View>
         </View>
@@ -98,8 +100,8 @@ export default function WeekSummaryCard({
             />
             <Text style={[styles.minText, { color: weeklyMin.met ? T.green : T.red }]}>
               {weeklyMin.met
-                ? `עמדת במינימום השבועי: ${formatHours(weeklyMin.hours)} מתוך ${formatHours(weeklyMin.minimum)} שעות`
-                : `חסרות ${formatHours(weeklyMin.missing)} שעות למינימום השבועי (${formatHours(weeklyMin.hours)} מתוך ${formatHours(weeklyMin.minimum)})`}
+                ? t("עמדת במינימום השבועי: {0} מתוך {1} שעות", formatHours(weeklyMin.hours), formatHours(weeklyMin.minimum))
+                : t("חסרות {0} שעות למינימום השבועי ({1} מתוך {2})", formatHours(weeklyMin.missing), formatHours(weeklyMin.hours), formatHours(weeklyMin.minimum))}
             </Text>
           </View>
         )}
@@ -107,7 +109,7 @@ export default function WeekSummaryCard({
         {week.typeBreakdown.length > 0 && (
           <View style={styles.typeSection}>
             <Text style={styles.typeSectionTitle}>
-              פילוח לפי סוג{jobLabel}
+              {t("פילוח לפי סוג")}{jobLabel}
             </Text>
             <View style={styles.typeRow}>
               {week.typeBreakdown.map((tb) => (
@@ -124,13 +126,13 @@ export default function WeekSummaryCard({
 
         {week.days.length > 0 && (
           <View style={styles.daysSection}>
-            <Text style={styles.typeSectionTitle}>ימי המשמרות{jobLabel}</Text>
+            <Text style={styles.typeSectionTitle}>{t("ימי המשמרות")}{jobLabel}</Text>
             {week.days.map((day) => (
               <View key={day.date} style={styles.dayRow}>
                 <Text style={styles.dayDate}>{day.shortDate}</Text>
                 <View style={[styles.dayTypeDot, { backgroundColor: day.color }]} />
                 <Text style={styles.dayType}>{day.type}</Text>
-                <Text style={styles.dayHours}>{day.hours} שע׳</Text>
+                <Text style={styles.dayHours}>{day.hours}{t(" שע׳")}</Text>
               </View>
             ))}
           </View>
@@ -140,7 +142,7 @@ export default function WeekSummaryCard({
           <View style={styles.breakRow}>
             <Ionicons name="pause-circle-outline" size={14} color={T.textMuted} />
             <Text style={styles.breakText}>
-              {week.breakDeducted} דק׳ הפסקה נוכו השבוע
+              {week.breakDeducted}{t(" דק׳ הפסקה נוכו השבוע")}
             </Text>
           </View>
         )}
@@ -167,7 +169,7 @@ function getWeekSummary(selectedDate, shifts, config, calculateEarned) {
   const typeCounts = {};
   const days = [];
 
-  const DAY_NAMES = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"];
+  const DAY_NAMES = [t("א׳"), t("ב׳"), t("ג׳"), t("ד׳"), t("ה׳"), t("ו׳"), t("ש׳")];
 
   for (let i = 0; i < 7; i++) {
     const d = new Date(start);

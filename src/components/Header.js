@@ -1,21 +1,23 @@
 import React from "react";
-import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
+import { View, StyleSheet, TouchableOpacity } from "react-native";
+import Text from "../i18n/Text";
 import * as Haptics from "expo-haptics";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "../i18n/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
 import { BlurView } from "expo-blur";
 import { darkTheme as T, themedStyles } from "../constants/theme.js";
+import { t } from "../i18n";
 
 export default function Header({ viewMode, title, setViewMode, onOpenMenu }) {
   // The page's title from the UI engine's layout; the fixed titles stay as
   // a fallback.
   const getTitle = () => {
     if (title) return title;
-    if (viewMode === "calendar") return "שעות עבודה";
-    if (viewMode === "list") return "שעות";
-    if (viewMode === "stats") return "השכר שלי";
-    if (viewMode === "yearly") return "גרף שנתי";
-    return "השכר שלי";
+    if (viewMode === "calendar") return t("שעות עבודה");
+    if (viewMode === "list") return t("שעות");
+    if (viewMode === "stats") return t("השכר שלי");
+    if (viewMode === "yearly") return t("גרף שנתי");
+    return t("השכר שלי");
   };
 
   const triggerHaptic = () => {

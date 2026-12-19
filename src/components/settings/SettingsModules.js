@@ -1,7 +1,9 @@
 import React from "react";
-import { View, Text, StyleSheet, Switch, TouchableOpacity } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
-import { darkTheme as T, themedStyles } from "../../constants/theme.js";
+import { View, StyleSheet, Switch, TouchableOpacity } from "react-native";
+import Text from "../../i18n/Text";
+import Ionicons from "../../i18n/Ionicons";
+import { darkTheme as T, themedStyles, flip } from "../../constants/theme.js";
+import { t as tr, isRTL } from "../../i18n";
 
 const MODULES = [
   { key: "calendar", label: "לוח שנה", icon: "calendar-outline" },
@@ -14,6 +16,13 @@ const THEMES = [
   { key: "system", label: "לפי הטלפון", icon: "phone-portrait-outline" },
   { key: "light", label: "בהיר", icon: "sunny-outline" },
   { key: "dark", label: "כהה", icon: "moon-outline" },
+];
+
+// Each language's name is written in that language, so it can be found
+// whichever one the app is in.
+const LANGS = [
+  { key: "he", label: "עברית" },
+  { key: "en", label: "English" },
 ];
 
 const VIEWS = [
@@ -47,7 +56,7 @@ export default function SettingsModules({ config, onChange }) {
     <View>
       {/* Color theme: light, dark or the phone's setting */}
       <View style={styles.section}>
-        <Text style={styles.groupTitle}>ערכת צבעים</Text>
+        <Text style={styles.groupTitle}>{tr("ערכת צבעים")}</Text>
         <View style={styles.themeRow}>
           {THEMES.map((t) => {
             const active = themeMode === t.key;
@@ -75,13 +84,44 @@ export default function SettingsModules({ config, onChange }) {
           })}
         </View>
         <Text style={styles.hint}>
-          "לפי הטלפון" עובר לכהה כשהטלפון במצב כהה.
+          {tr("\"לפי הטלפון\" עובר לכהה כשהטלפון במצב כהה.")}
         </Text>
+      </View>
+
+      {/* App language: Hebrew (right-to-left) or English (left-to-right) */}
+      <View style={styles.section}>
+        <Text style={styles.groupTitle}>{isRTL() ? "שפה · Language" : "Language · שפה"}</Text>
+        <View style={styles.themeRow}>
+          {LANGS.map((l) => {
+            const active = (config.language === "en" ? "en" : "he") === l.key;
+            return (
+              <TouchableOpacity
+                key={l.key}
+                style={[styles.themeOption, active && styles.themeOptionActive]}
+                onPress={() => onChange("language", l.key)}
+                activeOpacity={0.7}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: active }}
+              >
+                <Ionicons
+                  name="language-outline"
+                  size={20}
+                  color={active ? T.accent : T.textSecondary}
+                />
+                <Text
+                  style={[styles.themeLabel, active && styles.viewLabelActive]}
+                >
+                  {l.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
       </View>
 
       {/* Default start view */}
       <View style={styles.section}>
-        <Text style={styles.groupTitle}>מסך פתיחה</Text>
+        <Text style={styles.groupTitle}>{tr("מסך פתיחה")}</Text>
         <View style={styles.card}>
           {VIEWS.filter((v) => enabledModules[v.key] !== false).map((v, i, arr) => (
             <View key={v.key}>
@@ -103,7 +143,7 @@ export default function SettingsModules({ config, onChange }) {
                   name={v.icon}
                   size={16}
                   color={defaultView === v.key ? T.accent : T.textSecondary}
-                  style={{ marginRight: 4 }}
+                  style={flip({ marginRight: 4 })}
                 />
                 <Text
                   style={[
@@ -122,7 +162,7 @@ export default function SettingsModules({ config, onChange }) {
 
       {/* Module toggles */}
       <View style={styles.section}>
-        <Text style={styles.groupTitle}>מודולים פעילים</Text>
+        <Text style={styles.groupTitle}>{tr("מודולים פעילים")}</Text>
         <View style={styles.card}>
           {MODULES.map((m, i) => {
             const enabled = enabledModules[m.key] !== false;
@@ -159,7 +199,7 @@ export default function SettingsModules({ config, onChange }) {
             );
           })}
         </View>
-        <Text style={styles.hint}>לפחות מודול אחד חייב להישאר פעיל</Text>
+        <Text style={styles.hint}>{tr("לפחות מודול אחד חייב להישאר פעיל")}</Text>
       </View>
     </View>
   );

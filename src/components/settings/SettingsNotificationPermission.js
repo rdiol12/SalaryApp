@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useCallback } from "react";
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   AppState,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Text from "../../i18n/Text";
+import Ionicons from "../../i18n/Ionicons";
 import { darkTheme as T, themedStyles } from "../../constants/theme.js";
 import {
   getNotificationStatus,

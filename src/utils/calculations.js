@@ -27,6 +27,7 @@ import {
   STUDY_FUND_SALARY_CEILING,
   SECONDARY_JOB_TAX_RATE,
 } from "../constants/israeliTax.js";
+import { t } from "../i18n";
 
 /**
  * Income tax mode of a job.
@@ -132,11 +133,11 @@ export const describeTaxMode = (stats) => {
   if (stats.taxMode === "coordinated") {
     if (stats.coordinationThreshold > 0) {
       const amount = Math.round(stats.coordinationThreshold).toLocaleString();
-      return `תיאום מס: ${pctText(stats.flatTaxRate)} עד ₪${amount} מצטבר, ${pctText(stats.coordinationAboveRate)} מעל`;
+      return t("תיאום מס: {0} עד ₪{1} מצטבר, {2} מעל", pctText(stats.flatTaxRate), amount, pctText(stats.coordinationAboveRate));
     }
-    return `תיאום מס: ${pctText(stats.flatTaxRate)}`;
+    return t("תיאום מס: {0}", pctText(stats.flatTaxRate));
   }
-  return `עבודה נוספת: ${pctText(stats.flatTaxRate)} ללא נקודות זיכוי`;
+  return t("עבודה נוספת: {0} ללא נקודות זיכוי", pctText(stats.flatTaxRate));
 };
 
 /**
@@ -269,7 +270,7 @@ export const calculateNetSalary = (monthlyShifts, config, monthKey = null, proje
   const monthBonuses = getMonthBonuses(config, monthKey);
   const legacyBonus = Math.max(0, Number(config.monthlyBonus || 0));
   if (legacyBonus > 0) {
-    monthBonuses.push({ id: "legacy", name: "בונוס חודשי", amount: legacyBonus, everyMonth: true });
+    monthBonuses.push({ id: "legacy", name: t("בונוס חודשי"), amount: legacyBonus, everyMonth: true });
   }
   const monthlyBonus = monthBonuses.reduce((sum, b) => sum + b.amount, 0);
   // Travel allowance and bonus are taxable income and subject to national

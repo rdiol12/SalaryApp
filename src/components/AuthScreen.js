@@ -1,15 +1,16 @@
 import React, { useEffect, useState } from "react";
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   SafeAreaView,
   Dimensions,
 } from "react-native";
+import Text from "../i18n/Text";
 import * as LocalAuthentication from "expo-local-authentication";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "../i18n/Ionicons";
 import { darkTheme as T, themedStyles } from "../constants/theme.js";
+import { t } from "../i18n";
 
 const { width } = Dimensions.get("window");
 
@@ -45,9 +46,9 @@ export default function AuthScreen({ onAuthenticated, isEnabled }) {
   const authenticate = async () => {
     try {
       const result = await LocalAuthentication.authenticateAsync({
-        promptMessage: "נא להזדהות לכניסה",
-        fallbackLabel: "השתמש בסיסמה",
-        cancelLabel: "ביטול",
+        promptMessage: t("נא להזדהות לכניסה"),
+        fallbackLabel: t("השתמש בסיסמה"),
+        cancelLabel: t("ביטול"),
         disableDeviceFallback: false,
       });
 
@@ -71,7 +72,7 @@ export default function AuthScreen({ onAuthenticated, isEnabled }) {
             <Ionicons name="lock-closed" size={50} color={T.accent} />
           </View>
           <Text style={styles.title}>SalaryApp</Text>
-          <Text style={styles.subtitle}>האפליקציה נעולה</Text>
+          <Text style={styles.subtitle}>{t("האפליקציה נעולה")}</Text>
         </View>
 
         <TouchableOpacity
@@ -80,7 +81,7 @@ export default function AuthScreen({ onAuthenticated, isEnabled }) {
           activeOpacity={0.8}
         >
           <Ionicons name="finger-print-outline" size={28} color="#fff" />
-          <Text style={styles.btnText}>לחץ להזדהות</Text>
+          <Text style={styles.btnText}>{t("לחץ להזדהות")}</Text>
         </TouchableOpacity>
       </SafeAreaView>
     </View>

@@ -6,6 +6,7 @@
  * The hourly pay goes along so PocketFlow can show expenses as hours of work.
  */
 import { Linking } from "react-native";
+import { t } from "../i18n";
 
 const plainAmount = (value) => {
   const cents = Math.max(0, Math.round(Number(value) * 100));
@@ -52,7 +53,7 @@ export const buildPocketFlowSalaryLink = ({ amount, monthKey, hours = 0, jobName
     `done=${final ? 1 : 0}`,
     ...(wage > 0 ? [`wage=${wage}`] : []),
     `source=${encodeURIComponent(source)}`,
-    `merchant=${encodeURIComponent(jobName ? `משכורת · ${jobName}` : "משכורת")}`,
+    `merchant=${encodeURIComponent(jobName ? t("משכורת · {0}", jobName) : t("משכורת"))}`,
   ];
   return { url: `pocketflow://income?${params.join("&")}`, final };
 };

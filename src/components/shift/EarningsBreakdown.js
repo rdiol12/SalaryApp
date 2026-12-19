@@ -1,10 +1,12 @@
 import React, { useState } from "react";
 import { shiftPayPercent } from "../../utils/shiftUtils.js";
-import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { View, StyleSheet, TouchableOpacity } from "react-native";
+import Text from "../../i18n/Text";
+import Ionicons from "../../i18n/Ionicons";
 import { darkTheme as T, themedStyles } from "../../constants/theme.js";
 import { computeTieredBreakdown } from "../../utils/overtimeUtils.js";
 import { getHourlyRate, isGlobalWorker } from "../../utils/employment.js";
+import { t } from "../../i18n";
 
 /**
  * Earnings breakdown section showing overtime and total tiers.
@@ -21,7 +23,7 @@ export default function EarningsBreakdown({ shift, config, date }) {
   return (
     <>
       <View style={styles.header}>
-        <Text style={styles.label}>שעות נוספות</Text>
+        <Text style={styles.label}>{t("שעות נוספות")}</Text>
         <TouchableOpacity
           onPress={() => setExpanded(!expanded)}
           activeOpacity={0.7}
@@ -37,7 +39,7 @@ export default function EarningsBreakdown({ shift, config, date }) {
       {expanded && (
         <View style={styles.card}>
           {breakdown.length === 0 ? (
-            <Text style={styles.emptyText}>אין שעות נוספות</Text>
+            <Text style={styles.emptyText}>{t("אין שעות נוספות")}</Text>
           ) : (
             breakdown.map((b, idx) => (
               <View key={`${b.from}-${b.to}-${idx}`} style={styles.row}>
@@ -45,10 +47,10 @@ export default function EarningsBreakdown({ shift, config, date }) {
                   <Text style={styles.amount}>₪{Math.round(b.amount)}</Text>
                 )}
                 <Text style={styles.details}>
-                  {b.to === null ? `מעל ${b.from}` : `${b.from}–${b.to}`} שעות ·{" "}
+                  {b.to === null ? t("מעל {0}", b.from) : `${b.from}–${b.to}`}{t(" שעות ·")}{" "}
                   {Math.round(b.multiplier * 100)}%
                 </Text>
-                <Text style={styles.hours}>{b.hours.toFixed(2)} שעות</Text>
+                <Text style={styles.hours}>{b.hours.toFixed(2)}{t(" שעות")}</Text>
               </View>
             ))
           )}

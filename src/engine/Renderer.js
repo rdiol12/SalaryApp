@@ -5,10 +5,12 @@
  * takes the page down.
  */
 import React, { createContext, useContext } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import Text from "../i18n/Text";
 import { getBlockDef } from "./registry.js";
 import { resolveProps } from "./dataContext.js";
-import { darkTheme as T } from "../constants/theme.js";
+import { darkTheme as T, flip } from "../constants/theme.js";
+import { t } from "../i18n";
 
 /** { data, runAction, app } — provided once by App.js. */
 export const EngineContext = createContext(null);
@@ -32,8 +34,8 @@ class BlockErrorBoundary extends React.Component {
     if (!this.state.error) return this.props.children;
     return (
       <View style={{ padding: 12, margin: 8, borderRadius: 12, backgroundColor: T.cardBg }}>
-        <Text style={{ color: T.textSecondary, textAlign: "right", fontSize: 13 }}>
-          הרכיב לא נטען ({this.props.blockType})
+        <Text style={flip({ color: T.textSecondary, textAlign: "right", fontSize: 13 })}>
+          {t("הרכיב לא נטען (")}{this.props.blockType})
         </Text>
       </View>
     );

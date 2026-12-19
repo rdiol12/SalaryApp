@@ -19,6 +19,7 @@
  * shifts belong to the first job.
  */
 import { MAIN_JOB_ID, getJobs } from "./jobs.js";
+import { t } from "../i18n";
 
 export const BACKUP_VERSION = 2;
 export const LAST_BACKUP_KEY = "last_backup_at";
@@ -68,16 +69,16 @@ export const parseBackup = (text) => {
   try {
     data = typeof text === "string" ? JSON.parse(text) : text;
   } catch (e) {
-    throw new BackupError("הקובץ אינו קובץ JSON תקין");
+    throw new BackupError(t("הקובץ אינו קובץ JSON תקין"));
   }
   if (!isObject(data) || !isObject(data.config)) {
-    throw new BackupError("הקובץ אינו קובץ גיבוי של SalaryApp");
+    throw new BackupError(t("הקובץ אינו קובץ גיבוי של SalaryApp"));
   }
 
   let jobShifts;
   if (isObject(data.jobShifts)) jobShifts = data.jobShifts;
   else if (isObject(data.shifts)) jobShifts = { [MAIN_JOB_ID]: data.shifts };
-  else throw new BackupError("בקובץ הגיבוי אין משמרות");
+  else throw new BackupError(t("בקובץ הגיבוי אין משמרות"));
 
   // One shift map for each job in the backed-up config (empty when the file
   // has none), so a restore replaces every job's shifts.
@@ -117,18 +118,18 @@ const formatDate = (ms) => {
 /** Text for the "are you sure" dialog before a restore. */
 export const describeBackup = ({ timestamp, jobCount, shiftCount }) => {
   const parts = [];
-  if (timestamp) parts.push(`גיבוי מתאריך ${formatDate(timestamp)}`);
-  parts.push(`${shiftCount} משמרות`);
-  if (jobCount > 1) parts.push(`${jobCount} עבודות`);
+  if (timestamp) parts.push(t("גיבוי מתאריך {0}", formatDate(timestamp)));
+  parts.push(t("{0} משמרות", shiftCount));
+  if (jobCount > 1) parts.push(t("{0} עבודות", jobCount));
   return parts.join(", ");
 };
 
 export const describeLastBackup = (lastAt, now = Date.now()) => {
-  if (!lastAt) return "עוד לא נעשה גיבוי";
+  if (!lastAt) return t("עוד לא נעשה גיבוי");
   const days = Math.floor((now - lastAt) / DAY);
   const when =
-    days <= 0 ? "היום" : days === 1 ? "אתמול" : `לפני ${days} ימים`;
-  return `גיבוי אחרון: ${when} (${formatDate(lastAt)})`;
+    days <= 0 ? t("היום") : days === 1 ? t("אתמול") : t("לפני {0} ימים", days);
+  return t("גיבוי אחרון: {0} ({1})", when, formatDate(lastAt));
 };
 
 /**

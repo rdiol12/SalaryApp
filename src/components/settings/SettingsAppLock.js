@@ -1,8 +1,10 @@
 import React from "react";
-import { View, Text, StyleSheet, Switch, Alert } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { View, StyleSheet, Switch, Alert } from "react-native";
+import Text from "../../i18n/Text";
+import Ionicons from "../../i18n/Ionicons";
 import * as LocalAuthentication from "expo-local-authentication";
 import { darkTheme as T, themedStyles } from "../../constants/theme.js";
+import { t } from "../../i18n";
 
 /**
  * Person-level setting: lock the app with Face ID (or the phone passcode)
@@ -21,20 +23,20 @@ export default function SettingsAppLock({ config, onChange }) {
       const enrolled = await LocalAuthentication.isEnrolledAsync();
       if (!hasHardware || !enrolled) {
         Alert.alert(
-          "אין Face ID",
-          "כדי לנעול את האפליקציה צריך להגדיר Face ID או קוד גישה בהגדרות הטלפון.",
+          t("אין Face ID"),
+          t("כדי לנעול את האפליקציה צריך להגדיר Face ID או קוד גישה בהגדרות הטלפון."),
         );
         return;
       }
       // Confirm once, so the lock is never turned on by someone who cannot
       // open it.
       const result = await LocalAuthentication.authenticateAsync({
-        promptMessage: "אישור נעילת האפליקציה",
-        cancelLabel: "ביטול",
+        promptMessage: t("אישור נעילת האפליקציה"),
+        cancelLabel: t("ביטול"),
       });
       if (result.success) onChange("appLock", true);
     } catch (e) {
-      Alert.alert("שגיאה", "לא הצלחנו להפעיל את הנעילה.");
+      Alert.alert(t("שגיאה"), t("לא הצלחנו להפעיל את הנעילה."));
     }
   };
 
@@ -42,10 +44,10 @@ export default function SettingsAppLock({ config, onChange }) {
     <View style={styles.section}>
       <View style={styles.header}>
         <Ionicons name="lock-closed-outline" size={16} color={T.accent} />
-        <Text style={styles.title}>נעילה</Text>
+        <Text style={styles.title}>{t("נעילה")}</Text>
       </View>
       <Text style={styles.helper}>
-        האפליקציה תבקש Face ID (או את קוד הטלפון) כשנפתחת, ואחרי דקה ברקע.
+        {t("האפליקציה תבקש Face ID (או את קוד הטלפון) כשנפתחת, ואחרי דקה ברקע.")}
       </Text>
       <View style={styles.card}>
         <View style={styles.row}>
@@ -55,7 +57,7 @@ export default function SettingsAppLock({ config, onChange }) {
             trackColor={{ false: T.border, true: T.green }}
             thumbColor="#fff"
           />
-          <Text style={styles.label}>נעילה עם Face ID</Text>
+          <Text style={styles.label}>{t("נעילה עם Face ID")}</Text>
         </View>
       </View>
     </View>

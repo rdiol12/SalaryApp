@@ -1,20 +1,21 @@
 import React, { useState, useMemo } from "react";
 import {
   View,
-  Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
   Platform,
 } from "react-native";
+import Text from "../i18n/Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "../i18n/Ionicons";
 import GlassSurface from "./common/GlassSurface.js";
 import useYearlyStats from "../hooks/useYearlyStats.js";
 import { generateMonthlyReport, shareText } from "../utils/exportUtils.js";
 import { darkTheme as T, themedStyles } from "../constants/theme.js";
 import TaxRefundEstimate from "./insights/TaxRefundEstimate.js";
 import { orderSections } from "../engine/sections.js";
+import { t, isRTL } from "../i18n";
 
 /** The yearly screen's cards, in their default order. */
 export const YEARLY_SECTIONS = [
@@ -53,14 +54,14 @@ export default function YearlyStats({ shifts, config, calculateEarned, fullConfi
             onPress={() => setSelectedYear((y) => y + 1)}
             activeOpacity={0.6}
           >
-            <Ionicons name="chevron-forward" size={22} color={T.accent} />
+            <Ionicons name="chevron-back" size={22} color={T.accent} />
           </TouchableOpacity>
           <Text style={styles.yearLabel}>{selectedYear}</Text>
           <TouchableOpacity
             onPress={() => setSelectedYear((y) => y - 1)}
             activeOpacity={0.6}
           >
-            <Ionicons name="chevron-back" size={22} color={T.accent} />
+            <Ionicons name="chevron-forward" size={22} color={T.accent} />
           </TouchableOpacity>
         </View>
       </GlassSurface>
@@ -70,30 +71,30 @@ export default function YearlyStats({ shifts, config, calculateEarned, fullConfi
         style={styles.totalCardGlass}
       >
         <View style={styles.totalCard}>
-          <Text style={styles.totalTitle}>סיכום שנתי</Text>
+          <Text style={styles.totalTitle}>{t("סיכום שנתי")}</Text>
           <Text style={styles.totalNet}>
             ₪{yearlyTotals.net.toLocaleString()}
           </Text>
-          <Text style={styles.totalSubLabel}>נטו כולל</Text>
+          <Text style={styles.totalSubLabel}>{t("נטו כולל")}</Text>
 
           <View style={styles.totalGrid}>
             <StatBox
-              label="ברוטו"
+              label={t("ברוטו")}
               value={`₪${yearlyTotals.gross.toLocaleString()}`}
               icon="cash-outline"
             />
             <StatBox
-              label="שעות"
+              label={t("שעות")}
               value={yearlyTotals.hours.toFixed(0)}
               icon="time-outline"
             />
             <StatBox
-              label="משמרות"
+              label={t("משמרות")}
               value={yearlyTotals.count.toString()}
               icon="calendar-outline"
             />
             <StatBox
-              label="ממוצע חודשי"
+              label={t("ממוצע חודשי")}
               value={`₪${yearlyTotals.count > 0 ? Math.round(yearlyTotals.net / (monthlySummaries.filter((s) => s.shiftCount > 0).length || 1)).toLocaleString() : 0}`}
               icon="trending-up-outline"
             />
@@ -103,7 +104,7 @@ export default function YearlyStats({ shifts, config, calculateEarned, fullConfi
             <View style={styles.bestRow}>
               <Ionicons name="trophy" size={16} color={T.yellow} />
               <Text style={styles.bestText}>
-                החודש הכי טוב: {bestMonth.label} (₪
+                {t("החודש הכי טוב: ")}{bestMonth.label} (₪
                 {bestMonth.net.toLocaleString()})
               </Text>
             </View>
@@ -122,7 +123,7 @@ export default function YearlyStats({ shifts, config, calculateEarned, fullConfi
             size={16}
             color={T.textSecondary}
           />
-          <Text style={styles.sectionTitle}>נטו לפי חודש</Text>
+          <Text style={styles.sectionTitle}>{t("נטו לפי חודש")}</Text>
         </View>
 
         {monthlySummaries
@@ -162,7 +163,7 @@ export default function YearlyStats({ shifts, config, calculateEarned, fullConfi
                     isCurrentMonth && { color: T.accent, fontWeight: "700" },
                   ]}
                 >
-                  {item.label}
+                  {isRTL() ? item.label : t(item.label).slice(0, 3)}
                 </Text>
               </View>
             );
@@ -173,7 +174,7 @@ export default function YearlyStats({ shifts, config, calculateEarned, fullConfi
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
           <Ionicons name="list-outline" size={16} color={T.textSecondary} />
-          <Text style={styles.sectionTitle}>פירוט חודשי</Text>
+          <Text style={styles.sectionTitle}>{t("פירוט חודשי")}</Text>
         </View>
 
         {monthlySummaries
@@ -205,13 +206,13 @@ export default function YearlyStats({ shifts, config, calculateEarned, fullConfi
                 </View>
                 <View style={styles.monthDetails}>
                   <MiniStat
-                    label="ברוטו"
+                    label={t("ברוטו")}
                     value={`₪${item.gross.toLocaleString()}`}
                   />
-                  <MiniStat label="שעות" value={item.hours.toFixed(1)} />
-                  <MiniStat label="משמרות" value={item.shiftCount.toString()} />
+                  <MiniStat label={t("שעות")} value={item.hours.toFixed(1)} />
+                  <MiniStat label={t("משמרות")} value={item.shiftCount.toString()} />
                   <MiniStat
-                    label="מס"
+                    label={t("מס")}
                     value={`₪${item.tax.toLocaleString()}`}
                     color={T.red}
                   />
@@ -227,7 +228,7 @@ export default function YearlyStats({ shifts, config, calculateEarned, fullConfi
               size={40}
               color={T.textPlaceholder}
             />
-            <Text style={styles.emptyText}>אין נתונים לשנת {selectedYear}</Text>
+            <Text style={styles.emptyText}>{t("אין נתונים לשנת ")}{selectedYear}</Text>
           </View>
         )}
       </View>

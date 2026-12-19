@@ -2,16 +2,17 @@ import React from "react";
 import {
   View,
   StyleSheet,
-  Text,
   TextInput,
   TouchableOpacity,
   Switch,
   Alert,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Text from "../../i18n/Text";
+import Ionicons from "../../i18n/Ionicons";
 import { darkTheme as T, themedStyles } from "../../constants/theme.js";
 import { createJob } from "../../utils/jobs.js";
 import { SECONDARY_JOB_TAX_RATE } from "../../constants/israeliTax.js";
+import { t } from "../../i18n";
 
 /**
  * The worker's jobs: add, rename, delete, choose the main job, and set a tax
@@ -43,7 +44,7 @@ export default function SettingsJobs({
       ...copied
     } = editing?.settings || {};
     const job = createJob({
-      name: `עבודה ${jobs.length + 1}`,
+      name: t("עבודה {0}", jobs.length + 1),
       settings: { ...copied, extraFunds: [], shiftTemplates: [] },
     });
     onChangeJobs([...jobs, job]);
@@ -52,12 +53,12 @@ export default function SettingsJobs({
 
   const remove = (job) => {
     Alert.alert(
-      "מחיקת עבודה",
-      `למחוק את "${job.name}"? כל המשמרות של העבודה הזו יימחקו כשתשמור.`,
+      t("מחיקת עבודה"),
+      t("למחוק את \"{0}\"? כל המשמרות של העבודה הזו יימחקו כשתשמור.", job.name),
       [
-        { text: "ביטול", style: "cancel" },
+        { text: t("ביטול"), style: "cancel" },
         {
-          text: "מחק",
+          text: t("מחק"),
           style: "destructive",
           onPress: () => {
             const rest = jobs.filter((j) => j.id !== job.id);
@@ -78,10 +79,10 @@ export default function SettingsJobs({
     <View style={styles.section}>
       <View style={styles.sectionHeader}>
         <Ionicons name="briefcase-outline" size={16} color={T.accent} />
-        <Text style={styles.sectionTitle}>העבודות שלי</Text>
+        <Text style={styles.sectionTitle}>{t("העבודות שלי")}</Text>
       </View>
       <Text style={styles.sectionHelper}>
-        לכל עבודה הגדרות שכר משלה. בחר עבודה כדי לערוך את ההגדרות שלה למטה.
+        {t("לכל עבודה הגדרות שכר משלה. בחר עבודה כדי לערוך את ההגדרות שלה למטה.")}
       </Text>
       <View style={styles.card}>
         {jobs.map((job, i) => {
@@ -103,10 +104,10 @@ export default function SettingsJobs({
                   />
                   <TextInput
                     style={[styles.nameInput, !job.name?.trim() && styles.inputError]}
-                    value={job.name}
+                    value={t(job.name)}
                     onChangeText={(v) => update(job.id, { name: v })}
                     onFocus={() => onSelectEdit(job.id)}
-                    placeholder="שם העבודה"
+                    placeholder={t("שם העבודה")}
                     placeholderTextColor={T.textPlaceholder}
                   />
                   {jobs.length > 1 && (
@@ -124,7 +125,7 @@ export default function SettingsJobs({
                 {jobs.length > 1 && (
                   <>
                     <View style={styles.switchRow}>
-                      <Text style={styles.label}>עבודה ראשית (נקודות זיכוי)</Text>
+                      <Text style={styles.label}>{t("עבודה ראשית (נקודות זיכוי)")}</Text>
                       <Switch
                         value={!!job.isPrimary}
                         onValueChange={(v) => v && setPrimary(job.id)}
@@ -136,7 +137,7 @@ export default function SettingsJobs({
                     {!job.isPrimary && (
                       <>
                         <View style={styles.switchRow}>
-                          <Text style={styles.label}>יש תיאום מס</Text>
+                          <Text style={styles.label}>{t("יש תיאום מס")}</Text>
                           <Switch
                             value={!!job.taxCoordination}
                             onValueChange={(v) => update(job.id, { taxCoordination: v })}
@@ -147,7 +148,7 @@ export default function SettingsJobs({
                         {job.taxCoordination ? (
                           <>
                             <View style={styles.switchRow}>
-                              <Text style={styles.label}>שיעור מס מהאישור</Text>
+                              <Text style={styles.label}>{t("שיעור מס מהאישור")}</Text>
                               <View style={styles.pctBox}>
                                 <Text style={styles.suffix}>%</Text>
                                 <TextInput
@@ -161,7 +162,7 @@ export default function SettingsJobs({
                               </View>
                             </View>
                             <View style={styles.switchRow}>
-                              <Text style={styles.label}>עד ברוטו מצטבר (לא חובה)</Text>
+                              <Text style={styles.label}>{t("עד ברוטו מצטבר (לא חובה)")}</Text>
                               <View style={styles.pctBox}>
                                 <Text style={styles.suffix}>₪</Text>
                                 <TextInput
@@ -177,7 +178,7 @@ export default function SettingsJobs({
                             {Number(job.coordinationThreshold) > 0 ? (
                               <>
                               <View style={styles.switchRow}>
-                                <Text style={styles.label}>חודש תחילת התיאום (1-12)</Text>
+                                <Text style={styles.label}>{t("חודש תחילת התיאום (1-12)")}</Text>
                                 <View style={styles.pctBox}>
                                   <TextInput
                                     style={styles.pctInput}
@@ -190,7 +191,7 @@ export default function SettingsJobs({
                                 </View>
                               </View>
                               <View style={styles.switchRow}>
-                                <Text style={styles.label}>שיעור מס מעל הסכום</Text>
+                                <Text style={styles.label}>{t("שיעור מס מעל הסכום")}</Text>
                                 <View style={styles.pctBox}>
                                   <Text style={styles.suffix}>%</Text>
                                   <TextInput
@@ -208,13 +209,13 @@ export default function SettingsJobs({
                             <Text style={styles.helper}>
                               {Number(job.coordinationThreshold) > 0 &&
                               String(job.coordinationAboveRate ?? "").trim() !== ""
-                                ? `מס ${job.coordinatedTaxRate || 0}% עד שהברוטו מעבודה זו, מצטבר מחודש ${job.coordinationStartMonth || 1} ועד סוף השנה, מגיע ל-₪${Math.round(Number(job.coordinationThreshold)).toLocaleString()}. אחר כך ${job.coordinationAboveRate}%.`
-                                : "אם באישור כתוב שיעור אחר מעל סכום מסוים, מלא את הסכום המלא בשקלים (למשל 24000) ואת השיעור שמעליו."}
+                                ? t("מס {0}% עד שהברוטו מעבודה זו, מצטבר מחודש {1} ועד סוף השנה, מגיע ל-₪{2}. אחר כך {3}%.", job.coordinatedTaxRate || 0, job.coordinationStartMonth || 1, Math.round(Number(job.coordinationThreshold)).toLocaleString(), job.coordinationAboveRate)
+                                : t("אם באישור כתוב שיעור אחר מעל סכום מסוים, מלא את הסכום המלא בשקלים (למשל 24000) ואת השיעור שמעליו.")}
                             </Text>
                           </>
                         ) : (
                           <Text style={styles.helper}>
-                            עבודה נוספת בלי תיאום מס: {flatPct}% מס הכנסה, בלי נקודות זיכוי.
+                            {t("עבודה נוספת בלי תיאום מס: ")}{flatPct}{t("% מס הכנסה, בלי נקודות זיכוי.")}
                           </Text>
                         )}
                       </>
@@ -228,7 +229,7 @@ export default function SettingsJobs({
         <View style={styles.divider} />
         <TouchableOpacity style={styles.addBtn} onPress={add} activeOpacity={0.7}>
           <Ionicons name="add-circle-outline" size={18} color={T.accent} />
-          <Text style={styles.addText}>הוסף עבודה</Text>
+          <Text style={styles.addText}>{t("הוסף עבודה")}</Text>
         </TouchableOpacity>
       </View>
     </View>

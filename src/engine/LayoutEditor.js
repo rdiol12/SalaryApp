@@ -14,7 +14,6 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   Modal,
   View,
-  Text,
   ScrollView,
   TouchableOpacity,
   Switch,
@@ -22,9 +21,10 @@ import {
   Alert,
   TextInput,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Text from "../i18n/Text";
+import Ionicons from "../i18n/Ionicons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { darkTheme as T, themedStyles } from "../constants/theme.js";
+import { darkTheme as T, themedStyles, flip } from "../constants/theme.js";
 import { getBlockDef, listBlockTypes, isKnownBlockType } from "./registry.js";
 import {
   buildLayoutFile,
@@ -57,6 +57,7 @@ import {
   setBlockField,
   isBuiltInPage,
 } from "./edit.js";
+import { t, isRTL } from "../i18n";
 
 const ArrowButtons = ({ onUp, onDown, canUp, canDown }) => (
   <View style={styles.arrows}>
@@ -64,7 +65,7 @@ const ArrowButtons = ({ onUp, onDown, canUp, canDown }) => (
       onPress={onUp}
       disabled={!canUp}
       hitSlop={6}
-      accessibilityLabel="הזז למעלה"
+      accessibilityLabel={t("הזז למעלה")}
       style={[styles.arrowBtn, !canUp && styles.disabled]}
     >
       <Ionicons name="chevron-up" size={18} color={T.accent} />
@@ -73,7 +74,7 @@ const ArrowButtons = ({ onUp, onDown, canUp, canDown }) => (
       onPress={onDown}
       disabled={!canDown}
       hitSlop={6}
-      accessibilityLabel="הזז למטה"
+      accessibilityLabel={t("הזז למטה")}
       style={[styles.arrowBtn, !canDown && styles.disabled]}
     >
       <Ionicons name="chevron-down" size={18} color={T.accent} />
@@ -82,10 +83,10 @@ const ArrowButtons = ({ onUp, onDown, canUp, canDown }) => (
 );
 
 const EditRow = ({ label, icon, shown = true, onToggle, canHide = true, arrows, depth = 0, onPress, open, last }) => (
-  <View style={[styles.row, depth > 0 && { paddingRight: 12 + depth * 20, backgroundColor: T.bg }, !last && styles.rowBorder]}>
+  <View style={[styles.row, depth > 0 && flip({ paddingRight: 12 + depth * 20, backgroundColor: T.bg }), !last && styles.rowBorder]}>
     {icon ? <Ionicons name={icon} size={18} color={shown ? T.accent : T.textSecondary} /> : null}
     <TouchableOpacity style={{ flex: 1 }} onPress={onPress} disabled={!onPress} accessibilityLabel={label}>
-      <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 6 }}>
+      <View style={flip({ flexDirection: "row-reverse", alignItems: "center", gap: 6 })}>
         <Text style={[styles.rowLabel, !shown && styles.hiddenLabel]} numberOfLines={1}>
           {label}
         </Text>
@@ -145,7 +146,8 @@ export default function LayoutEditor({
 
   const page = layout.pages[pageId];
   useEffect(() => {
-    setNameDraft(page?.title || "");
+    // Built-in titles are stored in Hebrew; show them in the app language.
+    setNameDraft(t(page?.title || ""));
     setOpenBlock(null);
     setPaletteFor(null);
   }, [pageId]);
@@ -156,13 +158,13 @@ export default function LayoutEditor({
 
   const confirm = (title, message, yesText, onYes) =>
     Alert.alert(title, message, [
-      { text: "ביטול", style: "cancel" },
+      { text: t("ביטול"), style: "cancel" },
       { text: yesText, style: "destructive", onPress: onYes },
     ]);
 
   const commitName = () => {
     const title = nameDraft.trim();
-    if (!title || title === page?.title) return;
+    if (!title || title === t(page?.title || "")) return;
     onChangeLayout(updatePage(layout, pageId, { title, tabLabel: title }));
   };
 
@@ -177,7 +179,7 @@ export default function LayoutEditor({
     try {
       await shareLayoutFile(build());
     } catch (e) {
-      setFileMessage({ text: e?.message || "השיתוף נכשל", error: true });
+      setFileMessage({ text: e?.message || t("השיתוף נכשל"), error: true });
     }
   };
 
@@ -190,7 +192,7 @@ export default function LayoutEditor({
       setIncoming(parseLayoutFile(text, isKnownBlockType));
     } catch (e) {
       setFileMessage({
-        text: e instanceof LayoutFileError ? e.message : "הקובץ לא נפתח",
+        text: e instanceof LayoutFileError ? e.message : t("הקובץ לא נפתח"),
         error: true,
       });
     }
@@ -202,14 +204,14 @@ export default function LayoutEditor({
     onChangeLayout(next);
     setIncoming(null);
     setPageId(pageIds[0]);
-    setFileMessage({ text: pages.length === 1 ? "המסך נוסף" : `נוספו ${pages.length} מסכים` });
+    setFileMessage({ text: pages.length === 1 ? t("המסך נוסף") : t("נוספו {0} מסכים", pages.length) });
   };
 
   const replaceAll = () => {
     onChangeLayout(incoming.layout);
     setIncoming(null);
     setPageId(incoming.layout.tabs[0]);
-    setFileMessage({ text: "המסכים הוחלפו במסכים מהקובץ" });
+    setFileMessage({ text: t("המסכים הוחלפו במסכים מהקובץ") });
   };
 
   const incomingExtra = incoming?.kind === "layout" ? extraPages(incoming.layout, DEFAULT_LAYOUT) : [];
@@ -223,7 +225,7 @@ export default function LayoutEditor({
   };
 
   const palette = (parentId, depth) => (
-    <View style={[styles.palette, { marginRight: 12 + depth * 20 }]}>
+    <View style={[styles.palette, flip({ marginRight: 12 + depth * 20 })]}>
       {PALETTE().map((def) => (
         <TouchableOpacity
           key={def.type}
@@ -244,12 +246,12 @@ export default function LayoutEditor({
   const addRow = (parentId, depth) => (
     <View key={`add-${parentId}`}>
       <TouchableOpacity
-        style={[styles.row, styles.rowBorder, { paddingRight: 12 + depth * 20 }]}
+        style={[styles.row, styles.rowBorder, flip({ paddingRight: 12 + depth * 20 })]}
         onPress={() => setPaletteFor(paletteFor === parentId ? null : parentId)}
       >
         <Ionicons name="add-circle" size={20} color={T.accent} />
         <Text style={[styles.rowLabel, { color: T.accent }]}>
-          {depth === 0 ? "הוסף רכיב למסך" : "הוסף רכיב לכאן"}
+          {depth === 0 ? t("הוסף רכיב למסך") : t("הוסף רכיב לכאן")}
         </Text>
       </TouchableOpacity>
       {paletteFor === parentId ? palette(parentId, depth) : null}
@@ -291,7 +293,7 @@ export default function LayoutEditor({
         ) : null}
 
         {isOpen ? (
-          <View style={[styles.settings, { marginRight: 12 + depth * 20 }]}>
+          <View style={[styles.settings, flip({ marginRight: 12 + depth * 20 })]}>
             <BlockSettings
               block={block}
               def={def}
@@ -303,14 +305,14 @@ export default function LayoutEditor({
             <TouchableOpacity
               style={styles.deleteBlock}
               onPress={() =>
-                confirm("מחיקת רכיב", `למחוק את "${label}"?`, "מחק", () => {
+                confirm(t("מחיקת רכיב"), t("למחוק את \"{0}\"?", label), t("מחק"), () => {
                   onChangeLayout(deleteBlock(layout, pageId, block.id));
                   setOpenBlock(null);
                 })
               }
             >
               <Ionicons name="trash-outline" size={16} color={T.red} />
-              <Text style={{ color: T.red, fontWeight: "600" }}>מחק רכיב</Text>
+              <Text style={{ color: T.red, fontWeight: "600" }}>{t("מחק רכיב")}</Text>
             </TouchableOpacity>
           </View>
         ) : null}
@@ -352,10 +354,10 @@ export default function LayoutEditor({
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => onClose(pageId)}>
       <View style={[styles.sheet, { paddingTop: 12 }]}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => onClose(pageId)} hitSlop={10} accessibilityLabel="סגירה">
-            <Text style={styles.done}>סיום</Text>
+          <TouchableOpacity onPress={() => onClose(pageId)} hitSlop={10} accessibilityLabel={t("סגירה")}>
+            <Text style={styles.done}>{t("סיום")}</Text>
           </TouchableOpacity>
-          <Text style={styles.title}>עריכת המסכים</Text>
+          <Text style={styles.title}>{t("עריכת המסכים")}</Text>
           <View style={{ width: 40 }} />
         </View>
 
@@ -369,34 +371,34 @@ export default function LayoutEditor({
           ) : null}
           {incoming ? (
             <View style={[styles.card, styles.importCard]}>
-              <Text style={styles.importTitle}>פתיחת קובץ מסכים</Text>
+              <Text style={styles.importTitle}>{t("פתיחת קובץ מסכים")}</Text>
               <Text style={styles.importText}>{describeLayoutFile(incoming)}</Text>
               {incoming.kind === "page" ? (
                 <TouchableOpacity style={styles.importBtn} onPress={() => importPages([incoming.page])}>
-                  <Text style={styles.importBtnText}>הוספה כמסך חדש</Text>
+                  <Text style={styles.importBtnText}>{t("הוספה כמסך חדש")}</Text>
                 </TouchableOpacity>
               ) : (
                 <>
                   {incomingExtra.length ? (
                     <TouchableOpacity style={styles.importBtn} onPress={() => importPages(incomingExtra)}>
                       <Text style={styles.importBtnText}>
-                        {incomingExtra.length === 1 ? "הוספת המסך החדש שבקובץ" : `הוספת ${incomingExtra.length} המסכים החדשים שבקובץ`}
+                        {incomingExtra.length === 1 ? t("הוספת המסך החדש שבקובץ") : t("הוספת {0} המסכים החדשים שבקובץ", incomingExtra.length)}
                       </Text>
                     </TouchableOpacity>
                   ) : null}
                   <TouchableOpacity style={[styles.importBtn, styles.importBtnDanger]} onPress={replaceAll}>
-                    <Text style={styles.importBtnText}>החלפת כל המסכים שלי</Text>
+                    <Text style={styles.importBtnText}>{t("החלפת כל המסכים שלי")}</Text>
                   </TouchableOpacity>
                 </>
               )}
               <TouchableOpacity style={styles.importCancel} onPress={() => setIncoming(null)}>
-                <Text style={styles.resetText}>ביטול</Text>
+                <Text style={styles.resetText}>{t("ביטול")}</Text>
               </TouchableOpacity>
             </View>
           ) : null}
 
-          <Text style={styles.groupTitle}>לשוניות</Text>
-          <Text style={styles.hint}>הסדר בסרגל התחתון, מימין לשמאל.</Text>
+          <Text style={styles.groupTitle}>{t("לשוניות")}</Text>
+          <Text style={styles.hint}>{t("הסדר בסרגל התחתון, מימין לשמאל.")}</Text>
           <View style={styles.card}>
             {layout.tabs.map((id, i) => {
               const p = layout.pages[id];
@@ -422,11 +424,11 @@ export default function LayoutEditor({
             })}
             <TouchableOpacity style={styles.row} onPress={addNewPage}>
               <Ionicons name="add-circle" size={20} color={T.accent} />
-              <Text style={[styles.rowLabel, { color: T.accent }]}>מסך חדש</Text>
+              <Text style={[styles.rowLabel, { color: T.accent }]}>{t("מסך חדש")}</Text>
             </TouchableOpacity>
           </View>
 
-          <Text style={styles.groupTitle}>מה מופיע בכל מסך</Text>
+          <Text style={styles.groupTitle}>{t("מה מופיע בכל מסך")}</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
             {layout.tabs.map((id) => (
               <TouchableOpacity
@@ -444,16 +446,16 @@ export default function LayoutEditor({
           {page ? (
             <>
               <View style={[styles.card, { padding: 12, gap: 10, marginBottom: 12 }]}>
-                <Text style={styles.fieldLabel}>שם המסך</Text>
+                <Text style={styles.fieldLabel}>{t("שם המסך")}</Text>
                 <TextInput
                   style={styles.input}
                   value={nameDraft}
                   onChangeText={setNameDraft}
                   onEndEditing={commitName}
                   onBlur={commitName}
-                  textAlign="right"
+                  textAlign={isRTL() ? "right" : "left"}
                 />
-                <Text style={styles.fieldLabel}>סמל</Text>
+                <Text style={styles.fieldLabel}>{t("סמל")}</Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
                   {ICONS.map((icon) => (
                     <TouchableOpacity
@@ -477,54 +479,54 @@ export default function LayoutEditor({
             <TouchableOpacity
               style={styles.resetBtn}
               onPress={() =>
-                confirm("איפוס המסך", "להחזיר את המסך הזה למצב המקורי?", "איפוס", () =>
+                confirm(t("איפוס המסך"), t("להחזיר את המסך הזה למצב המקורי?"), t("איפוס"), () =>
                   onChangeLayout(resetPage(layout, DEFAULT_LAYOUT, pageId)),
                 )
               }
             >
-              <Text style={styles.resetText}>איפוס המסך הזה</Text>
+              <Text style={styles.resetText}>{t("איפוס המסך הזה")}</Text>
             </TouchableOpacity>
           ) : (
             <TouchableOpacity
               style={styles.resetBtn}
               onPress={() =>
-                confirm("מחיקת מסך", `למחוק את "${page?.title}" וכל מה שבו?`, "מחק", () => {
+                confirm(t("מחיקת מסך"), t("למחוק את \"{0}\" וכל מה שבו?", page?.title), t("מחק"), () => {
                   onChangeLayout(deletePage(layout, pageId));
                   onPageDeleted?.(pageId);
                 })
               }
             >
-              <Text style={[styles.resetText, { color: T.red }]}>מחיקת המסך הזה</Text>
+              <Text style={[styles.resetText, { color: T.red }]}>{t("מחיקת המסך הזה")}</Text>
             </TouchableOpacity>
           )}
-          <Text style={styles.groupTitle}>שיתוף בקובץ</Text>
-          <Text style={styles.hint}>שולחים קובץ למישהו אחר (או לטלפון חדש), והוא פותח אותו כאן. רק המסכים עוברים, בלי משמרות ובלי שכר.</Text>
+          <Text style={styles.groupTitle}>{t("שיתוף בקובץ")}</Text>
+          <Text style={styles.hint}>{t("שולחים קובץ למישהו אחר (או לטלפון חדש), והוא פותח אותו כאן. רק המסכים עוברים, בלי משמרות ובלי שכר.")}</Text>
           <View style={styles.card}>
             <EditRow
               icon="share-outline"
-              label={`שיתוף המסך "${page?.title || ""}"`}
+              label={t("שיתוף המסך \"{0}\"", page?.title || "")}
               onPress={() => shareFile(() => buildPageFile(layout, pageId))}
             />
             <EditRow
               icon="albums-outline"
-              label="שיתוף כל המסכים"
+              label={t("שיתוף כל המסכים")}
               onPress={() => shareFile(() => buildLayoutFile(layout))}
             />
-            <EditRow icon="folder-open-outline" label="פתיחת קובץ מסכים" onPress={openFile} last />
+            <EditRow icon="folder-open-outline" label={t("פתיחת קובץ מסכים")} onPress={openFile} last />
           </View>
 
           <TouchableOpacity
             style={styles.resetBtn}
             onPress={() =>
               confirm(
-                "איפוס הכל",
-                "להחזיר את כל המסכים והלשוניות למצב המקורי? מסכים שהוספת יימחקו.",
-                "איפוס",
+                t("איפוס הכל"),
+                t("להחזיר את כל המסכים והלשוניות למצב המקורי? מסכים שהוספת יימחקו."),
+                t("איפוס"),
                 onResetAll,
               )
             }
           >
-            <Text style={[styles.resetText, { color: T.red }]}>איפוס כל המסכים</Text>
+            <Text style={[styles.resetText, { color: T.red }]}>{t("איפוס כל המסכים")}</Text>
           </TouchableOpacity>
         </ScrollView>
       </View>

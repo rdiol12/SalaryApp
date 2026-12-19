@@ -1,12 +1,12 @@
 import React, { useState } from "react";
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   ScrollView,
   Platform,
 } from "react-native";
+import Text from "../i18n/Text";
 import { Calendar } from "react-native-calendars";
 import MonthYearPicker from "./MonthYearPicker.js";
 import { PanGestureHandler, State } from "react-native-gesture-handler";
@@ -25,6 +25,7 @@ import {
 import WeekSummaryCard from "./calendar/WeekSummaryCard.js";
 import ShiftDetailCard from "./calendar/ShiftDetailCard.js";
 import { orderSections } from "../engine/sections.js";
+import { t as tr } from "../i18n";
 
 /** The calendar screen's cards, in their default order. */
 export const CALENDAR_SECTIONS = [
@@ -84,8 +85,8 @@ export default function CalendarView({
         activeOpacity={0.7}
         style={styles.calendarHeader}
       >
-        <Text style={styles.calendarHeaderMonth}>{MONTHS_HEB[month]} {year}</Text>
-        <Text style={styles.calendarHeaderHint}>לחץ לבחירת חודש</Text>
+        <Text style={styles.calendarHeaderMonth}>{tr(MONTHS_HEB[month])} {year}</Text>
+        <Text style={styles.calendarHeaderHint}>{tr("לחץ לבחירת חודש")}</Text>
       </TouchableOpacity>
     );
   };
@@ -220,10 +221,10 @@ export default function CalendarView({
     ),
     legend: (
       <View style={styles.legend}>
-        <LegendItem color={T.orange} label="נוספות" />
-        <LegendItem color={T.purple} label="שבת" />
-        <LegendItem color={T.green} label="חופש" />
-        <LegendItem color={T.red} label="מחלה" />
+        <LegendItem color={T.orange} label={tr("נוספות")} />
+        <LegendItem color={T.purple} label={tr("שבת")} />
+        <LegendItem color={T.green} label={tr("חופש")} />
+        <LegendItem color={T.red} label={tr("מחלה")} />
         {customLegend.map((p) => (
           <LegendItem key={p.color} color={p.color} label={p.label} />
         ))}

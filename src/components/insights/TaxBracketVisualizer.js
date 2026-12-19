@@ -1,7 +1,9 @@
 import React from "react";
-import { View, Text, StyleSheet } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { View, StyleSheet } from "react-native";
+import Text from "../../i18n/Text";
+import Ionicons from "../../i18n/Ionicons";
 import { darkTheme as T, themedStyles } from "../../constants/theme.js";
+import { t } from "../../i18n";
 
 /**
  * Where this month's income sits in the job's tax rates. A main job uses the
@@ -12,24 +14,24 @@ const pctText = (r) => `${Math.round((r || 0) * 1000) / 10}%`;
 
 const flatRates = (stats) => {
   const taxable = stats.taxInfo.taxable;
-  const label = stats.taxMode === "coordinated" ? " (תיאום מס)" : " (עבודה נוספת)";
+  const label = stats.taxMode === "coordinated" ? t(" (תיאום מס)") : t(" (עבודה נוספת)");
   const threshold = stats.coordinationThreshold;
   if (!(threshold > 0)) {
     return {
-      title: `שיעור מס: ${pctText(stats.flatTaxRate)}${label}`,
+      title: t("שיעור מס: {0}{1}", pctText(stats.flatTaxRate), label),
       progress: 1,
-      footer: "שיעור קבוע על כל ההכנסה מעבודה זו",
+      footer: t("שיעור קבוע על כל ההכנסה מעבודה זו"),
     };
   }
   // Counted from the coordination's start month to the end of the year.
   const used = stats.coordinationUsed ?? taxable;
   const above = used > threshold;
   return {
-    title: `שיעור מס: ${pctText(above ? stats.coordinationAboveRate : stats.flatTaxRate)}${label}`,
+    title: t("שיעור מס: {0}{1}", pctText(above ? stats.coordinationAboveRate : stats.flatTaxRate), label),
     progress: Math.min(used / threshold, 1),
     footer: above
-      ? `הברוטו המצטבר (₪${Math.round(used).toLocaleString()}) עבר את ₪${Math.round(threshold).toLocaleString()}: ${pctText(stats.coordinationAboveRate)} על מה שמעל`
-      : `מצטבר ₪${Math.round(used).toLocaleString()} מתוך ₪${Math.round(threshold).toLocaleString()}. עוד ₪${Math.round(threshold - used).toLocaleString()} עד ${pctText(stats.coordinationAboveRate)} מס`,
+      ? t("הברוטו המצטבר (₪{0}) עבר את ₪{1}: {2} על מה שמעל", Math.round(used).toLocaleString(), Math.round(threshold).toLocaleString(), pctText(stats.coordinationAboveRate))
+      : t("מצטבר ₪{0} מתוך ₪{1}. עוד ₪{2} עד {3} מס", Math.round(used).toLocaleString(), Math.round(threshold).toLocaleString(), Math.round(threshold - used).toLocaleString(), pctText(stats.coordinationAboveRate)),
   };
 };
 
@@ -73,7 +75,7 @@ export default function TaxBracketVisualizer({ taxInfo, stats }) {
       <View style={styles.header}>
         <Ionicons name="receipt-outline" size={16} color={T.textSecondary} />
         <Text style={styles.title}>
-          מדרגת מס נוכחית: {currentBracket.rate * 100}%
+          {t("מדרגת מס נוכחית: ")}{currentBracket.rate * 100}%
         </Text>
       </View>
 
@@ -86,8 +88,8 @@ export default function TaxBracketVisualizer({ taxInfo, stats }) {
       <View style={styles.footer}>
         <Text style={styles.footerText}>
           {hasNext
-            ? `עוד ₪${safeLocale(nextBracketLimit - taxable)} למדרגה הבאה (${Math.round((brackets[currentBracketIndex + 1]?.rate || 0) * 100)}%)`
-            : "הגעת למדרגת המס הגבוהה ביותר המחושבת"}
+            ? t("עוד ₪{0} למדרגה הבאה ({1}%)", safeLocale(nextBracketLimit - taxable), Math.round((brackets[currentBracketIndex + 1]?.rate || 0) * 100))
+            : t("הגעת למדרגת המס הגבוהה ביותר המחושבת")}
         </Text>
       </View>
     </View>

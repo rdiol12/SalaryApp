@@ -1,7 +1,9 @@
 import React from "react";
-import { View, Text, StyleSheet } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { View, StyleSheet } from "react-native";
+import Text from "../../i18n/Text";
+import Ionicons from "../../i18n/Ionicons";
 import { darkTheme as T, themedStyles } from "../../constants/theme.js";
+import { t } from "../../i18n";
 
 export default function ComparisonInsight({ current, previous }) {
   if (!previous || previous.net === 0) return null;
@@ -22,18 +24,18 @@ export default function ComparisonInsight({ current, previous }) {
     <View style={styles.container}>
       <View style={styles.header}>
         <Ionicons name="stats-chart" size={16} color={T.textSecondary} />
-        <Text style={styles.title}>השוואה לחודש קודם</Text>
+        <Text style={styles.title}>{t("השוואה לחודש קודם")}</Text>
       </View>
 
       <View style={styles.row}>
         <InsightItem
-          label="הכנסה נטו"
+          label={t("הכנסה נטו")}
           value={`${isBetter ? "+" : ""}${netDiff.toFixed(1)}%`}
           isPositive={isBetter}
         />
         <View style={styles.divider} />
         <InsightItem
-          label="שעות עבודה"
+          label={t("שעות עבודה")}
           value={`${hoursDiff >= 0 ? "+" : ""}${hoursDiff.toFixed(1)}%`}
           isNeutral
         />
@@ -41,8 +43,8 @@ export default function ComparisonInsight({ current, previous }) {
 
       <Text style={styles.summary}>
         {isBetter
-          ? `שיפור של ₪${safeLocale(current.net - previous.net)} בהכנסה`
-          : `ירידה של ₪${safeLocale(previous.net - current.net)} בהכנסה`}
+          ? t("שיפור של ₪{0} בהכנסה", safeLocale(current.net - previous.net))
+          : t("ירידה של ₪{0} בהכנסה", safeLocale(previous.net - current.net))}
       </Text>
     </View>
   );

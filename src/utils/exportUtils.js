@@ -5,6 +5,7 @@ import { buildXlsx, toBase64 } from "./xlsxWriter.js";
 import { buildMonthSheets } from "./shiftWorkbook.js";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { backupFileName, LAST_BACKUP_KEY } from "./backup.js";
+import { t } from "../i18n";
 
 /**
  * Generates a text report for the given monthly summary.
@@ -12,14 +13,7 @@ import { backupFileName, LAST_BACKUP_KEY } from "./backup.js";
 export const generateMonthlyReport = (summary) => {
   const { label, year, net, gross, hours, shiftCount } = summary;
 
-  return `דוח שכר - ${label} ${year}
-----------------
-נטו: ₪${net.toLocaleString()}
-ברוטו: ₪${gross.toLocaleString()}
-שעות: ${hours.toFixed(2)}
-משמרות: ${shiftCount}
-----------------
-נוצר ע"י SalaryApp`;
+  return t("דוח שכר - {0} {1}\n----------------\nנטו: ₪{2}\nברוטו: ₪{3}\nשעות: {4}\nמשמרות: {5}\n----------------\nנוצר ע\"י SalaryApp", label, year, net.toLocaleString(), gross.toLocaleString(), hours.toFixed(2), shiftCount);
 };
 
 /**
@@ -29,7 +23,7 @@ export const shareText = async (text) => {
   try {
     const result = await Share.share({
       message: text,
-      title: "דוח שכר",
+      title: t("דוח שכר"),
     });
     return result;
   } catch (error) {
@@ -58,7 +52,7 @@ export const backupData = async (data) => {
       await Sharing.shareAsync(path, {
         mimeType: "application/json",
         UTI: "public.json",
-        dialogTitle: "שמור גיבוי",
+        dialogTitle: t("שמור גיבוי"),
       });
       await AsyncStorage.setItem(LAST_BACKUP_KEY, String(Date.now()));
       return true;
@@ -86,7 +80,7 @@ export const exportMonthToExcel = async ({ shifts, stats, monthKey, title, jobNa
   await Sharing.shareAsync(path, {
     mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     UTI: "org.openxmlformats.spreadsheetml.sheet",
-    dialogTitle: "ייצוא לאקסל",
+    dialogTitle: t("ייצוא לאקסל"),
   });
   return path;
 };

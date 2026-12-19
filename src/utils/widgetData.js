@@ -29,6 +29,7 @@
  *               The links open the app, which runs them like the app icon's
  *               quick actions (src/hooks/useShiftShortcuts.js).
  */
+import { t } from "../i18n";
 import { getJobs, getJobConfig, calculateShiftEarned } from "./jobs.js";
 import { getFilteredShiftsForMonth, formatDateLocal, HEBREW_MONTHS } from "./shiftFilters.js";
 import { getSalaryMonthOf } from "./salaryCycle.js";
@@ -146,7 +147,7 @@ export function buildWidgetSnapshot(
   let monthHours = 0;
   let forecastNet = 0;
   let weekHours = 0;
-  let monthLabel = HEBREW_MONTHS[now.getMonth()];
+  let monthLabel = t(HEBREW_MONTHS[now.getMonth()]);
   const perJob = [];
 
   jobs.forEach((job) => {
@@ -165,7 +166,7 @@ export function buildWidgetSnapshot(
     monthHours += m.hours;
     forecastNet += m.forecast;
     weekHours += weekHoursOf(shiftsMap, now);
-    if (job.id === activeId) monthLabel = HEBREW_MONTHS[m.month];
+    if (job.id === activeId) monthLabel = t(HEBREW_MONTHS[m.month]);
     perJob.push({
       name: job.name || "",
       net: Math.round(m.net),
@@ -218,7 +219,7 @@ export function buildWidgetSnapshot(
     clockJobId,
   }).map((item) => ({
     // Short labels: "התחל · מסעדה" fits the widget better.
-    title: item.title.replace("משמרת · ", "· "),
+    title: item.title.replace(t("משמרת · "), "· "),
     url: shortcutUrl(APP_SCHEME, item),
   }));
 

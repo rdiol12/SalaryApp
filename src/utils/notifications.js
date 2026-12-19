@@ -4,6 +4,7 @@
  */
 import { Platform, Linking } from "react-native";
 import * as Notifications from "expo-notifications";
+import { t } from "../i18n";
 
 let handlerSet = false;
 const setHandler = () => {
@@ -26,7 +27,7 @@ export async function ensureNotificationPermission() {
     setHandler();
     if (Platform.OS === "android") {
       await Notifications.setNotificationChannelAsync("default", {
-        name: "התראות",
+        name: t("התראות"),
         importance: Notifications.AndroidImportance.HIGH,
       });
     }

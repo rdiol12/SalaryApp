@@ -13,6 +13,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import ScriptFrame from "./ScriptFrame";
 import { SCRIPT_TIMEOUT_MS } from "./runtime.js";
+import { t as tr } from "../../i18n";
 
 const STORAGE_KEY = "script_storage";
 const ScriptHostContext = createContext(null);
@@ -62,7 +63,7 @@ export function ScriptHostProvider({ children }) {
         const text = JSON.stringify({ id, code: String(code || ""), data, storage: store });
         const timer = setTimeout(() => {
           pending.current.delete(id);
-          resolve({ id, ok: false, error: `הסקריפט רץ יותר מ-${SCRIPT_TIMEOUT_MS / 1000} שניות ונעצר` });
+          resolve({ id, ok: false, error: tr("הסקריפט רץ יותר מ-{0} שניות ונעצר", SCRIPT_TIMEOUT_MS / 1000) });
           // Reload the sandbox: the only way to stop a script that never ends.
           ready.current = false;
           setGeneration((g) => g + 1);

@@ -77,6 +77,7 @@ import { buildDataContext } from "./src/engine/dataContext.js";
 import { createActionRunner } from "./src/engine/actions.js";
 import { EngineContext, PageView } from "./src/engine/Renderer.js";
 import LayoutEditor from "./src/engine/LayoutEditor.js";
+import { t as tr, setLanguage, detectLanguage } from "./src/i18n";
 import { ScriptHostProvider } from "./src/engine/scripts/ScriptHost.js";
 
 /** Time in the background after which the app lock asks again. */
@@ -127,11 +128,17 @@ export default function App() {
   const themeMode = fullConfig.themeMode || "system";
   const themeName = resolveThemeName(themeMode, systemScheme);
   setThemeName(themeName);
+  // Language works the same way: set before any child draws, and the tree is
+  // re-mounted (key below) so every screen redraws in it.
+  // A new user who has not picked one yet gets the phone's language.
+  const [onboardingDone, setOnboardingDone] = useState(null); // null = loading
+  const language = fullConfig.language
+    ? fullConfig.language === "en" ? "en" : "he"
+    : onboardingDone === false ? detectLanguage() : "he";
+  setLanguage(language);
   useEffect(() => {
     applyNativeColorScheme(themeMode);
   }, [themeMode]);
-
-  const [onboardingDone, setOnboardingDone] = useState(null); // null = loading
 
   useEffect(() => {
     AsyncStorage.getItem("onboarding_done").then((val) => {
@@ -226,12 +233,12 @@ export default function App() {
     }
     const canMerge = isTimedShift(existing.type) && isTimedShift(data.type);
     const choice = await askChoice(
-      "כבר יש משמרת ביום הזה",
+      tr("כבר יש משמרת ביום הזה"),
       `${date}: ${existing.type}${existing.startTime ? ` ${existing.startTime}-${existing.endTime}` : ""}`,
       [
-        { key: "cancel", text: "ביטול", style: "cancel" },
-        ...(canMerge ? [{ key: "merge", text: "הוסף את השעות ליום" }] : []),
-        { key: "replace", text: "החלף את הקיימת", style: "destructive" },
+        { key: "cancel", text: tr("ביטול"), style: "cancel" },
+        ...(canMerge ? [{ key: "merge", text: tr("הוסף את השעות ליום") }] : []),
+        { key: "replace", text: tr("החלף את הקיימת"), style: "destructive" },
       ],
     );
     if (choice === "cancel") return;
@@ -260,16 +267,16 @@ export default function App() {
     if (!data.color || data.color === previousColor) return;
     const hasHours = isTimedShift(data.type) && data.startTime && data.endTime;
     const choice = await askChoice(
-      "להחיל את הצבע על משמרות קיימות?",
+      tr("להחיל את הצבע על משמרות קיימות?"),
       label
-        ? `הצבע "${label}" נשמר. לצבוע בו גם משמרות שכבר באפליקציה?`
-        : "הצבע נשמר. לצבוע בו גם משמרות שכבר באפליקציה?",
+        ? tr("הצבע \"{0}\" נשמר. לצבוע בו גם משמרות שכבר באפליקציה?", label)
+        : tr("הצבע נשמר. לצבוע בו גם משמרות שכבר באפליקציה?"),
       [
-        { key: "one", text: "רק המשמרת הזו", style: "cancel" },
+        { key: "one", text: tr("רק המשמרת הזו"), style: "cancel" },
         ...(hasHours
-          ? [{ key: "hours", text: `כל המשמרות ${data.startTime}-${data.endTime}` }]
+          ? [{ key: "hours", text: tr("כל המשמרות {0}-{1}", data.startTime, data.endTime) }]
           : []),
-        { key: "all", text: "כל המשמרות באפליקציה" },
+        { key: "all", text: tr("כל המשמרות באפליקציה") },
       ],
     );
     if (choice === "hours") recolorShifts(data.color, sameHours(data));
@@ -298,7 +305,7 @@ export default function App() {
 
   const runBackup = () =>
     backupData(backupPayload()).catch(() =>
-      Alert.alert("שגיאה", "הגיבוי נכשל"),
+      Alert.alert(tr("שגיאה"), tr("הגיבוי נכשל")),
     );
 
   useNotificationPermissionAtLaunch({ ready: onboardingDone === true });
@@ -350,16 +357,16 @@ export default function App() {
     if (existing) {
       const canMerge = isTimedShift(existing.type);
       const choice = await askChoice(
-        "כבר יש משמרת ביום הזה",
-        `${clockData.date}: ${existing.type}${existing.startTime ? ` ${existing.startTime}-${existing.endTime}` : ""}\nהמשמרת שנמדדה: ${clocked.startTime}-${clocked.endTime}`,
+        tr("כבר יש משמרת ביום הזה"),
+        tr("{0}: {1}{2}\nהמשמרת שנמדדה: {3}-{4}", clockData.date, existing.type, existing.startTime ? ` ${existing.startTime}-${existing.endTime}` : "", clocked.startTime, clocked.endTime),
         canMerge
           ? [
-              { key: "merge", text: "הוסף את השעות ליום" },
-              { key: "replace", text: "החלף את הקיימת", style: "destructive" },
+              { key: "merge", text: tr("הוסף את השעות ליום") },
+              { key: "replace", text: tr("החלף את הקיימת"), style: "destructive" },
             ]
           : [
-              { key: "keep", text: `השאר ${existing.type}` },
-              { key: "replace", text: "שמור את המשמרת במקום", style: "destructive" },
+              { key: "keep", text: tr("השאר {0}", existing.type) },
+              { key: "replace", text: tr("שמור את המשמרת במקום"), style: "destructive" },
             ],
       );
       if (choice === "keep") return;
@@ -371,11 +378,11 @@ export default function App() {
     }
     if (Number(clocked.totalHours) > LONG_SHIFT_HOURS) {
       const fix = await askChoice(
-        "משמרת ארוכה מאוד",
-        `המשמרת נמשכה ${Number(clocked.totalHours).toFixed(1)} שעות (${clocked.startTime}-${clocked.endTime}). אולי שכחת לסיים אותה בזמן?`,
+        tr("משמרת ארוכה מאוד"),
+        tr("המשמרת נמשכה {0} שעות ({1}-{2}). אולי שכחת לסיים אותה בזמן?", Number(clocked.totalHours).toFixed(1), clocked.startTime, clocked.endTime),
         [
-          { key: "ok", text: "זה נכון" },
-          { key: "fix", text: "תקן שעות" },
+          { key: "ok", text: tr("זה נכון") },
+          { key: "fix", text: tr("תקן שעות") },
         ],
       );
       if (fix === "fix") openEditModal(clockData.date, toSave);
@@ -527,9 +534,11 @@ export default function App() {
   // Show onboarding on first launch
   if (onboardingDone === false) {
     return (
-      <SafeAreaProvider key={themeName}>
+      <SafeAreaProvider key={themeName + language}>
         <StatusBar style={T.statusBar} />
         <OnboardingScreen
+          language={language}
+          onLanguageChange={(lang) => saveFullConfig({ ...fullConfig, language: lang })}
           onComplete={handleOnboardingComplete}
           onRestore={(data) => {
             // preview only — actual restore happens in handleOnboardingComplete
@@ -611,6 +620,9 @@ export default function App() {
                 // Applied and stored as soon as it is picked, not on save.
                 saveFullConfig({ ...fullConfig, themeMode: mode })
               }
+              onLanguageChange={(lang) =>
+                saveFullConfig({ ...fullConfig, language: lang })
+              }
               onSaveConfig={(newC) => {
                 handleSaveFullConfig(newC);
                 setModals((prev) => ({ ...prev, settings: false }));
@@ -671,14 +683,14 @@ export default function App() {
                     displayDate.getMonth(),
                     displayDate.getFullYear(),
                   );
-                  let msg = `*דוח שכר ל-${config.userName}* - ${monthLabel}${config.hasMultipleJobs ? ` (${config.jobName})` : ""}\n\n`;
+                  let msg = tr("*דוח שכר ל-{0}* - {1}{2}\n\n", config.userName, monthLabel, config.hasMultipleJobs ? ` (${config.jobName})` : "");
                   monthShifts.forEach((s) => {
-                    msg += `• ${s.date}: ${s.type} (${s.totalHours} שעות)\n`;
+                    msg += tr("• {0}: {1} ({2} שעות)\n", s.date, s.type, s.totalHours);
                   });
-                  msg += `\n*סיכום:*\nברוטו: ₪${Math.round(stats.gross).toLocaleString()}\nנטו משוער: *₪${Math.round(stats.net).toLocaleString()}*`;
+                  msg += tr("\n*סיכום:*\nברוטו: ₪{0}\nנטו משוער: *₪{1}*", Math.round(stats.gross).toLocaleString(), Math.round(stats.net).toLocaleString());
                   Linking.openURL(
                     `whatsapp://send?text=${encodeURIComponent(msg)}`,
-                  ).catch(() => Alert.alert("שגיאה", "ודא ש-WhatsApp מותקן"));
+                  ).catch(() => Alert.alert(tr("שגיאה"), tr("ודא ש-WhatsApp מותקן")));
                 } else if (type === "backup") {
                   runBackup();
                 } else if (type === "reset") {
@@ -690,30 +702,30 @@ export default function App() {
                     displayDate.getFullYear(),
                   );
                   if (!monthDates.length) {
-                    Alert.alert("איפוס החודש", `אין משמרות ב${monthLabel}.`);
+                    Alert.alert(tr("איפוס החודש"), tr("אין משמרות ב{0}.", monthLabel));
                     return;
                   }
                   Alert.alert(
-                    "איפוס החודש",
-                    `למחוק את ${monthDates.length} המשמרות של ${monthLabel}${config.hasMultipleJobs ? ` ב${config.jobName}` : ""}? חודשים אחרים לא ישתנו. אי אפשר לבטל את המחיקה.`,
+                    tr("איפוס החודש"),
+                    tr("למחוק את {0} המשמרות של {1}{2}? חודשים אחרים לא ישתנו. אי אפשר לבטל את המחיקה.", monthDates.length, monthLabel, config.hasMultipleJobs ? tr(" ב{0}", config.jobName) : ""),
                     [
-                      { text: "ביטול", style: "cancel" },
+                      { text: tr("ביטול"), style: "cancel" },
                       {
-                        text: "גבה ואז מחק",
+                        text: tr("גבה ואז מחק"),
                         onPress: async () => {
                           let saved = false;
                           try {
                             saved = await backupData(backupPayload());
                           } catch {}
                           if (!saved) {
-                            Alert.alert("שגיאה", "הגיבוי נכשל, לא נמחק דבר");
+                            Alert.alert(tr("שגיאה"), tr("הגיבוי נכשל, לא נמחק דבר"));
                             return;
                           }
                           deleteShifts(monthDates);
                         },
                       },
                       {
-                        text: "מחק",
+                        text: tr("מחק"),
                         style: "destructive",
                         onPress: () => deleteShifts(monthDates),
                       },

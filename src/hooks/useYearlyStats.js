@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { t } from "../i18n";
 import { parseDateLocal, HEBREW_MONTHS } from "../utils/shiftFilters.js";
 import { calculateNetSalary } from "../utils/calculations.js";
 import { getSalaryMonthOf } from "../utils/salaryCycle.js";
@@ -44,7 +45,7 @@ export default function useYearlyStats(
         return {
           month: idx,
           year: selectedYear,
-          label: HEBREW_MONTHS[idx],
+          label: t(HEBREW_MONTHS[idx]),
           net: 0,
           gross: 0,
           hours: 0,
@@ -66,7 +67,7 @@ export default function useYearlyStats(
       const summary = {
         month: idx,
         year: selectedYear,
-        label: HEBREW_MONTHS[idx],
+        label: t(HEBREW_MONTHS[idx]),
         net: stats.net,
         gross: stats.gross,
         hours: parseFloat(stats.totalHours),

@@ -3,11 +3,12 @@ import {
   View,
   StyleSheet,
   TextInput,
-  Text,
   TouchableOpacity,
 } from "react-native";
+import Text from "../../i18n/Text";
 import { darkTheme as T, themedStyles } from "../../constants/theme.js";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "../../i18n/Ionicons";
+import { t as tr } from "../../i18n";
 
 const Section = ({ title, icon, helper, children }) => (
   <View style={styles.section}>
@@ -68,14 +69,14 @@ export default function SettingsOvertime({ config, onChange, errors }) {
 
   return (
     <Section
-      title="שעות נוספות"
+      title={tr("שעות נוספות")}
       icon="trending-up-outline"
-      helper="הגדר לפי טווחי שעות"
+      helper={tr("הגדר לפי טווחי שעות")}
     >
       {tiers.map((t, idx) => (
         <View key={`tier-${idx}`} style={styles.tierRow}>
           <View style={styles.tierCol}>
-            <Text style={styles.tierLabel}>מ-</Text>
+            <Text style={styles.tierLabel}>{tr("מ-")}</Text>
             <TextInput
               style={[
                 styles.tierInput,
@@ -89,7 +90,7 @@ export default function SettingsOvertime({ config, onChange, errors }) {
             />
           </View>
           <View style={styles.tierCol}>
-            <Text style={styles.tierLabel}>עד</Text>
+            <Text style={styles.tierLabel}>{tr("עד")}</Text>
             <TextInput
               style={[
                 styles.tierInput,
@@ -137,7 +138,7 @@ export default function SettingsOvertime({ config, onChange, errors }) {
         </View>
       ))}
       <Text style={styles.sectionHelper}>
-        לדוגמה: 0–8 = 100%, 8–10 = 125%, 10–12 = 140%
+        {tr("לדוגמה: 0–8 = 100%, 8–10 = 125%, 10–12 = 140%")}
       </Text>
       <TouchableOpacity
         style={styles.addTierBtn}
@@ -145,7 +146,7 @@ export default function SettingsOvertime({ config, onChange, errors }) {
         activeOpacity={0.7}
       >
         <Ionicons name="add" size={16} color={T.accent} />
-        <Text style={styles.addTierText}>הוסף טווח</Text>
+        <Text style={styles.addTierText}>{tr("הוסף טווח")}</Text>
       </TouchableOpacity>
     </Section>
   );

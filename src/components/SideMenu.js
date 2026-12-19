@@ -1,17 +1,18 @@
 import React from "react";
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   Modal,
   SafeAreaView,
   Linking,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Text from "../i18n/Text";
+import Ionicons from "../i18n/Ionicons";
 import { calculateNetSalary } from "../utils/calculations.js";
 import { darkTheme as T, themedStyles } from "../constants/theme.js";
 import { backupData } from "../utils/exportUtils.js";
+import { t } from "../i18n";
 
 export default function SideMenu({
   visible,
@@ -30,17 +31,17 @@ export default function SideMenu({
   const isReached = hasGoal && progress >= 1;
 
   const shareToWhatsApp = () => {
-    let msg = `*דוח שכר ל-${config.userName}*\n\n`;
+    let msg = t("*דוח שכר ל-{0}*\n\n", config.userName);
     Object.keys(shifts)
       .sort()
       .forEach((date) => {
         const s = shifts[date];
-        msg += `• ${date}: ${s.type} (${s.totalHours} שעות)\n`;
+        msg += t("• {0}: {1} ({2} שעות)\n", date, s.type, s.totalHours);
       });
-    msg += `\n*סיכום:*\nברוטו: ₪${Math.round(stats.gross).toLocaleString()}\nנטו משוער: *₪${Math.round(stats.net).toLocaleString()}*`;
+    msg += t("\n*סיכום:*\nברוטו: ₪{0}\nנטו משוער: *₪{1}*", Math.round(stats.gross).toLocaleString(), Math.round(stats.net).toLocaleString());
 
     Linking.openURL(`whatsapp://send?text=${encodeURIComponent(msg)}`).catch(
-      () => alert("ודא ש-WhatsApp מותקן"),
+      () => alert(t("ודא ש-WhatsApp מותקן")),
     );
   };
 
@@ -72,7 +73,7 @@ export default function SideMenu({
 
           <View style={styles.progressArea}>
             <View style={styles.goalRow}>
-              <Text style={styles.goalLabel}>יעד נטו</Text>
+              <Text style={styles.goalLabel}>{t("יעד נטו")}</Text>
               <Text
                 style={[
                   styles.goalPercent,
@@ -96,29 +97,29 @@ export default function SideMenu({
             <Text style={styles.goalAmount}>
               {hasGoal
                 ? `₪${Math.round(stats.net).toLocaleString()} / ₪${goal.toLocaleString()}`
-                : "לא הוגדר יעד"}
+                : t("לא הוגדר יעד")}
             </Text>
           </View>
 
           <View style={styles.menuItems}>
             <MenuItem
               icon="settings-outline"
-              label="הגדרות פרופיל"
+              label={t("הגדרות פרופיל")}
               onPress={onOpenSettings}
             />
             <MenuItem
               icon="bar-chart-outline"
-              label="סטטיסטיקה וגרפים"
+              label={t("סטטיסטיקה וגרפים")}
               onPress={onOpenStats}
             />
             <MenuItem
               icon="document-text-outline"
-              label="השוואת תלוש שכר"
+              label={t("השוואת תלוש שכר")}
               onPress={onOpenPayslip}
             />
             <MenuItem
               icon="logo-whatsapp"
-              label="שלח דוח ב-WhatsApp"
+              label={t("שלח דוח ב-WhatsApp")}
               onPress={shareToWhatsApp}
               color={T.green}
             />
@@ -129,7 +130,7 @@ export default function SideMenu({
             onPress={onReset}
             activeOpacity={0.6}
           >
-            <Text style={styles.resetText}>איפוס נתוני חודש</Text>
+            <Text style={styles.resetText}>{t("איפוס נתוני חודש")}</Text>
             <Ionicons name="trash-outline" size={18} color={T.red} />
           </TouchableOpacity>
         </SafeAreaView>

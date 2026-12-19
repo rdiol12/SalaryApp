@@ -10,6 +10,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { darkTheme as T } from "../../constants/theme.js";
 
 /**
  * A bottom sheet that follows the finger and closes in one smooth motion.
@@ -25,7 +26,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
  *    the top, pulling down anywhere on the content drags the sheet too (as
  *    the native sheet did); otherwise the content scrolls.
  */
-export default function SwipeSheet({ visible, onClose, children, backgroundColor = "#fff" }) {
+export default function SwipeSheet({ visible, onClose, children, backgroundColor = T.cardBg }) {
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const translateY = useRef(new Animated.Value(height)).current;

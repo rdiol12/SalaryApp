@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { calculateNetSalary } from "../utils/calculations.js";
-import { darkTheme as T } from "../constants/theme.js";
+import { darkTheme as T, themedStyles } from "../constants/theme.js";
 import { backupData } from "../utils/exportUtils.js";
 
 export default function SideMenu({
@@ -138,7 +138,7 @@ export default function SideMenu({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   overlay: {
     flex: 1,
     backgroundColor: T.overlay,
@@ -253,4 +253,4 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "600",
   },
-});
+}));

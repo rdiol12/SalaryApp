@@ -1,6 +1,6 @@
 import React from "react";
 import { View, Text, StyleSheet } from "react-native";
-import { darkTheme as T } from "../constants/theme.js";
+import { darkTheme as T, themedStyles } from "../constants/theme.js";
 
 export default function GoalProgressBar({
   current,
@@ -40,7 +40,7 @@ export default function GoalProgressBar({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   container: {
     marginVertical: 16,
   },
@@ -83,4 +83,4 @@ const styles = StyleSheet.create({
     color: T.textMuted,
     fontSize: 12,
   },
-});
+}));

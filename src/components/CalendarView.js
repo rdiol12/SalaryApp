@@ -14,7 +14,7 @@ import { BlurView } from "expo-blur";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { darkTheme as T } from "../constants/theme.js";
+import { darkTheme as T, themedStyles } from "../constants/theme.js";
 import { formatDateLocal } from "../utils/shiftFilters.js";
 import { isDateInSalaryMonth } from "../utils/salaryCycle.js";
 import { getOvertimeTiers, getTypeColor } from "../utils/overtimeUtils.js";
@@ -247,7 +247,7 @@ export default function CalendarView({
 }
 
 const LegendItem = ({ color, label }) => (
-  <BlurView intensity={T.glassIntensity} tint="light" style={styles.legendItem}>
+  <BlurView intensity={T.glassIntensity} tint={T.isDark ? "dark" : "light"} style={styles.legendItem}>
     <View
       style={[
         styles.dot,
@@ -263,7 +263,7 @@ const LegendItem = ({ color, label }) => (
   </BlurView>
 );
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   container: {
     flex: 1,
   },
@@ -296,12 +296,12 @@ const styles = StyleSheet.create({
     flexDirection: "row-reverse",
     alignItems: "center",
     gap: 6,
-    backgroundColor: "rgba(255,255,255,0.6)",
+    backgroundColor: T.glassBg,
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.8)",
+    borderColor: T.glassBorder,
     overflow: "hidden",
   },
   dot: {
@@ -379,4 +379,4 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     marginTop: 2,
   },
-});
+}));

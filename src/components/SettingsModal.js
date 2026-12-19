@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import { BottomSheetModal, BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import { Ionicons } from "@expo/vector-icons";
-import { darkTheme as T } from "../constants/theme.js";
+import { darkTheme as T, themedStyles } from "../constants/theme.js";
 import { calculateNetSalary } from "../utils/calculations.js";
 import { getFilteredShiftsForMonth } from "../utils/shiftFilters.js";
 import {
@@ -577,7 +577,7 @@ const GroupLabel = ({ title }) => (
 
 // --- Styles ---
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   sheetBackground: { backgroundColor: T.bg },
   sheetHandle: { backgroundColor: T.textMuted },
   container: { flex: 1 },
@@ -772,4 +772,4 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   addPresetText: { color: T.accent, fontSize: 13, fontWeight: "700" },
-});
+}));

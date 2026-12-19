@@ -9,6 +9,7 @@ import {
   View,
   ActivityIndicator,
   AppState,
+  useColorScheme,
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { BottomSheetModalProvider } from "@gorhom/bottom-sheet";
@@ -52,7 +53,13 @@ import {
   LONG_SHIFT_HOURS,
 } from "./src/utils/shiftUtils.js";
 import { monthKeyOf } from "./src/utils/bonuses.js";
-import { darkTheme as T } from "./src/constants/theme.js";
+import {
+  darkTheme as T,
+  themedStyles,
+  resolveThemeName,
+  setThemeName,
+  applyNativeColorScheme,
+} from "./src/constants/theme.js";
 import { calculateNetSalary } from "./src/utils/calculations.js";
 import { backupData } from "./src/utils/exportUtils.js";
 import {
@@ -111,6 +118,17 @@ export default function App() {
     removeJobShifts,
     recolorShifts,
   } = useShifts(config, fullConfig);
+
+  // Light / dark colors: the user's choice, or the phone's for "system".
+  // The palette is switched here, before any child draws, and the app tree
+  // below is keyed by it so every screen redraws with the new colors.
+  const systemScheme = useColorScheme();
+  const themeMode = fullConfig.themeMode || "system";
+  const themeName = resolveThemeName(themeMode, systemScheme);
+  setThemeName(themeName);
+  useEffect(() => {
+    applyNativeColorScheme(themeMode);
+  }, [themeMode]);
 
   const [onboardingDone, setOnboardingDone] = useState(null); // null = loading
 
@@ -420,7 +438,7 @@ export default function App() {
   // Show loading spinner while checking AsyncStorage
   if (onboardingDone === null || !settingsLoaded) {
     return (
-      <View style={{ flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "#fff" }}>
+      <View style={{ flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: T.bg }}>
         <ActivityIndicator size="large" color={T.accent} />
       </View>
     );
@@ -429,7 +447,8 @@ export default function App() {
   // Show onboarding on first launch
   if (onboardingDone === false) {
     return (
-      <SafeAreaProvider>
+      <SafeAreaProvider key={themeName}>
+        <StatusBar style={T.statusBar} />
         <OnboardingScreen
           onComplete={handleOnboardingComplete}
           onRestore={(data) => {
@@ -442,12 +461,12 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <GestureHandlerRootView style={styles.root}>
+      <GestureHandlerRootView key={themeName} style={styles.root}>
         <BottomSheetModalProvider>
           {/* Not flattened away (Android), so the floating tab bar's zIndex
               stays inside this view and the bottom sheets draw above it. */}
           <SafeAreaView style={styles.container} collapsable={false}>
-            <StatusBar style="light" />
+            <StatusBar style={T.statusBar} />
 
             <Header
               viewMode={viewMode}
@@ -699,7 +718,7 @@ export default function App() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   root: {
     flex: 1,
   },
@@ -710,4 +729,4 @@ const styles = StyleSheet.create({
   mainArea: {
     flex: 1,
   },
-});
+}));

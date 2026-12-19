@@ -4,7 +4,7 @@ import * as Haptics from "expo-haptics";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { BlurView } from "expo-blur";
-import { darkTheme as T } from "../constants/theme.js";
+import { darkTheme as T, themedStyles } from "../constants/theme.js";
 
 export default function Header({ viewMode, setViewMode, onOpenMenu }) {
   const getTitle = () => {
@@ -27,7 +27,7 @@ export default function Header({ viewMode, setViewMode, onOpenMenu }) {
     <View style={styles.safeArea}>
       <BlurView
         intensity={T.glassIntensity}
-        tint="light"
+        tint={T.isDark ? "dark" : "light"}
         style={styles.blurContainer}
       >
         <LinearGradient
@@ -55,14 +55,14 @@ export default function Header({ viewMode, setViewMode, onOpenMenu }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   safeArea: {
     backgroundColor: T.bg,
   },
   blurContainer: {
     overflow: "hidden",
     borderBottomWidth: 1,
-    borderBottomColor: "rgba(0,0,0,0.05)",
+    borderBottomColor: T.tintStrong,
   },
   topRow: {
     flexDirection: "row",
@@ -84,4 +84,4 @@ const styles = StyleSheet.create({
     width: 32,
     alignItems: "center",
   },
-});
+}));

@@ -8,7 +8,7 @@ import Animated, {
 import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
-import { darkTheme as T } from "../../constants/theme.js";
+import { darkTheme as T, themedStyles } from "../../constants/theme.js";
 import { computeTieredBreakdown } from "../../utils/overtimeUtils.js";
 import { getHourlyRate, isGlobalWorker } from "../../utils/employment.js";
 import {
@@ -98,7 +98,7 @@ export default function ShiftDetailCard({
         entering={FadeInDown.duration(250)}
         style={styles.container}
       >
-        <LinearGradient colors={["#ffffff", "#f1f3f5"]} style={styles.card}>
+        <LinearGradient colors={[T.cardBg, T.cardBgElevated]} style={styles.card}>
           <View style={styles.header}>
             <View style={styles.headerRight}>
               <View style={styles.iconCircle}>
@@ -240,7 +240,7 @@ const DetailItem = ({ label, value, icon, color }) => (
   </View>
 );
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   container: {
     marginTop: 16,
     ...T.shadows.md,
@@ -291,7 +291,7 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 10,
-    backgroundColor: "rgba(0,0,0,0.03)",
+    backgroundColor: T.tint,
     justifyContent: "center",
     alignItems: "center",
   },
@@ -302,7 +302,7 @@ const styles = StyleSheet.create({
     flexDirection: "row-reverse",
     justifyContent: "space-between",
     alignItems: "center",
-    backgroundColor: "rgba(0,0,0,0.02)",
+    backgroundColor: T.tint,
     padding: 14,
     borderRadius: T.radiusMd,
     marginBottom: 16,
@@ -325,7 +325,7 @@ const styles = StyleSheet.create({
   verticalDivider: {
     width: 1,
     height: 30,
-    backgroundColor: "rgba(0,0,0,0.05)",
+    backgroundColor: T.tintStrong,
   },
   timeRangeBox: {
     flex: 1,
@@ -380,11 +380,11 @@ const styles = StyleSheet.create({
     flexDirection: "row-reverse",
     alignItems: "center",
     gap: 8,
-    backgroundColor: "rgba(255,255,255,0.5)",
+    backgroundColor: T.glassBg,
     padding: 8,
     borderRadius: T.radiusSm,
     borderWidth: 1,
-    borderColor: "rgba(0,0,0,0.03)",
+    borderColor: T.tint,
   },
   detailIcon: {
     width: 28,
@@ -409,7 +409,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: "rgba(0,0,0,0.05)",
+    borderTopColor: T.tintStrong,
   },
   sectionTitle: {
     color: T.textSecondary,
@@ -445,7 +445,7 @@ const styles = StyleSheet.create({
   notesSection: {
     marginTop: 12,
     padding: 10,
-    backgroundColor: "rgba(0,0,0,0.02)",
+    backgroundColor: T.tint,
     borderRadius: T.radiusSm,
   },
   notesLabel: {
@@ -486,4 +486,4 @@ const styles = StyleSheet.create({
     marginTop: 4,
     fontWeight: "700",
   },
-});
+}));

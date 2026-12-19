@@ -1,13 +1,19 @@
 import React from "react";
 import { View, Text, StyleSheet, Switch, TouchableOpacity } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { darkTheme as T } from "../../constants/theme.js";
+import { darkTheme as T, themedStyles } from "../../constants/theme.js";
 
 const MODULES = [
   { key: "calendar", label: "לוח שנה", icon: "calendar-outline" },
   { key: "list", label: "רשימת משמרות", icon: "list-outline" },
   { key: "stats", label: "סטטיסטיקות חודשיות", icon: "bar-chart-outline" },
   { key: "yearly", label: "סטטיסטיקות שנתיות", icon: "trophy-outline" },
+];
+
+const THEMES = [
+  { key: "system", label: "לפי הטלפון", icon: "phone-portrait-outline" },
+  { key: "light", label: "בהיר", icon: "sunny-outline" },
+  { key: "dark", label: "כהה", icon: "moon-outline" },
 ];
 
 const VIEWS = [
@@ -20,6 +26,7 @@ const VIEWS = [
 export default function SettingsModules({ config, onChange }) {
   const enabledModules = config.enabledModules || {};
   const defaultView = config.defaultView || "calendar";
+  const themeMode = config.themeMode || "system";
 
   const toggleModule = (key) => {
     // Must keep at least one module enabled
@@ -38,6 +45,40 @@ export default function SettingsModules({ config, onChange }) {
 
   return (
     <View>
+      {/* Color theme: light, dark or the phone's setting */}
+      <View style={styles.section}>
+        <Text style={styles.groupTitle}>ערכת צבעים</Text>
+        <View style={styles.themeRow}>
+          {THEMES.map((t) => {
+            const active = themeMode === t.key;
+            return (
+              <TouchableOpacity
+                key={t.key}
+                style={[styles.themeOption, active && styles.themeOptionActive]}
+                onPress={() => onChange("themeMode", t.key)}
+                activeOpacity={0.7}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: active }}
+              >
+                <Ionicons
+                  name={t.icon}
+                  size={20}
+                  color={active ? T.accent : T.textSecondary}
+                />
+                <Text
+                  style={[styles.themeLabel, active && styles.viewLabelActive]}
+                >
+                  {t.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+        <Text style={styles.hint}>
+          "לפי הטלפון" עובר לכהה כשהטלפון במצב כהה. השינוי חל אחרי שמירה.
+        </Text>
+      </View>
+
       {/* Default start view */}
       <View style={styles.section}>
         <Text style={styles.groupTitle}>מסך פתיחה</Text>
@@ -124,7 +165,7 @@ export default function SettingsModules({ config, onChange }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   section: { marginBottom: 8 },
   groupTitle: {
     color: T.textMuted,
@@ -142,6 +183,25 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   divider: { height: 1, backgroundColor: T.divider, marginRight: 12 },
+
+  // Color theme
+  themeRow: { flexDirection: "row-reverse", gap: 8 },
+  themeOption: {
+    flex: 1,
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 12,
+    backgroundColor: T.cardBg,
+    borderRadius: T.radiusMd,
+    borderWidth: 1,
+    borderColor: T.border,
+  },
+  themeOptionActive: {
+    borderColor: T.accent,
+    borderWidth: 2,
+    backgroundColor: T.accentLight,
+  },
+  themeLabel: { color: T.text, fontSize: 13 },
 
   // Default view selector
   viewRow: {
@@ -189,4 +249,4 @@ const styles = StyleSheet.create({
     textAlign: "right",
     marginTop: 6,
   },
-});
+}));

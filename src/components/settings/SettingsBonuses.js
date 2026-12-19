@@ -1,7 +1,7 @@
 import React from "react";
 import { View, StyleSheet, Text, TextInput, TouchableOpacity } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { darkTheme as T } from "../../constants/theme.js";
+import { darkTheme as T, themedStyles } from "../../constants/theme.js";
 import { newBonus, monthKeyOf, monthKeyLabel } from "../../utils/bonuses.js";
 
 /**
@@ -104,7 +104,7 @@ export default function SettingsBonuses({ config, onChange, displayDate, error }
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   section: { marginBottom: 16 },
   sectionHeader: {
     flexDirection: "row-reverse",
@@ -177,4 +177,4 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   addText: { color: T.accent, fontSize: 13, fontWeight: "700" },
-});
+}));

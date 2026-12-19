@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
-import { darkTheme as T } from "../constants/theme.js";
+import { darkTheme as T, themedStyles } from "../constants/theme.js";
 
 const { width } = Dimensions.get("window");
 
@@ -116,7 +116,7 @@ export default function MonthYearPicker({ visible, value, onClose, onSelect }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   overlay: {
     flex: 1,
     justifyContent: "center",
@@ -126,7 +126,7 @@ const styles = StyleSheet.create({
   },
   content: {
     width: width * 0.85,
-    backgroundColor: "#fff",
+    backgroundColor: T.cardBg,
     borderRadius: 24,
     padding: 24,
     ...T.shadows.lg,
@@ -184,4 +184,4 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "700",
   },
-});
+}));

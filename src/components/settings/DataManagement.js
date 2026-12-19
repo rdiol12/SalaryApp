@@ -12,7 +12,7 @@ import {
   BackupError,
   LAST_BACKUP_KEY,
 } from "../../utils/backup.js";
-import { darkTheme as T } from "../../constants/theme.js";
+import { darkTheme as T, themedStyles } from "../../constants/theme.js";
 
 export default function DataManagement({ backupPayload, onRestore }) {
   const [lastBackupAt, setLastBackupAt] = useState(null);
@@ -114,7 +114,7 @@ export default function DataManagement({ backupPayload, onRestore }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   container: {
     padding: 16,
     borderTopWidth: 1,
@@ -167,4 +167,4 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginTop: 6,
   },
-});
+}));

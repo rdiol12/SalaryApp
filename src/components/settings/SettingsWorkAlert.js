@@ -1,7 +1,7 @@
 import React from "react";
 import { View, Text, StyleSheet, Switch, TouchableOpacity } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { darkTheme as T } from "../../constants/theme.js";
+import { darkTheme as T, themedStyles } from "../../constants/theme.js";
 import { getWorkAlertSettings } from "../../utils/workAlert.js";
 import { ensureNotificationPermission } from "../../utils/notifications.js";
 
@@ -120,7 +120,7 @@ export default function SettingsWorkAlert({ config, onChange }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   section: { marginBottom: 16 },
   header: {
     flexDirection: "row-reverse",
@@ -168,4 +168,4 @@ const styles = StyleSheet.create({
   chipActive: { backgroundColor: T.accent, borderColor: T.accent },
   chipText: { color: T.textSecondary, fontSize: 12, fontWeight: "600" },
   chipTextActive: { color: "#fff" },
-});
+}));

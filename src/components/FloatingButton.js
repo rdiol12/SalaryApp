@@ -3,7 +3,7 @@ import { TouchableOpacity, StyleSheet, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import { Ionicons } from "@expo/vector-icons";
-import { darkTheme as T } from "../constants/theme.js";
+import { darkTheme as T, themedStyles } from "../constants/theme.js";
 
 const TAB_BAR_HEIGHT = 68;
 
@@ -29,7 +29,7 @@ export default function FloatingButton({ isVisible, onPress }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   fab: {
     position: "absolute",
     alignSelf: "center",
@@ -43,4 +43,4 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: "rgba(255,255,255,0.4)",
   },
-});
+}));

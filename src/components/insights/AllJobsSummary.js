@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { View, Text, StyleSheet, TouchableOpacity, LayoutAnimation } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { darkTheme as T } from "../../constants/theme.js";
+import { darkTheme as T, themedStyles } from "../../constants/theme.js";
 import { calculateAllJobsSummary, getJobs, getJobConfig } from "../../utils/jobs.js";
 import { formatSalaryCycleRange } from "../../utils/salaryCycle.js";
 import { describeTaxMode } from "../../utils/calculations.js";
@@ -183,7 +183,7 @@ const Row = ({ label, value, negative, bold }) => (
   </View>
 );
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   section: {
     backgroundColor: T.cardBg,
     borderRadius: T.radiusLg,
@@ -254,4 +254,4 @@ const styles = StyleSheet.create({
     textAlign: "right",
     marginTop: 10,
   },
-});
+}));

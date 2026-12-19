@@ -2,7 +2,7 @@ import React from "react";
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from "react-native";
 import * as Haptics from "expo-haptics";
 import { Ionicons } from "@expo/vector-icons";
-import { darkTheme as T } from "../constants/theme.js";
+import { darkTheme as T, themedStyles } from "../constants/theme.js";
 
 /**
  * Row of job chips under the header. Shown only when the worker has more
@@ -78,7 +78,7 @@ export default function JobSwitcher({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   wrap: {
     backgroundColor: T.bg,
     borderBottomWidth: 1,
@@ -113,4 +113,4 @@ const styles = StyleSheet.create({
   chipTextActive: {
     color: "#fff",
   },
-});
+}));

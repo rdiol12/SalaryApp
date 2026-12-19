@@ -1,7 +1,7 @@
 import React, { useMemo } from "react";
 import { View, Text, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { darkTheme as T } from "../../constants/theme.js";
+import { darkTheme as T, themedStyles } from "../../constants/theme.js";
 import { HEBREW_MONTHS } from "../../utils/shiftFilters.js";
 import { estimateAnnualTaxRefund } from "../../utils/taxRefund.js";
 
@@ -95,7 +95,7 @@ const Row = ({ label, value, negative, bold }) => (
   </View>
 );
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   section: {
     backgroundColor: T.cardBg,
     borderRadius: T.radiusLg,
@@ -137,4 +137,4 @@ const styles = StyleSheet.create({
     marginTop: 10,
     lineHeight: 15,
   },
-});
+}));

@@ -15,7 +15,7 @@ import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { darkTheme as T } from "../constants/theme.js";
+import { darkTheme as T, themedStyles } from "../constants/theme.js";
 import { calculateNetSalary } from "../utils/calculations.js";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
@@ -135,13 +135,13 @@ export default function SideDrawer({
       >
         <BlurView
           intensity={95}
-          tint="light"
+          tint={T.isDark ? "dark" : "light"}
           style={StyleSheet.absoluteFill}
           pointerEvents="none"
         />
 
         <LinearGradient
-          colors={["rgba(255,255,255,0.7)", "rgba(255,255,255,0.4)"]}
+          colors={T.isDark ? [T.cardBg, T.cardBgElevated] : ["rgba(255,255,255,0.7)", "rgba(255,255,255,0.4)"]}
           style={styles.gradientOverlay}
         >
           <View style={styles.header}>
@@ -269,7 +269,7 @@ export default function SideDrawer({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   layer: {
     zIndex: 2000,
     elevation: 20,
@@ -288,7 +288,7 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: T.radiusXl,
     overflow: "hidden",
     borderRightWidth: 1,
-    borderRightColor: "rgba(255,255,255,0.8)",
+    borderRightColor: T.glassBorder,
   },
   gradientOverlay: {
     flex: 1,
@@ -325,11 +325,11 @@ const styles = StyleSheet.create({
   progressArea: {
     marginHorizontal: 16,
     marginBottom: 8,
-    backgroundColor: "rgba(255,255,255,0.5)",
+    backgroundColor: T.glassBg,
     borderRadius: T.radiusLg,
     padding: 16,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.8)",
+    borderColor: T.glassBorder,
   },
   goalRow: {
     flexDirection: "row-reverse",
@@ -347,7 +347,7 @@ const styles = StyleSheet.create({
   },
   track: {
     height: 10,
-    backgroundColor: "rgba(0,0,0,0.06)",
+    backgroundColor: T.tintStrong,
     borderRadius: 5,
     overflow: "hidden",
   },
@@ -402,14 +402,14 @@ const styles = StyleSheet.create({
   },
   divider: {
     height: 1,
-    backgroundColor: "rgba(0,0,0,0.05)",
+    backgroundColor: T.tintStrong,
     marginVertical: 18,
     marginHorizontal: 16,
   },
   footer: {
     padding: 24,
     borderTopWidth: 1,
-    borderTopColor: "rgba(0,0,0,0.05)",
+    borderTopColor: T.tintStrong,
     alignItems: "center",
   },
   footerText: {
@@ -417,4 +417,4 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: "600",
   },
-});
+}));

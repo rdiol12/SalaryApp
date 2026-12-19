@@ -2,7 +2,7 @@ import React from "react";
 import { View, Text, StyleSheet, Switch, Alert } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import * as LocalAuthentication from "expo-local-authentication";
-import { darkTheme as T } from "../../constants/theme.js";
+import { darkTheme as T, themedStyles } from "../../constants/theme.js";
 
 /**
  * Person-level setting: lock the app with Face ID (or the phone passcode)
@@ -62,7 +62,7 @@ export default function SettingsAppLock({ config, onChange }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   section: { marginBottom: 16 },
   header: {
     flexDirection: "row-reverse",
@@ -94,4 +94,4 @@ const styles = StyleSheet.create({
   },
   block: { paddingVertical: 12, paddingHorizontal: 14 },
   label: { color: T.text, fontSize: 14, textAlign: "right" },
-});
+}));

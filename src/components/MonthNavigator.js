@@ -9,7 +9,7 @@ import {
 import MonthYearPicker from "./MonthYearPicker.js";
 import * as Haptics from "expo-haptics";
 import { Ionicons } from "@expo/vector-icons";
-import { darkTheme as T } from "../constants/theme.js";
+import { darkTheme as T, themedStyles } from "../constants/theme.js";
 import { formatMonthLabel } from "../utils/shiftFilters.js";
 
 export default function MonthNavigator({ displayDate, onChangeMonth }) {
@@ -90,7 +90,7 @@ export default function MonthNavigator({ displayDate, onChangeMonth }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   container: {
     flexDirection: "row-reverse",
     alignItems: "center",
@@ -100,10 +100,10 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     marginTop: 12,
     marginBottom: 8,
-    backgroundColor: "#fff",
+    backgroundColor: T.cardBg,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: "rgba(0,0,0,0.03)",
+    borderColor: T.tint,
     ...T.shadows.sm,
   },
   arrowBtn: {
@@ -130,4 +130,4 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     marginTop: 2,
   },
-});
+}));

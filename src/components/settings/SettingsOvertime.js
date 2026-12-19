@@ -6,7 +6,7 @@ import {
   Text,
   TouchableOpacity,
 } from "react-native";
-import { darkTheme as T } from "../../constants/theme.js";
+import { darkTheme as T, themedStyles } from "../../constants/theme.js";
 import { Ionicons } from "@expo/vector-icons";
 
 const Section = ({ title, icon, helper, children }) => (
@@ -151,7 +151,7 @@ export default function SettingsOvertime({ config, onChange, errors }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   section: { marginBottom: 16 },
   sectionHeader: {
     flexDirection: "row-reverse",
@@ -214,4 +214,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   addTierText: { color: T.accent, fontSize: 12, fontWeight: "700" },
-});
+}));

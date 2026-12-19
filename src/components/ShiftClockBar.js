@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { darkTheme as T } from "../constants/theme.js";
+import { darkTheme as T, themedStyles } from "../constants/theme.js";
 import useWorkAlert from "../hooks/useWorkAlert.js";
 import { timeLabel } from "../utils/workAlert.js";
 import useDailyTargetReminder from "../hooks/useDailyTargetReminder.js";
@@ -195,7 +195,7 @@ export default function ShiftClockBar({ clock, onShiftEnd, config, shifts }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   idleBar: {
     flexDirection: "row-reverse",
     alignItems: "center",
@@ -305,4 +305,4 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "600",
   },
-});
+}));

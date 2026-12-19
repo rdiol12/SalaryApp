@@ -4,7 +4,7 @@ import { View, Text, StyleSheet } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
-import { darkTheme as T } from "../../constants/theme.js";
+import { darkTheme as T, themedStyles } from "../../constants/theme.js";
 import { formatDateLocal, parseDateLocal } from "../../utils/shiftFilters.js";
 import { computeTieredBreakdown } from "../../utils/overtimeUtils.js";
 import { getTypeColor } from "../../utils/overtimeUtils.js";
@@ -40,7 +40,7 @@ export default function WeekSummaryCard({
 
   return (
     <Animated.View entering={FadeInDown.duration(200)} style={styles.container}>
-      <LinearGradient colors={["#ffffff", "#f8f9fa"]} style={styles.card}>
+      <LinearGradient colors={[T.cardBg, T.cardBgElevated]} style={styles.card}>
         <View style={styles.header}>
           <Text style={styles.title}>סיכום שבועי{jobLabel}</Text>
           <Text style={styles.range}>{week.range}</Text>
@@ -246,7 +246,7 @@ const SummaryItem = ({ label, value, isMain }) => (
   </View>
 );
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   container: {
     marginTop: 16,
     ...T.shadows.md,
@@ -278,7 +278,7 @@ const styles = StyleSheet.create({
     flexDirection: "row-reverse",
     justifyContent: "space-between",
     alignItems: "center",
-    backgroundColor: "rgba(0,0,0,0.02)",
+    backgroundColor: T.tint,
     padding: 12,
     borderRadius: T.radiusMd,
     marginBottom: 16,
@@ -286,7 +286,7 @@ const styles = StyleSheet.create({
   divider: {
     width: 1,
     height: 24,
-    backgroundColor: "rgba(0,0,0,0.05)",
+    backgroundColor: T.tintStrong,
   },
   item: {
     flex: 1,
@@ -341,7 +341,7 @@ const styles = StyleSheet.create({
     marginTop: 16,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: "rgba(0,0,0,0.04)",
+    borderTopColor: T.tintStrong,
   },
   typeSectionTitle: {
     color: T.textMuted,
@@ -358,7 +358,7 @@ const styles = StyleSheet.create({
   typeChip: {
     flexDirection: "row-reverse",
     alignItems: "center",
-    backgroundColor: "rgba(0,0,0,0.03)",
+    backgroundColor: T.tint,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 12,
@@ -378,7 +378,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: "rgba(0,0,0,0.04)",
+    borderTopColor: T.tintStrong,
   },
   dayRow: {
     flexDirection: "row-reverse",
@@ -417,11 +417,11 @@ const styles = StyleSheet.create({
     marginTop: 12,
     paddingTop: 8,
     borderTopWidth: 1,
-    borderTopColor: "rgba(0,0,0,0.04)",
+    borderTopColor: T.tintStrong,
   },
   breakText: {
     color: T.textMuted,
     fontSize: 11,
     fontWeight: "500",
   },
-});
+}));

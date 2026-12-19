@@ -38,6 +38,12 @@ struct WidgetSnapshot: Decodable {
     var link: URL? { URL(string: url) }
     var isEnd: Bool { url.contains("shift-end") }
   }
+  /// A number card the user marked "show on the widget" in the app's
+  /// screens editor: title and value, already formatted as text.
+  struct Card: Decodable {
+    let label: String
+    let value: String
+  }
 
   let date: String
   let todayHours: Double
@@ -51,6 +57,14 @@ struct WidgetSnapshot: Decodable {
   let target: Target?
   let alert: Alert?
   let actions: [Action]?
+  var card: Card? = nil
+
+  /// The headline number: the user's card, or the month's net.
+  func headlineLabel(_ fallback: String) -> String {
+    if let c = card, !c.label.isEmpty { return c.label }
+    return fallback
+  }
+  var headlineValue: String { card?.value ?? Fmt.money(monthNet) }
 
   static func load() -> WidgetSnapshot? {
     guard
@@ -271,9 +285,9 @@ struct SmallView: View {
       StatusLine(snapshot: snapshot, now: now)
       Spacer(minLength: 0)
       HStack(spacing: 4) {
-        Text("נטו \(snapshot.monthLabel)")
+        Text(snapshot.headlineLabel("נטו \(snapshot.monthLabel)"))
           .foregroundColor(Palette.muted)
-        Text(Fmt.money(snapshot.monthNet))
+        Text(snapshot.headlineValue)
           .fontWeight(.bold)
           .foregroundColor(Palette.accent)
           .environment(\.layoutDirection, .leftToRight)
@@ -316,12 +330,12 @@ struct MediumView: View {
         Rectangle().fill(Palette.muted.opacity(0.2)).frame(width: 1)
 
         VStack(alignment: .leading, spacing: 3) {
-          Text("נטו \(snapshot.monthLabel) עד עכשיו")
+          Text(snapshot.headlineLabel("נטו \(snapshot.monthLabel) עד עכשיו"))
             .font(.system(size: 13, weight: .semibold))
             .foregroundColor(Palette.muted)
             .lineLimit(1)
             .minimumScaleFactor(0.8)
-          Text(Fmt.money(snapshot.monthNet))
+          Text(snapshot.headlineValue)
             .font(.system(size: 24, weight: .bold, design: .rounded))
             .foregroundColor(Palette.accent)
             .lineLimit(1)
@@ -453,10 +467,10 @@ struct LargeView: View {
         }
         Spacer()
         VStack(alignment: .trailing, spacing: 2) {
-          Text("נטו \(snapshot.monthLabel) עד עכשיו")
+          Text(snapshot.headlineLabel("נטו \(snapshot.monthLabel) עד עכשיו"))
             .font(.system(size: 12))
             .foregroundColor(Palette.muted)
-          Text(Fmt.money(snapshot.monthNet))
+          Text(snapshot.headlineValue)
             .font(.system(size: 24, weight: .bold, design: .rounded))
             .foregroundColor(Palette.accent)
             .environment(\.layoutDirection, .leftToRight)

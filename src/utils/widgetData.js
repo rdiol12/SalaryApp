@@ -129,6 +129,7 @@ export function buildShiftActivity(snapshot, jobName = "") {
  * @param clockStart Date the running shift started, or null
  * @param now current time
  * @param clockJobId job the running shift belongs to
+ * @param extra.card  a number card the user put on the widget ({ label, value } text)
  */
 export function buildWidgetSnapshot(
   fullConfig,
@@ -136,6 +137,7 @@ export function buildWidgetSnapshot(
   clockStart = null,
   now = new Date(),
   clockJobId = null,
+  extra = {},
 ) {
   const todayStr = formatDateLocal(now);
   const jobs = getJobs(fullConfig);
@@ -239,5 +241,6 @@ export function buildWidgetSnapshot(
     target,
     alert,
     actions,
+    ...(extra?.card ? { card: { label: String(extra.card.label || ""), value: String(extra.card.value || "") } } : {}),
   };
 }

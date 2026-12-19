@@ -121,7 +121,11 @@ export default function BlockSettings({ block, def, pages, data, onChange, onTes
       case "number":
         return <CommitInput numeric value={value} data={data} onCommit={(v) => onChange({ [f.key]: v })} />;
       case "boolean":
-        return <Switch value={!!value} onValueChange={(v) => onChange({ [f.key]: v })} trackColor={{ true: T.accent }} />;
+        return (
+          <View style={{ alignItems: isRTL() ? "flex-end" : "flex-start" }}>
+            <Switch value={!!value} onValueChange={(v) => onChange({ [f.key]: v })} trackColor={{ true: T.accent }} />
+          </View>
+        );
       case "select":
         return (
           <Chips
@@ -239,6 +243,7 @@ export default function BlockSettings({ block, def, pages, data, onChange, onTes
           <Text style={styles.label}>{f.label}</Text>
           {control(f)}
           {f.type === "text" ? <Text style={styles.hint}>{t("אפשר גם נוסחה: התחילו ב-=")}</Text> : null}
+          {f.hint ? <Text style={styles.hint}>{f.hint}</Text> : null}
         </View>
       ))}
     </View>

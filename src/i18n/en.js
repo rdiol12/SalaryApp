@@ -962,4 +962,6 @@ export default {
   "שם השדה, למשל טיפים": "Field name, for example tips",
   "שדות נוספים": "More fields",
   "סכום שדה משלך החודש (למשל טיפים)": "This month's total of your own field (for example tips)",
+  "להציג בווידג'ט": "Show on the widget",
+  "הכותרת והמספר יופיעו בווידג'ט של מסך הבית, במקום נטו החודש. אם כמה כרטיסים מסומנים, מוצג הראשון.": "The title and number appear on the home screen widget, in place of the month's net. If several cards are marked, the first one is shown.",
 };

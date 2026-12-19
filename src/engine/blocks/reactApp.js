@@ -174,7 +174,15 @@ function ReactAppBlock({ code, height, engine }) {
     }
     try {
       const onNativeEvent = (ev) => session.current?.send({ type: "nativeEvent", ...ev });
-      const value = await handleAppRequest(msg.kind, msg.args, { appId: engineRef.current?.miniApp?.id, allowInternet, allowNative, onNativeEvent });
+      const value = await handleAppRequest(msg.kind, msg.args, {
+        appId: engineRef.current?.miniApp?.id,
+        allowInternet,
+        allowNative,
+        onNativeEvent,
+        apps: () => engineRef.current?.app?.miniApps || [],
+        openApp: (id) => engineRef.current?.runAction({ action: "openMiniApp", args: { id } }),
+        salary: engineRef.current?.app?.salary,
+      });
       reply = { type: "response", rid: msg.rid, ok: true, value: value === undefined ? null : value };
     } catch (e) {
       reply = { type: "response", rid: msg.rid, ok: false, error: String(e?.message || e) };
@@ -223,6 +231,8 @@ function ReactAppBlock({ code, height, engine }) {
           else if (msg.type === "error") setError(msg);
           else if (msg.type === "db" && appId) saveAppDb(appId, msg.data).catch((e) => console.error("app database not saved", e));
         },
+        // A saved app gets a sandbox of its own (its own web process on the phone).
+        { own: !!appId },
       );
       session.current = s;
     };

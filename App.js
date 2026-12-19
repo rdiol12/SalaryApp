@@ -617,6 +617,15 @@ export default function App() {
       openAddModal,
       allJobsView,
       calendarMonthPanRef,
+      // For apps (engine/appExtras.js): the other apps, and salary values of any month.
+      miniApps: getMiniApps(fullConfig),
+      salary: {
+        jobs: () => getJobs(fullConfig).map((j) => ({ id: j.id, name: j.name || "", active: j.id === config.jobId })),
+        month: (year, month) => {
+          const m = buildDataContext({ config, shifts, displayDate: new Date(year, month - 1, 1), getFilteredShifts, clock }).month;
+          return { key: m.key, label: m.label, shifts: m.shifts, stats: m.stats };
+        },
+      },
     },
   };
 

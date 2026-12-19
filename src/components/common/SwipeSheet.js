@@ -103,6 +103,9 @@ export default function SwipeSheet({ visible, onClose, children, backgroundColor
     }),
   ).current;
 
+  // Spread on the drag area; kept as a real native view (see below).
+  const dragHandlers = { ...pan.panHandlers, collapsable: false };
+
   if (!mounted) return null;
 
   const backdropOpacity = translateY.interpolate({
@@ -128,8 +131,12 @@ export default function SwipeSheet({ visible, onClose, children, backgroundColor
           { marginTop: insets.top + 10, backgroundColor, transform: [{ translateY }] },
         ]}
       >
-        <View style={styles.content} {...contentPan.panHandlers}>
-          {children({ dragHandlers: pan.panHandlers, scrollProps })}
+        {/* collapsable={false}: a View with no background is flattened away on
+            native (Fabric), so touches on its empty space land on the parent and
+            its pan handlers never see them. Web keeps every View, which is why
+            this only failed on phones. */}
+        <View style={styles.content} collapsable={false} {...contentPan.panHandlers}>
+          {children({ dragHandlers, scrollProps })}
         </View>
       </Animated.View>
     </Modal>

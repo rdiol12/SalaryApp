@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { View, Text, Pressable, ScrollView, TextInput, Switch, ActivityIndicator } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { Stack, useNav, Icon, ProgressRing, AnimatedView, objc, java } from "salaryapp";
-import { phone, isIOS, isAndroid, SUGGESTED } from "./Phone";
+import { Stack, useNav, Icon, ProgressRing, AnimatedView, LineChart, NativeView, objc, java } from "salaryapp";
+import { phone, isIOS, isAndroid, SUGGESTED, watchMotion, makeNativeView } from "./Phone";
 
 // "ישר לטלפון": calls the phone's own code (Objective-C on iPhone, Java on
 // Android) by name, with no plugin and nothing compiled. The first call asks
@@ -125,12 +125,13 @@ function Home() {
         </AnimatedView>
       )}
 
-      <View style={{ flexDirection: "row", gap: 12 }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
         {[
           { to: "controls", icon: "flashlight", title: "שליטה", text: "פנס, בהירות, רטט, מסך דלוק", color: C.warn },
+          { to: "live", icon: "pulse", title: "הטלפון מדבר", text: "חיישן תנועה ותצוגה של הטלפון, עם קריאות חזרה", color: "#B388FF" },
           { to: "explorer", icon: "search", title: "חוקר", text: "כל מחלקה של הטלפון, וכל מה שהיא יודעת", color: C.accent },
         ].map((t) => (
-          <Pressable key={t.to} onPress={() => nav.push(t.to)} style={{ flex: 1, backgroundColor: C.card, borderRadius: 18, padding: 16, gap: 8 }}>
+          <Pressable key={t.to} onPress={() => nav.push(t.to)} style={{ width: "47%", flexGrow: 1, backgroundColor: C.card, borderRadius: 18, padding: 16, gap: 8 }}>
             <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: t.color + "22", alignItems: "center", justifyContent: "center" }}>
               <Icon name={t.icon} size={22} color={t.color} />
             </View>
@@ -225,6 +226,51 @@ function Controls() {
           <Dim style={{ fontSize: 13 }}>{isAndroid() ? "FLAG_KEEP_SCREEN_ON" : "UIApplication setIdleTimerDisabled:"}</Dim>
         </View>
         <Switch value={awake} onValueChange={awakeTo} />
+      </Card>
+    </Screen>
+  );
+}
+
+/* ---------------- Live: the phone calls the app back ---------------- */
+function Live() {
+  const [error, setError] = useState(null);
+  const [motion, setMotion] = useState(null);
+  const [hist, setHist] = useState([]);
+  const [view, setView] = useState(null);
+  const [events, setEvents] = useState([]);
+
+  useEffect(() => {
+    let stop = null;
+    let gone = false;
+    watchMotion((s) => {
+      if (gone) return;
+      setMotion(s);
+      setHist((h) => [...h.slice(-19), Math.sqrt(s.x * s.x + s.y * s.y + s.z * s.z)]);
+    }).then((f) => { if (gone) f(); else stop = f; }, (e) => setError(err(e)));
+    makeNativeView((text) => !gone && setEvents((l) => [text, ...l].slice(0, 5))).then((v) => !gone && setView(v), (e) => setError(err(e)));
+    return () => { gone = true; if (stop) stop(); };
+  }, []);
+
+  const tilt = motion ? { x: Math.max(-1, Math.min(1, motion.x)), y: Math.max(-1, Math.min(1, motion.y)) } : { x: 0, y: 0 };
+  return (
+    <Screen>
+      <ErrorBox error={error} />
+      <Card>
+        <H>חיישן תנועה</H>
+        <Dim style={{ fontSize: 13 }}>{isAndroid() ? "SensorEventListener, דרך java.proxy" : "CMMotionManager עם block, דרך objc.block"}: הטלפון קורא לאפליקציה כ־10 פעמים בשנייה.</Dim>
+        <View style={{ height: 170, borderRadius: 14, backgroundColor: C.card2, alignItems: "center", justifyContent: "center" }}>
+          <View style={{ position: "absolute", width: 1, height: "100%", backgroundColor: C.line }} />
+          <View style={{ position: "absolute", height: 1, width: "100%", backgroundColor: C.line }} />
+          <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: "#B388FF", transform: [{ translateX: tilt.x * 120 }, { translateY: -tilt.y * 70 }] }} />
+        </View>
+        {motion && <Code>{`x ${motion.x.toFixed(2)}  y ${motion.y.toFixed(2)}  z ${motion.z.toFixed(2)}  (g)`}</Code>}
+        {hist.length > 2 && <LineChart data={hist.map((v, i) => ({ label: i % 5 === 0 ? String(i) : "", value: Math.round(v * 100) / 100 }))} color="#B388FF" height={110} />}
+      </Card>
+      <Card>
+        <H>{isAndroid() ? "לוח שנה של אנדרואיד" : "מפה של Apple"}</H>
+        <Dim style={{ fontSize: 13 }}>{isAndroid() ? "android.widget.CalendarView, עם מאזין לבחירת יום" : "MKMapView מ־MapKit, עם נעץ ו־delegate שמספר כשהמפה זזה"}</Dim>
+        {view ? <NativeView object={view} style={{ height: 320, borderRadius: 14, overflow: "hidden" }} /> : <ActivityIndicator color={C.text} />}
+        {events.map((e, i) => <Dim key={i} style={{ fontSize: 13, opacity: 1 - i * 0.15 }}>{e}</Dim>)}
       </Card>
     </Screen>
   );
@@ -356,13 +402,14 @@ export default function App() {
   return (
     <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: 44 }}>
       <Stack
-        screens={{ home: Home, controls: Controls, explorer: Explorer, cls: ClassScreen, obj: ObjectScreen }}
+        screens={{ home: Home, controls: Controls, live: Live, explorer: Explorer, cls: ClassScreen, obj: ObjectScreen }}
         tint={C.accent}
         titleStyle={{ color: C.text }}
         backLabel="חזרה"
         options={{
           home: { title: "ישר לטלפון" },
           controls: { title: "שליטה" },
+          live: { title: "הטלפון מדבר" },
           explorer: { title: "חוקר" },
           cls: { title: (p) => p.name.replace(/^(android|java)\./, "") },
           obj: { title: (p) => p.handle.className },

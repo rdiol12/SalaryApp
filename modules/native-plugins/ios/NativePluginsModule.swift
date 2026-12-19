@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import ExpoModulesCore
 
 /// Loads compiled plugins while SalaryApp runs, like LiveContainer loads code:
@@ -67,6 +68,27 @@ public class NativePluginsModule: Module {
       }
       let out = (cls as AnyObject).perform(NSSelectorFromString("handle:"), with: json)?.takeUnretainedValue() as? String
       return out ?? #"{"ok":false,"error":"No answer"}"#
+    }
+
+    /// 2: callbacks, native views and the crash guard.
+    Constant("bridgeVersion") { 2 }
+
+    /// Calls from the phone back into an app (blocks and delegates made by the bridge).
+    Events("runtimeEvent")
+
+    OnCreate {
+      guard let cls: AnyClass = NSClassFromString("SARuntime") else { return }
+      let emit: @convention(block) (NSString) -> Void = { [weak self] json in
+        self?.sendEvent("runtimeEvent", ["json": json as String])
+      }
+      _ = (cls as AnyObject).perform(NSSelectorFromString("setEmitter:"), with: unsafeBitCast(emit, to: AnyObject.self))
+    }
+
+    /// Shows a native view (UIView, UIViewController or CALayer) the bridge holds, inside an app's screen.
+    View(NativeHostView.self) {
+      Prop("refId") { (view: NativeHostView, refId: String?) in
+        view.attach(refId)
+      }
     }
   }
 
@@ -178,5 +200,44 @@ enum MachOSignature {
       }
       return nil
     }
+  }
+}
+
+/// Holds one native view from the runtime bridge, sized to this view.
+class NativeHostView: ExpoView {
+  private var hosted: UIView?
+  private var hostedLayer: CALayer?
+
+  func attach(_ refId: String?) {
+    hosted?.removeFromSuperview()
+    hosted = nil
+    hostedLayer?.removeFromSuperlayer()
+    hostedLayer = nil
+    clipsToBounds = true
+    guard let refId = refId, let cls: AnyClass = NSClassFromString("SARuntime"),
+          let obj = (cls as AnyObject).perform(NSSelectorFromString("objectForRef:"), with: refId)?.takeUnretainedValue() else { return }
+    if let vc = obj as? UIViewController {
+      show(vc.view)
+    } else if let v = obj as? UIView {
+      show(v)
+    } else if let l = obj as? CALayer {
+      l.frame = bounds
+      layer.addSublayer(l)
+      hostedLayer = l
+    }
+  }
+
+  private func show(_ v: UIView) {
+    v.removeFromSuperview()
+    v.frame = bounds
+    v.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    addSubview(v)
+    hosted = v
+  }
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    hosted?.frame = bounds
+    hostedLayer?.frame = bounds
   }
 }

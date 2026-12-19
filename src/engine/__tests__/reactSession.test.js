@@ -540,6 +540,76 @@ export default function App() { return null; }
       { lang: "java", op: "call", target: { ref: "o2" }, name: "equals", args: [{ __ref: "o1" }] },
     ]);
   });
+  test("callbacks: blocks, delegates and listeners get the phone's calls", async () => {
+    start(
+      `import { useEffect, useState } from "react";
+import { Text } from "react-native";
+import { objc, java, NativeView } from "salaryapp";
+export default function App() {
+  const [log, setLog] = useState([]);
+  const [map, setMap] = useState(null);
+  const add = (x) => setLog((l) => [...l, x]);
+  useEffect(() => {
+    (async () => {
+      const done = await objc.block("B@", (ok, err) => add("block " + ok + " " + (err === null)));
+      const del = await objc.delegate(["CLLocationManagerDelegate"], {
+        locationManager_didUpdateLocations_(mgr, locs) { add("locs " + mgr.className + " " + locs.length); },
+        locationManagerDidChangeAuthorization(mgr) { add("auth"); },
+      }, { returns: { x: 1 } });
+      add("made " + done.className + " " + del.className);
+      setMap(del);
+    })().catch((e) => add("error " + e.message));
+  }, []);
+  return <><Text testID="log">{log.join("|")}</Text>{map ? <NativeView object={map} style={{ height: 200 }} /> : null}</>;
+}`,
+      { os: "ios" },
+    );
+    const answer = async (value) => {
+      await wait(20);
+      const req = [...out].reverse().find((m) => m.type === "request" && m.kind === "runtime" && !m.answered);
+      req.answered = true;
+      send({ type: "response", rid: req.rid, ok: true, value });
+      return req.args;
+    };
+    const b = await answer({ __ref: "o1", class: "NSBlock" });
+    expect(b).toEqual({ lang: "objc", op: "block", callback: expect.stringMatching(/^cb_/), shape: "B@" });
+    const d = await answer({ __ref: "o2", class: "SADelegate" });
+    expect(d).toMatchObject({
+      lang: "objc",
+      op: "delegate",
+      protocols: ["CLLocationManagerDelegate"],
+      selectors: ["locationManager:didUpdateLocations:", "locationManagerDidChangeAuthorization"],
+      returns: { x: 1 },
+    });
+    await wait();
+    send({ type: "nativeEvent", id: b.callback, args: [true, null] });
+    send({ type: "nativeEvent", id: d.callback, name: "locationManager:didUpdateLocations:", args: [{ __ref: "o3", class: "CLLocationManager" }, [{ __ref: "o4", class: "CLLocation" }]] });
+    send({ type: "nativeEvent", id: d.callback, name: "locationManagerDidChangeAuthorization", args: [{ __ref: "o3", class: "CLLocationManager" }] });
+    send({ type: "nativeEvent", id: "cb_unknown", args: [] });
+    await wait();
+    expect(find(lastTree(), (n) => n.props?.testID === "log").children).toEqual(["made NSBlock SADelegate|block true true|locs CLLocationManager 1|auth"]);
+    expect(find(lastTree(), (n) => n.type === "NativeObjectView").props).toEqual({ refId: "o2", style: { height: 200 } });
+  });
+  test("java.proxy: a listener's methods get the calls", async () => {
+    start(
+      `import { java } from "salaryapp";
+export default function App() { return null; }
+(async () => {
+  const l = await java.proxy("android.hardware.SensorEventListener", { onSensorChanged(e) { api.alert("got " + e.className); } });
+})();
+import { api } from "salaryapp";`,
+      { os: "android" },
+    );
+    await wait(20);
+    const req = out.find((m) => m.type === "request" && m.kind === "runtime");
+    expect(req.args).toEqual({ lang: "java", op: "proxy", callback: expect.stringMatching(/^cb_/), interfaces: ["android.hardware.SensorEventListener"], returns: null });
+    send({ type: "response", rid: req.rid, ok: true, value: { __ref: "o1", class: "$Proxy1" } });
+    await wait();
+    out = [];
+    send({ type: "nativeEvent", id: req.args.callback, name: "onSensorChanged", args: [{ __ref: "o2", class: "android.hardware.SensorEvent" }] });
+    await wait();
+    expect(JSON.stringify(out)).toContain("got android.hardware.SensorEvent");
+  });
   test("compiled plugins are asked through the app", async () => {
     start(`import { api } from "salaryapp";\nexport default function App() { return null; }\napi.plugin("device-info", { method: "battery" });`);
     await wait();

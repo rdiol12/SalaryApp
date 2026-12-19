@@ -45,6 +45,22 @@ class NativePluginsModule : Module() {
       val ctx = appContext.reactContext
       JavaRuntime.handle(json, ctx, appContext.currentActivity)
     }
+
+    /** 2: callbacks, native views and the crash guard. */
+    Constant("bridgeVersion") { 2 }
+
+    /** Calls from the phone back into an app (interface proxies made by the bridge). */
+    Events("runtimeEvent")
+
+    OnCreate {
+      JavaRuntime.emitter = { json -> sendEvent("runtimeEvent", mapOf("json" to json)) }
+      appContext.reactContext?.let { JavaRuntime.cacheDir = it.cacheDir }
+    }
+
+    /** Shows a native View the bridge holds, inside an app's screen. */
+    View(NativeHostView::class) {
+      Prop("refId") { view: NativeHostView, refId: String? -> view.attach(refId) }
+    }
   }
 
   @Synchronized

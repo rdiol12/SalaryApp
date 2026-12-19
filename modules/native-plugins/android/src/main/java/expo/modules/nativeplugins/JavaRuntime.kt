@@ -25,6 +25,9 @@ import java.util.concurrent.TimeUnit
  *   exists   {class}
  *   context / activity                  the app's Context or the current Activity, as an object
  *   release  {refs:[...]}  /  releaseAll
+ *   proxy    {callback, interfaces, returns?}  an object implementing interfaces (listeners,
+ *                                       callbacks); each call is sent as an event
+ *   lastCrash                           what was running if SalaryApp crashed during a call
  *
  * Plain values pass as JSON; other objects stay here as {"__ref","class","description"}.
  * Runs off the main thread unless the request has "main": true.
@@ -32,6 +35,15 @@ import java.util.concurrent.TimeUnit
 object JavaRuntime {
   private val objects = LinkedHashMap<String, Any>()
   private var next = 0L
+
+  /** Sends {"callback", "method", "args"} to the app (set by the module). */
+  @Volatile var emitter: ((String) -> Unit)? = null
+  /** Where the crash guard notes the call that is running. */
+  @Volatile var cacheDir: java.io.File? = null
+  private val inflight get() = cacheDir?.let { java.io.File(it, "salaryapp-native-inflight.json") }
+
+  @Synchronized
+  fun objectFor(ref: String): Any? = objects[ref]
 
   @Synchronized
   private fun keep(o: Any): String {
@@ -49,16 +61,19 @@ object JavaRuntime {
 
   fun handle(json: String, context: Context?, activity: Activity?): String {
     val req = try { JSONObject(json) } catch (e: Exception) { return reply(false, "Bad request") }
+    val owner = req.optString("owner", "")
     val work = {
       try {
-        val value = run(req, context, activity)
+        val value = run(req, context, activity, owner)
         JSONObject().put("ok", true).put("value", value ?: JSONObject.NULL).toString()
       } catch (e: Throwable) {
         val cause = if (e is InvocationTargetException) e.targetException ?: e else e
         reply(false, "${cause.javaClass.simpleName}: ${cause.message ?: ""}".trimEnd(':', ' '))
       }
     }
-    if (!req.optBoolean("main", false) || Looper.myLooper() == Looper.getMainLooper()) return work()
+    // Views are made on the main thread.
+    val makesView = req.optString("op") == "new" && try { android.view.View::class.java.isAssignableFrom(Class.forName(req.optString("class"))) } catch (e: Throwable) { false }
+    if (!(req.optBoolean("main", false) || makesView) || Looper.myLooper() == Looper.getMainLooper()) return work()
     var out = reply(false, "Timed out on the main thread")
     val done = CountDownLatch(1)
     Handler(Looper.getMainLooper()).post { out = work(); done.countDown() }
@@ -88,7 +103,17 @@ object JavaRuntime {
     }
   }
 
-  private fun run(req: JSONObject, context: Context?, activity: Activity?): Any? {
+  private fun <T> guarded(owner: String, what: String, block: () -> T): T {
+    val f = inflight
+    try { f?.writeText(JSONObject().put("owner", owner).put("call", what).toString()) } catch (e: Throwable) {}
+    try {
+      return block()
+    } finally {
+      try { f?.delete() } catch (e: Throwable) {}
+    }
+  }
+
+  private fun run(req: JSONObject, context: Context?, activity: Activity?, owner: String): Any? {
     val args = req.optJSONArray("args") ?: JSONArray()
     return when (req.optString("op")) {
       "call" -> {
@@ -99,14 +124,14 @@ object JavaRuntime {
         val (i, values) = pick(candidates.map { it.parameterTypes }, name, args, context, activity)
         val m = candidates[i]
         m.isAccessible = true
-        toJson(m.invoke(obj, *values), 0)
+        toJson(guarded(owner, "${cls.name} $name") { m.invoke(obj, *values) }, 0)
       }
       "new" -> {
         val cls = loadClass(req.getString("class"))
         val candidates = cls.constructors.filter { it.parameterTypes.size == args.length() }
         if (candidates.isEmpty()) throw Fail("${cls.name} has no constructor with ${args.length()} arguments")
         val (i, values) = pick(candidates.map { it.parameterTypes }, cls.simpleName, args, context, activity)
-        toJson(candidates[i].newInstance(*values), 0)
+        toJson(guarded(owner, "new ${cls.name}") { candidates[i].newInstance(*values) }, 0)
       }
       "get" -> {
         val (cls, obj) = target(req.opt("target"), context, activity)
@@ -137,6 +162,15 @@ object JavaRuntime {
         null
       }
       "releaseAll" -> { synchronized(this) { objects.clear() }; null }
+      "proxy" -> makeProxy(req, context, activity)
+      "lastCrash" -> {
+        val f = inflight
+        if (f != null && f.exists()) {
+          val text = try { f.readText() } catch (e: Throwable) { "" }
+          f.delete()
+          try { JSONObject(text) } catch (e: Throwable) { JSONObject.NULL }
+        } else JSONObject.NULL
+      }
       else -> throw Fail("Unknown op ${req.optString("op")}")
     }
   }
@@ -263,5 +297,51 @@ object JavaRuntime {
       val desc = try { v.toString() } catch (e: Throwable) { "" }
       JSONObject().put("__ref", keep(v)).put("class", v.javaClass.name).put("description", if (desc.length > 300) desc.take(300) + "…" else desc)
     }
+  }
+
+  /** An object implementing the given interfaces; each call goes to the app as an event. */
+  private fun makeProxy(req: JSONObject, context: Context?, activity: Activity?): Any? {
+    val callback = req.optString("callback")
+    if (callback.isEmpty()) throw Fail("Missing callback")
+    val names = req.optJSONArray("interfaces") ?: JSONArray()
+    if (names.length() == 0) throw Fail("Missing interfaces")
+    val ifaces = (0 until names.length()).map {
+      val c = loadClass(names.getString(it))
+      if (!c.isInterface) throw Fail("${c.name} is not an interface (only interfaces can be made here)")
+      c
+    }.toTypedArray()
+    val returns = req.optJSONObject("returns") ?: JSONObject()
+    val handler = java.lang.reflect.InvocationHandler { self, method, args ->
+      when {
+        method.declaringClass == Any::class.java -> when (method.name) {
+          "equals" -> self === args?.getOrNull(0)
+          "hashCode" -> System.identityHashCode(self)
+          "toString" -> "Proxy(${ifaces.joinToString { it.simpleName }})"
+          else -> null
+        }
+        else -> {
+          val list = JSONArray()
+          args?.forEach { list.put(toJson(it, 0)) }
+          emitter?.invoke(JSONObject().put("callback", callback).put("method", method.name).put("args", list).toString())
+          val type = method.returnType
+          val wanted = if (returns.has(method.name)) convert(returns.opt(method.name), type, context, activity) else NO
+          when {
+            wanted !== NO && wanted != null -> wanted
+            type == Void.TYPE -> null
+            type == Boolean::class.javaPrimitiveType -> false
+            type == Int::class.javaPrimitiveType -> 0
+            type == Long::class.javaPrimitiveType -> 0L
+            type == Float::class.javaPrimitiveType -> 0f
+            type == Double::class.javaPrimitiveType -> 0.0
+            type == Short::class.javaPrimitiveType -> 0.toShort()
+            type == Byte::class.javaPrimitiveType -> 0.toByte()
+            type == Char::class.javaPrimitiveType -> 0.toChar()
+            else -> null
+          }
+        }
+      }
+    }
+    val loader = ifaces.first().classLoader ?: javaClass.classLoader
+    return toJson(java.lang.reflect.Proxy.newProxyInstance(loader, ifaces, handler), 0)
   }
 }

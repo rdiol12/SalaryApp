@@ -130,6 +130,77 @@ const android = {
   },
 };
 
+/* ---------------- Callbacks: the phone calls the app ---------------- */
+// Motion: calls onSample({ x, y, z }) about 10 times a second; returns stop().
+export async function watchMotion(onSample) {
+  if (isIOS()) {
+    await objc.loadFramework("CoreMotion");
+    const mm = await objc.CMMotionManager.new();
+    if (!(await mm.isAccelerometerAvailable())) throw new Error("אין חיישן תנועה");
+    await mm.setAccelerometerUpdateInterval_(0.1);
+    const queue = await objc.NSOperationQueue.mainQueue();
+    // A block with two objects: (CMAccelerometerData, NSError).
+    const handler = await objc.block("@@", async (data) => {
+      if (!data) return;
+      const a = await data.acceleration(); // struct CMAcceleration: { values: [x, y, z] }
+      data.release();
+      onSample({ x: a.values[0], y: a.values[1], z: a.values[2] });
+    });
+    await mm.startAccelerometerUpdatesToQueue_withHandler_(queue, handler);
+    return () => mm.stopAccelerometerUpdates();
+  }
+  const ctx = await java.context();
+  const sm = await ctx.getSystemService("sensor");
+  const sensor = await sm.getDefaultSensor(1); // TYPE_ACCELEROMETER
+  if (!sensor) throw new Error("אין חיישן תנועה");
+  let busy = false;
+  const listener = await java.proxy("android.hardware.SensorEventListener", {
+    async onSensorChanged(e) {
+      if (busy) return;
+      busy = true;
+      const v = await e.get("values"); // m/s², so divide by g
+      busy = false;
+      onSample({ x: -v[0] / 9.81, y: -v[1] / 9.81, z: -v[2] / 9.81 });
+    },
+    onAccuracyChanged() {},
+  });
+  await sm.registerListener(listener, sensor, 2); // SENSOR_DELAY_UI
+  return () => sm.unregisterListener(listener);
+}
+
+/* ---------------- A native view inside the app ---------------- */
+// iPhone: an Apple map (MapKit) with a pin. Android: the system calendar,
+// which tells the app when a day is picked. Returns the view object.
+export async function makeNativeView(onEvent) {
+  if (isIOS()) {
+    await objc.loadFramework("MapKit");
+    const map = await objc.MKMapView.new("initWithFrame", { x: 0, y: 0, width: 360, height: 320 });
+    const center = { values: [32.0853, 34.7818] }; // CLLocationCoordinate2D, Tel Aviv
+    const camera = await objc.MKMapCamera.cameraLookingAtCenterCoordinate_fromDistance_pitch_heading_(center, 2500, 45, 0);
+    await map.setCamera_(camera);
+    const pin = await objc.MKPointAnnotation.new();
+    await pin.setCoordinate_(center);
+    await pin.setTitle_("כיכר דיזנגוף");
+    await map.addAnnotation_(pin);
+    // A delegate: the map tells the app when it moved.
+    const del = await objc.delegate(["MKMapViewDelegate"], {
+      async mapView_regionDidChangeAnimated_(m) {
+        const c = await m.centerCoordinate();
+        onEvent(`מרכז: ${c.values[0].toFixed(4)}, ${c.values[1].toFixed(4)}`);
+      },
+    });
+    await map.setDelegate_(del);
+    return map;
+  }
+  const act = await java.activity();
+  const cal = await java.cls("android.widget.CalendarView").new(act);
+  const listener = await java.proxy("android.widget.CalendarView$OnDateChangeListener", {
+    onSelectedDayChange(view, y, m, d) { onEvent(`נבחר: ${d}/${m + 1}/${y}`); },
+  });
+  await cal.ui.setOnDateChangeListener(listener);
+  return cal;
+}
+
 export const phone = () => (isIOS() ? ios : isAndroid() ? android : null);
 
 // Classes worth exploring on each phone.

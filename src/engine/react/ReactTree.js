@@ -28,6 +28,7 @@ import Svg, { Path, Circle, Rect, Line, Polyline, Polygon, G, Text as SvgTextBas
 import Animated, { FadeIn, FadeInUp, FadeInDown, SlideInRight, SlideInLeft, ZoomIn, FadeOut, LinearTransition } from "react-native-reanimated";
 import { isRTL, t } from "../../i18n";
 import { nativeComponent, toPlain } from "../native/nativeBridge.js";
+import { nativeHostView } from "../native/hostView.js";
 
 const SVG_PARTS = { Svg, Path, Circle, Rect, Line, Polyline, Polygon, G, Ellipse };
 const ENTERING = {
@@ -171,6 +172,18 @@ export function MiniNode({ node, send, inText = false }) {
         {renderChildren(node.children, send)}
       </Comp>
     );
+  }
+  if (node.type === "NativeObjectView") {
+    // A native view the app made through the bridge (objc / java).
+    const Host = nativeHostView();
+    if (!Host) {
+      return (
+        <View style={[{ padding: 12, borderRadius: 10, backgroundColor: "#FFF3CD" }, props.style]}>
+          <RNText style={{ color: "#7A5A00" }}>{t("צריך גרסה חדשה של SalaryApp פעם אחת, עם תצוגות של הטלפון")}</RNText>
+        </View>
+      );
+    }
+    return <Host refId={props.refId || null} style={props.style} />;
   }
   switch (node.type) {
     case "Text":

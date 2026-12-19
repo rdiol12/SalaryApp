@@ -157,7 +157,8 @@ function ReactAppBlock({ code, height, engine }) {
   const answer = async (msg) => {
     let reply;
     try {
-      const value = await handleAppRequest(msg.kind, msg.args, { appId: engineRef.current?.miniApp?.id, allowInternet, allowNative });
+      const onNativeEvent = (ev) => session.current?.send({ type: "nativeEvent", ...ev });
+      const value = await handleAppRequest(msg.kind, msg.args, { appId: engineRef.current?.miniApp?.id, allowInternet, allowNative, onNativeEvent });
       reply = { type: "response", rid: msg.rid, ok: true, value: value === undefined ? null : value };
     } catch (e) {
       reply = { type: "response", rid: msg.rid, ok: false, error: String(e?.message || e) };

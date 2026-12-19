@@ -27,8 +27,8 @@ export default function MemorialCandle({ size = 64 }) {
       );
     const anims = [
       loop(flicker, [[1, 180], [0.3, 140], [0.8, 220], [0, 260], [0.6, 160], [0.1, 200]]),
-      loop(sway, [[1, 900], [-1, 1100], [0.4, 700], [-0.6, 800], [0, 600]]),
-      loop(glow, [[1, 1400], [0.4, 1100], [0.8, 900], [0, 1300]]),
+      loop(sway, [[1, 600], [-1, 750], [0.4, 450], [-0.6, 550], [0, 400]]),
+      loop(glow, [[1, 900], [0.4, 700], [0.8, 600], [0, 900]]),
     ];
     anims.forEach((a) => a.start());
     return () => anims.forEach((a) => a.stop());
@@ -45,19 +45,19 @@ export default function MemorialCandle({ size = 64 }) {
       {
         rotate: sway.interpolate({
           inputRange: [-1, 1],
-          outputRange: ["-5deg", "5deg"],
+          outputRange: ["-9deg", "9deg"],
         }),
       },
       {
         scaleY: flicker.interpolate({
           inputRange: [0, 1],
-          outputRange: [0.9, 1.08],
+          outputRange: [0.8, 1.15],
         }),
       },
       {
         scaleX: flicker.interpolate({
           inputRange: [0, 1],
-          outputRange: [1.04, 0.94],
+          outputRange: [1.08, 0.88],
         }),
       },
       { translateY: -flameH / 2 },
@@ -65,9 +65,9 @@ export default function MemorialCandle({ size = 64 }) {
   };
 
   const glowStyle = {
-    opacity: glow.interpolate({ inputRange: [0, 1], outputRange: [0.35, 0.7] }),
+    opacity: glow.interpolate({ inputRange: [0, 1], outputRange: [0.25, 0.9] }),
     transform: [
-      { scale: glow.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1.08] }) },
+      { scale: glow.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1.2] }) },
     ],
   };
 

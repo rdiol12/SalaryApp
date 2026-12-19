@@ -76,7 +76,7 @@ export default function AboutModal({ visible, onClose }) {
             </View>
 
             <View style={styles.memorial}>
-              <MemorialCandle size={48} />
+              <MemorialCandle size={56} />
               <Text style={styles.memorialText}>
                 האפליקציה מוקדשת לזכרו של יוסי טהר ז״ל,{"\n"}שנפל ב־7.10
               </Text>

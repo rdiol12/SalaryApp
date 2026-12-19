@@ -11,6 +11,11 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { View, Platform, Dimensions, Alert, TouchableOpacity } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { loadAppPackages } from "../appPackages.js";
+import { describeNative } from "../native/nativeBridge.js";
+
+// What the native packages of this build have (read once).
+let nativeDesc = null;
+const nativeOfBuild = () => (nativeDesc = nativeDesc || describeNative());
 import Text from "../../i18n/Text";
 import { registerBlock } from "../registry.js";
 import { darkTheme as T, flip, getThemeName } from "../../constants/theme.js";
@@ -169,6 +174,7 @@ function ReactAppBlock({ code, height, engine }) {
           wantsDb,
           db,
           packages: packages || {},
+          native: nativeOfBuild(),
         },
         (msg) => {
           if (msg.type === "tree") {

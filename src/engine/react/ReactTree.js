@@ -26,7 +26,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Path, Circle, Rect, Line, Polyline, Polygon, G, Text as SvgTextBase, Ellipse } from "react-native-svg";
 import Animated, { FadeIn, FadeInUp, FadeInDown, SlideInRight, SlideInLeft, ZoomIn, FadeOut, LinearTransition } from "react-native-reanimated";
-import { isRTL } from "../../i18n";
+import { isRTL, t } from "../../i18n";
+import { nativeComponent, toPlain } from "../native/nativeBridge.js";
 
 const SVG_PARTS = { Svg, Path, Circle, Rect, Line, Polyline, Polygon, G, Ellipse };
 const ENTERING = {
@@ -87,12 +88,16 @@ const EVENT_ARGS = {
   onSubmitEditing: (e) => [{ text: e?.nativeEvent?.text ?? "" }],
   onEndEditing: (e) => [{ text: e?.nativeEvent?.text ?? "" }],
 };
-const argsOf = (name, args) => (EVENT_ARGS[name] ? EVENT_ARGS[name](...args) : []);
+// A native package's own events (a map moved, a marker pressed): what they
+// carry, as plain values.
+const plainArgs = (args) => args.slice(0, 3).map((a) => toPlain(a?.nativeEvent ?? a) ?? null);
+const argsOf = (name, args, isNative) => (EVENT_ARGS[name] && !isNative ? EVENT_ARGS[name](...args) : isNative ? plainArgs(args) : []);
 
 function eventProps(node, send) {
   const out = {};
+  const isNative = String(node.type).startsWith("Native:");
   for (const name of node.events || []) {
-    out[name] = (...args) => send({ type: "event", h: `${node.id}:${name}`, args: argsOf(name, args) });
+    out[name] = (...args) => send({ type: "event", h: `${node.id}:${name}`, args: argsOf(name, args, isNative) });
   }
   return out;
 }
@@ -150,6 +155,23 @@ export function MiniNode({ node, send, inText = false }) {
   const webRtlText = (style) => (Platform.OS === "web" && dir === "rtl" ? [{ textAlign: "right" }, style] : style);
   const { __text, ...props } = node.props || {};
   const events = eventProps(node, send);
+  if (String(node.type).startsWith("Native:")) {
+    // A component from a native package compiled into this build.
+    const [, pkg, name] = node.type.split(":");
+    const Comp = nativeComponent(pkg, name);
+    if (!Comp) {
+      return (
+        <View style={[{ padding: 12, borderRadius: 10, backgroundColor: "#FFF3CD" }, props.style]}>
+          <RNText style={{ color: "#7A5A00" }}>{t("{0} לא נמצאת בגרסה הזו של SalaryApp. מוסיפים אותה לבנייה הבאה.", pkg)}</RNText>
+        </View>
+      );
+    }
+    return (
+      <Comp {...props} {...events}>
+        {renderChildren(node.children, send)}
+      </Comp>
+    );
+  }
   switch (node.type) {
     case "Text":
       return inText ? (

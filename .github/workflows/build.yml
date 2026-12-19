@@ -9,9 +9,15 @@ on:
         description: 'Build number, e.g. 303 or 0.5 (up to three numbers with dots)'
         required: true
         type: string
+      native_packages:
+        description: 'Native packages for apps, besides native-packages.json (e.g. react-native-maps@1.20, expo-sensors)'
+        required: false
+        type: string
+        default: ''
 
 env:
   BUILD_NUMBER: ${{ inputs.build_number }}
+  NATIVE_PACKAGES: ${{ inputs.native_packages }}
 
 jobs:
   check-input:
@@ -43,6 +49,10 @@ jobs:
         # uses the CLI bundled with the expo package; the old global
         # expo-cli is deprecated and only added warnings.
         run: npm ci --no-audit --no-fund
+      # Native packages apps asked for (native-packages.json and the box
+      # above): installed here so their Swift is compiled into the app.
+      - name: Add native packages
+        run: node scripts/native-packages.js
       # The build number you chose when starting the run. Give each build a
       # higher number than the last, so iOS (and the widget gallery) treats
       # an install as an update instead of keeping what it cached.
@@ -145,6 +155,10 @@ jobs:
         # uses the CLI bundled with the expo package; the old global
         # expo-cli is deprecated and only added warnings.
         run: npm ci --no-audit --no-fund
+
+      # Native packages apps asked for: their Kotlin is compiled into the app.
+      - name: Add native packages
+        run: node scripts/native-packages.js
 
       - name: Set build number
         run: |

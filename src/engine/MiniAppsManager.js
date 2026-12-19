@@ -37,7 +37,8 @@ import {
 } from "./miniApps.js";
 import { FONTS, THEME_COLORS, cleanTheme, themeOverrideOf } from "./miniAppTheme.js";
 import { shareMiniAppFile, pickTextFiles, pickPackageFiles, MINI_APPS_DIR } from "./miniAppFiles.js";
-import { installPackage, installManifest, removePackage, parsePatches, missingFrom, npmGetter, parseSpec, sizeOf } from "./packages.js";
+import { installPackage, installManifest, removePackage, parsePatches, missingFrom, npmGetter, parseSpec, sizeOf, NeedsBuildError, buildListText } from "./packages.js";
+import { nativeVersions } from "./native/nativeBridge.js";
 import { loadAppPackages, saveAppPackages, packageList } from "./appPackages.js";
 import { cleanPatches } from "./miniApps.js";
 import {
@@ -374,7 +375,21 @@ function PackagesCard({ app, onChange }) {
   }, [app.id]);
   const manifest = app.packages || {};
   const patches = app.patches || [];
-  const missing = pkgs ? missingFrom(manifest, pkgs) : [];
+  const native = useMemo(() => nativeVersions(), []);
+  // Packages with Swift / Kotlin this app needs: they come with a build.
+  const nativeWanted = app.nativePackages || {};
+  const waiting = Object.fromEntries(Object.entries(nativeWanted).filter(([n]) => !native[n]));
+  const missing = pkgs ? missingFrom(manifest, pkgs, native) : [];
+  const addNative = (more) => onChange({ nativePackages: { ...nativeWanted, ...more } });
+  const copyBuildList = async () => {
+    const text = buildListText(waiting);
+    try {
+      await require("expo-clipboard").setStringAsync(text);
+      setNote({ ok: t("הועתק: {0}. מדביקים בתיבה native_packages כשמתחילים בנייה.", text) });
+    } catch (e) {
+      setNote({ ok: text });
+    }
+  };
   const get = npmGetter((url, o) => fetch(url, o));
   const patchMap = () => parsePatches(patches.map((p) => p.text));
 
@@ -398,15 +413,38 @@ function PackagesCard({ app, onChange }) {
   const install = () =>
     run(spec, async () => {
       const { name, range } = parseSpec(spec);
-      const r = await installPackage(spec, pkgs, get, null, { patches: patchMap() });
+      let r;
+      try {
+        r = await installPackage(spec, pkgs, get, null, { patches: patchMap(), native });
+      } catch (e) {
+        if (!(e instanceof NeedsBuildError)) throw e;
+        setSpec("");
+        addNative({ [e.pkg || name]: e.pkg === name ? range : e.range || "latest" });
+        setNote({ ok: t("ל-{0} יש קוד Swift/Kotlin, אז היא נוספה לרשימה של הבנייה הבאה.", e.pkg || name) });
+        return;
+      }
+      if (r.native) {
+        setSpec("");
+        addNative({ [name]: range });
+        setNote({ ok: t("{0} כבר בגרסה הזו של SalaryApp ({1})", name, r.native) });
+        return;
+      }
       const version = r.packages[r.name].version;
       setSpec("");
       await finish(r.packages, { ...manifest, [name]: range === "latest" ? `^${version}` : range }, { ok: t("{0} {1} הותקנה. מעכשיו עובד גם בלי אינטרנט.", name, version) });
     });
   const installAll = () =>
     run("all", async () => {
-      const r = await installManifest(manifest, pkgs, get, { patches: patchMap() });
-      await finish(r.packages, manifest, r.failed.length ? { error: r.failed.map((f) => `${f.name}: ${f.error}`).join("\n") } : { ok: t("כל החבילות הותקנו") });
+      const r = await installManifest(manifest, pkgs, get, { patches: patchMap(), native });
+      const nb = Object.keys(r.needsBuild).length ? { ...nativeWanted, ...r.needsBuild } : nativeWanted;
+      await saveAppPackages(app.id, r.packages);
+      setPkgs(r.packages);
+      onChange({ packages: manifest, patches, nativePackages: nb, packagesAt: Date.now() });
+      setNote(
+        r.failed.length
+          ? { error: r.failed.map((f) => `${f.name}: ${f.error}`).join("\n") }
+          : { ok: Object.keys(r.needsBuild).length ? t("הותקן. {0} נוספו לרשימה של הבנייה הבאה.", Object.keys(r.needsBuild).join(", ")) : t("כל החבילות הותקנו") },
+      );
     });
   const fromFiles = () =>
     run("file", async () => {
@@ -444,7 +482,7 @@ function PackagesCard({ app, onChange }) {
     <>
       <Text style={styles.groupTitle}>{t("חבילות")}</Text>
       <Text style={styles.hint}>
-        {t("חבילות JavaScript מ-npm, כמו ב-package.json. SalaryApp מורידה רק כשלוחצים \"התקנה\", מקמפלת לבד, ואחר כך הכל עובד בלי אינטרנט. חבילות עם קוד Swift או Kotlin צריכות גרסה חדשה של SalaryApp.")}
+        {t("חבילות מ-npm, כמו ב-package.json. SalaryApp מורידה רק כשלוחצים \"התקנה\", מקמפלת לבד, ואחר כך הכל עובד בלי אינטרנט. חבילה עם קוד Swift או Kotlin נכנסת לרשימה של הבנייה הבאה: מעתיקים את הרשימה לתיבה native_packages כשמתחילים בנייה.")}
       </Text>
       <View style={styles.card}>
         {Object.entries(manifest).map(([name, range]) => {
@@ -464,6 +502,31 @@ function PackagesCard({ app, onChange }) {
             />
           );
         })}
+        {Object.entries(nativeWanted).map(([name, range]) => (
+          <Row
+            key={`n-${name}`}
+            icon="hardware-chip-outline"
+            label={name}
+            sub={native[name] ? t("Swift/Kotlin: בגרסה הזו ({0})", native[name]) : t("Swift/Kotlin: מחכה לבנייה הבאה (ביקשה {0})", range)}
+            color={native[name] ? undefined : T.orange || T.red}
+            right={
+              <TouchableOpacity
+                onPress={() => {
+                  const n = { ...nativeWanted };
+                  delete n[name];
+                  onChange({ nativePackages: n });
+                }}
+                hitSlop={8}
+                accessibilityLabel={t("הסרת {0}", name)}
+              >
+                <Ionicons name="close-circle" size={20} color={T.textMuted} />
+              </TouchableOpacity>
+            }
+          />
+        ))}
+        {Object.keys(waiting).length ? (
+          <Row icon="copy-outline" color={T.accent} label={t("העתקת הרשימה לבנייה ({0})", Object.keys(waiting).length)} onPress={copyBuildList} />
+        ) : null}
         {deps > 0 ? <Row icon="git-branch-outline" label={t("ועוד {0} חבילות שהן צריכות", deps)} sub={t("{0} KB בסך הכל", Math.round(sizeOf(pkgs) / 1024))} /> : null}
         {missing.length ? (
           <Row icon="cloud-download-outline" color={T.accent} label={busy === "all" ? t("מתקין…") : t("התקנת מה שחסר ({0})", missing.length)} onPress={busy ? undefined : installAll} />

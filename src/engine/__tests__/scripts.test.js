@@ -82,3 +82,35 @@ describe("sandbox page", () => {
     expect(SANDBOX_HTML).not.toMatch(/connect-src/);
   });
 });
+
+describe("script safeguards", () => {
+  const { reviewScriptActions, BULK_SHIFT_LIMIT } = require("../scripts/runtime.js");
+  const shifts = { "2026-12-01": { type: "עבודה" }, "2026-12-02": { type: "עבודה" } };
+  const save = (date) => ({ action: "saveShift", args: { date, shift: {} } });
+
+  test("one new shift: no confirm, but it changes data", () => {
+    const r = reviewScriptActions([save("2026-12-19")], shifts);
+    expect(r).toMatchObject({ added: 1, needsConfirm: false, changesData: true });
+    expect(r.lines).toEqual([["להוסיף משמרת אחת"]]);
+  });
+
+  test("deleting or replacing a shift asks first", () => {
+    expect(reviewScriptActions([{ action: "deleteShift", args: { date: "2026-12-01" } }], shifts).needsConfirm).toBe(true);
+    const r = reviewScriptActions([save("2026-12-02")], shifts);
+    expect(r.needsConfirm).toBe(true);
+    expect(r.lines).toEqual([["לשנות משמרת קיימת אחת"]]);
+  });
+
+  test("more than the bulk limit asks first", () => {
+    const many = Array.from({ length: BULK_SHIFT_LIMIT + 1 }, (_, i) => save(`2026-11-1${i}`));
+    const r = reviewScriptActions(many, shifts);
+    expect(r.needsConfirm).toBe(true);
+    expect(r.lines).toEqual([["להוסיף {0} משמרות", BULK_SHIFT_LIMIT + 1]]);
+  });
+
+  test("settings only: backup but no confirm; navigation changes nothing", () => {
+    const r = reviewScriptActions([{ action: "setSettings", args: { values: { monthlyGoal: "1" } } }], shifts);
+    expect(r).toMatchObject({ needsConfirm: false, changesData: true, lines: [["לשנות הגדרות: {0}", "monthlyGoal"]] });
+    expect(reviewScriptActions([{ action: "goToPage", args: { page: "stats" } }], shifts).changesData).toBe(false);
+  });
+});

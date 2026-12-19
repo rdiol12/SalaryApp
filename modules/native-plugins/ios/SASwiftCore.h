@@ -15,17 +15,21 @@
 #include <stdbool.h>
 #include <string.h>
 #include <dlfcn.h>
+#include <pthread.h>
 
 #define SA_SWIFTCALL __attribute__((swiftcall))
-#define SA_MAX_REGS 8
+// Whole numbers: 8 travel in registers (6 on Intel), the rest on the stack, in order.
+// A value on the stack must be a full word (Int, a pointer, a String half...).
+#define SA_MAX_INTS 16
+#define SA_MAX_FPS 8
 
 typedef struct { uintptr_t w[4]; } SAWords;
 typedef struct { double d[4]; } SADoubles;
 
 typedef struct {
-  uintptr_t ints[SA_MAX_REGS];
+  uintptr_t ints[SA_MAX_INTS];
   int ni;
-  double fps[SA_MAX_REGS];
+  double fps[SA_MAX_FPS];
   int nf;
   void *context;   // self (x20)
   void *indirect;  // where a big result is written (x8)
@@ -33,10 +37,12 @@ typedef struct {
 
 #define SA_REG_PARAMS \
   uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, \
+  uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, \
   double, double, double, double, double, double, double, double, \
   __attribute__((swift_context)) void *, __attribute__((swift_error_result)) void **
 #define SA_REG_ARGS(c, error) \
   (c)->ints[0], (c)->ints[1], (c)->ints[2], (c)->ints[3], (c)->ints[4], (c)->ints[5], (c)->ints[6], (c)->ints[7], \
+  (c)->ints[8], (c)->ints[9], (c)->ints[10], (c)->ints[11], (c)->ints[12], (c)->ints[13], (c)->ints[14], (c)->ints[15], \
   (c)->fps[0], (c)->fps[1], (c)->fps[2], (c)->fps[3], (c)->fps[4], (c)->fps[5], (c)->fps[6], (c)->fps[7], \
   (c)->context, (error)
 
@@ -60,13 +66,13 @@ static inline SADoubles SACallDoubles(void *fn, const SACall *c, void **error) {
 }
 
 static inline bool SAPushInt(SACall *c, uintptr_t v) {
-  if (c->ni >= SA_MAX_REGS) return false;
+  if (c->ni >= SA_MAX_INTS) return false;
   c->ints[c->ni++] = v;
   return true;
 }
 
 static inline bool SAPushDouble(SACall *c, double v) {
-  if (c->nf >= SA_MAX_REGS) return false;
+  if (c->nf >= SA_MAX_FPS) return false;
   c->fps[c->nf++] = v;
   return true;
 }
@@ -151,6 +157,115 @@ static inline char *SADemangle(const char *symbol) {
   if (!fn) fn = (Fn)SASwiftSymbol("swift_demangle");
   if (!fn || !symbol) return NULL;
   return fn(symbol, strlen(symbol), NULL, NULL, 0);
+}
+
+#pragma mark async functions
+
+// An async Swift function doesn't return to its caller: it gets a "context"
+// (its own memory, with the address to continue at when it is done), and it
+// must run inside a task. So: a task is made, the task's first step calls the
+// function with a context that continues at SAAsyncReturned, and that hands
+// the result to "done" (on whatever thread Swift chose).
+//
+// Arguments travel in registers only here (this convention has the function
+// clean the stack itself, so nothing extra may be put there).
+#define SA_ASYNC __attribute__((swiftasynccall))
+#define SA_ACTX __attribute__((swift_async_context))
+#define SA_SELF __attribute__((swift_context))
+#if defined(__x86_64__)
+#define SA_ASYNC_INTS 6
+#define SA_AINT_PARAMS uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t,
+#define SA_AINT_ARGS(i) i[0], i[1], i[2], i[3], i[4], i[5],
+#else
+#define SA_ASYNC_INTS 8
+#define SA_AINT_PARAMS uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t,
+#define SA_AINT_ARGS(i) i[0], i[1], i[2], i[3], i[4], i[5], i[6], i[7],
+#endif
+
+typedef struct SAAsyncCall {
+  void *fn;
+  uint32_t contextSize;
+  uintptr_t ints[SA_ASYNC_INTS];  // a big result's address goes first, as a normal argument
+  double fps[SA_MAX_FPS];
+  void *context;                  // self
+  SAWords words;                  // what came back
+  SADoubles doubles;
+  void *error;                    // only meaningful for a function that throws
+  void (*done)(struct SAAsyncCall *);
+  void *info;
+  struct SAAsyncCall *next;
+} SAAsyncCall;
+
+typedef SA_ASYNC void (*SAAsyncFn)(SA_ACTX void *, SA_AINT_PARAMS double, double, double, double, double, double, double, double, SA_SELF void *);
+typedef SA_ASYNC void (*SAAsyncResume)(SA_ACTX void *);
+
+// Calls waiting for their task to start. A task gets no pointer of its own
+// (Swift would treat it as an object and release it), so it takes the next call.
+static pthread_mutex_t sSAAsyncLock = PTHREAD_MUTEX_INITIALIZER;
+static SAAsyncCall *sSAAsyncFirst, *sSAAsyncLast;
+
+// The function is done: it continues here with its own context and its result.
+SA_ASYNC static void SAAsyncReturned(SA_ACTX void *calleeContext, uintptr_t r0, uintptr_t r1, uintptr_t r2, uintptr_t r3,
+                                     double d0, double d1, double d2, double d3, SA_SELF void *error) {
+  typedef SA_SWIFTCALL void (*Dealloc)(void *);
+  void **mine = (void **)((void **)calleeContext)[0];
+  SAAsyncCall *st = (SAAsyncCall *)mine[2];
+  st->words.w[0] = r0; st->words.w[1] = r1; st->words.w[2] = r2; st->words.w[3] = r3;
+  st->doubles.d[0] = d0; st->doubles.d[1] = d1; st->doubles.d[2] = d2; st->doubles.d[3] = d3;
+  st->error = error;
+  ((Dealloc)SASwiftSymbol("swift_task_dealloc"))(calleeContext);
+  st->done(st);
+  // Our own step is done too: the task ends.
+  ((SAAsyncResume)mine[1])(mine);
+}
+
+// The task's first step.
+SA_ASYNC static void SAAsyncEntry(SA_ACTX void *context, SA_SELF void *unused) {
+  typedef SA_SWIFTCALL void *(*Alloc)(size_t);
+  pthread_mutex_lock(&sSAAsyncLock);
+  SAAsyncCall *st = sSAAsyncFirst;
+  if (st) sSAAsyncFirst = st->next;
+  if (!sSAAsyncFirst) sSAAsyncLast = NULL;
+  pthread_mutex_unlock(&sSAAsyncLock);
+  if (!st) {
+    ((SAAsyncResume)((void **)context)[1])(context);
+    return;
+  }
+  void **callee = (void **)((Alloc)SASwiftSymbol("swift_task_alloc"))(st->contextSize);
+  callee[0] = context;                    // who called
+  callee[1] = (void *)SAAsyncReturned;    // where to continue
+  ((void **)context)[2] = st;
+  const uintptr_t *i = st->ints;
+  const double *f = st->fps;
+  ((SAAsyncFn)st->fn)(callee, SA_AINT_ARGS(i) f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], st->context);
+}
+
+// An async function has a twin symbol ending in "Tu": where its code is
+// (relative to the twin) and how big a context it needs.
+static inline bool SAAsyncInfo(const void *twin, void **fn, uint32_t *contextSize) {
+  if (!twin) return false;
+  const int32_t *p = (const int32_t *)twin;
+  *fn = (void *)((intptr_t)p + p[0]);
+  *contextSize = (uint32_t)p[1];
+  return true;
+}
+
+// Starts the call. st must stay alive until st->done ran.
+static inline bool SAAsyncStart(SAAsyncCall *st) {
+  typedef struct { void *task; void *context; } Pair;
+  typedef SA_SWIFTCALL Pair (*Create)(size_t, void *, const void *, void *, void *, size_t);
+  Create create = (Create)SASwiftSymbol("swift_task_create_common");
+  if (!create || !st->fn || !SASwiftSymbol("swift_task_alloc") || !SASwiftSymbol("swift_task_dealloc")) return false;
+  st->next = NULL;
+  pthread_mutex_lock(&sSAAsyncLock);
+  if (sSAAsyncLast) sSAAsyncLast->next = st;
+  else sSAAsyncFirst = st;
+  sSAAsyncLast = st;
+  pthread_mutex_unlock(&sSAAsyncLock);
+  // Priority "default" (0x15), and start right away (bit 12). The context holds
+  // the two standard words and one of ours.
+  create(0x15 | (1 << 12), NULL, NULL, (void *)SAAsyncEntry, NULL, 3 * sizeof(void *));
+  return true;
 }
 
 #pragma mark The list of exported names of a loaded library

@@ -7,16 +7,20 @@
 //
 // The app has to describe the call (what each argument is, what comes back),
 // because nothing in the binary says so in a form that can be trusted for
-// every case. Not possible here: async functions, and more than 8 whole-number
-// or 8 floating point registers of arguments.
+// every case. async functions answer later, through an event. Limits: 16
+// whole-number values (8 for async) and 8 floating point values per call.
 //
-// Requests arrive through SARuntime (ops swiftFind, swiftType, swiftWitness, swiftCall).
+// Requests arrive through SARuntime (ops swiftFind, swiftName, swiftType, swiftWitness, swiftCall).
 
 #import <Foundation/Foundation.h>
 #import <stdlib.h>
-#if __APPLE__
+#ifndef SA_HAS_MACHO
+#define SA_HAS_MACHO __APPLE__
+#endif
+#if SA_HAS_MACHO
 #import <mach-o/dyld.h>
 #import <mach-o/loader.h>
+#import <mach-o/nlist.h>
 #endif
 #import "SASwiftCore.h"
 
@@ -25,6 +29,7 @@
 + (id)objectFrom:(id)v error:(NSError **)error;
 + (void)markInflight:(NSString *)what;
 + (void)clearInflight;
++ (void)emit:(NSDictionary *)event;
 @end
 
 @interface SASwiftCall : NSObject
@@ -119,7 +124,7 @@ static id SABridgeToObject(void *value, const void *type) {
 
 #pragma mark Finding functions
 
-#if __APPLE__
+#if SA_HAS_MACHO
 typedef struct {
   __unsafe_unretained NSMutableArray *out;
   __unsafe_unretained NSString *query;
@@ -135,7 +140,8 @@ static bool SAFindVisit(const char *name, void *info) {
   @autoreleasepool {
     NSString *symbol = [NSString stringWithUTF8String:name + 1];
     NSString *text = symbol ? SADemangled(symbol) : nil;
-    if (!text) return true;
+    // Twins and helpers of a function (async function pointer...) aren't functions to call.
+    if (!text || [symbol hasSuffix:@"Tu"] || [symbol hasSuffix:@"Tq"]) return true;
     if (st->query.length && [text rangeOfString:st->query options:NSCaseInsensitiveSearch].location == NSNotFound) return true;
     [st->out addObject:@{@"symbol": symbol, @"name": text, @"image": st->image}];
   }
@@ -172,25 +178,105 @@ static void SAFindInImage(const struct mach_header *mh, intptr_t slide, SAFindSt
 }
 #endif
 
+#if SA_HAS_MACHO
+// SalaryApp's own functions aren't exported, but the app's symbol list may
+// still name them (when the build didn't strip it). visit gets each Swift
+// symbol and its address, and returns false to stop.
+static void SAWalkSymbols(const struct mach_header *mh, intptr_t slide, bool (^visit)(const char *name, void *address)) {
+  if (mh->magic != MH_MAGIC_64) return;
+  const struct mach_header_64 *header = (const struct mach_header_64 *)mh;
+  const struct load_command *cmd = (const struct load_command *)(header + 1);
+  const struct segment_command_64 *linkedit = NULL;
+  const struct symtab_command *symtab = NULL;
+  for (uint32_t i = 0; i < header->ncmds; i++) {
+    if (cmd->cmd == LC_SEGMENT_64) {
+      const struct segment_command_64 *seg = (const struct segment_command_64 *)cmd;
+      if (strcmp(seg->segname, SEG_LINKEDIT) == 0) linkedit = seg;
+    } else if (cmd->cmd == LC_SYMTAB) {
+      symtab = (const struct symtab_command *)cmd;
+    }
+    cmd = (const struct load_command *)((const char *)cmd + cmd->cmdsize);
+  }
+  if (!linkedit || !symtab || symtab->symoff < linkedit->fileoff || symtab->stroff < linkedit->fileoff) return;
+  uintptr_t base = (uintptr_t)(linkedit->vmaddr + (uint64_t)slide - linkedit->fileoff);
+  const struct nlist_64 *list = (const struct nlist_64 *)(base + symtab->symoff);
+  const char *strings = (const char *)(base + symtab->stroff);
+  for (uint32_t i = 0; i < symtab->nsyms; i++) {
+    const struct nlist_64 *n = &list[i];
+    if ((n->n_type & N_STAB) || (n->n_type & N_TYPE) != N_SECT || n->n_un.n_strx >= symtab->strsize) continue;
+    const char *name = strings + n->n_un.n_strx;
+    if (name[0] != '_' || name[1] != '$' || (name[2] != 's' && name[2] != 'S')) continue;
+    if (!visit(name + 1, (void *)(uintptr_t)(n->n_value + (uint64_t)slide))) return;
+  }
+}
+
+static BOOL SAIsOwnImage(const char *path) {
+  NSString *bundle = [NSBundle mainBundle].bundlePath;
+  return path && bundle.length && [[NSString stringWithUTF8String:path] hasPrefix:bundle];
+}
+#endif
+
+static void *SAResolve(NSString *symbol) {
+  void *fn = SASwiftSymbol(symbol.UTF8String);
+  if (fn) return fn;
+#if SA_HAS_MACHO
+  static NSMutableDictionary<NSString *, NSValue *> *known;
+  if (!known) known = [NSMutableDictionary dictionary];
+  if (known[symbol]) return known[symbol].pointerValue;
+  __block void *found = NULL;
+  const char *want = symbol.UTF8String;
+  uint32_t n = _dyld_image_count();
+  for (uint32_t i = 0; i < n && !found; i++) {
+    if (!SAIsOwnImage(_dyld_get_image_name(i))) continue;
+    SAWalkSymbols(_dyld_get_image_header(i), _dyld_get_image_vmaddr_slide(i), ^bool(const char *name, void *address) {
+      if (strcmp(name, want) != 0) return true;
+      found = address;
+      return false;
+    });
+  }
+  if (found) known[symbol] = [NSValue valueWithPointer:found];
+  return found;
+#else
+  return NULL;
+#endif
+}
+
 static id SAFind(NSDictionary *req, NSError **error) {
-#if __APPLE__
+#if SA_HAS_MACHO
   NSString *image = [req[@"image"] isKindOfClass:[NSString class]] ? req[@"image"] : @"";
   NSString *query = [req[@"query"] isKindOfClass:[NSString class]] ? req[@"query"] : @"";
   NSUInteger limit = MIN(MAX([req[@"limit"] integerValue], 1), 500);
   NSMutableArray *out = [NSMutableArray array];
-  NSString *bundle = [NSBundle mainBundle].bundlePath;
   uint32_t n = _dyld_image_count();
   for (uint32_t i = 0; i < n && out.count < limit; i++) {
     const char *path = _dyld_get_image_name(i);
     if (!path) continue;
-    NSString *full = [NSString stringWithUTF8String:path];
-    NSString *last = full.lastPathComponent;
+    NSString *last = [NSString stringWithUTF8String:path].lastPathComponent;
+    BOOL own = SAIsOwnImage(path);
     // With no library named: SalaryApp's own code and the frameworks packed with it.
-    BOOL match = image.length ? [last rangeOfString:image options:NSCaseInsensitiveSearch].location != NSNotFound
-                              : (bundle.length && [full hasPrefix:bundle]);
+    BOOL match = image.length ? [last rangeOfString:image options:NSCaseInsensitiveSearch].location != NSNotFound : own;
     if (!match) continue;
     SAFindState st = { out, query, last, limit, 0 };
+    NSUInteger before = out.count;
     SAFindInImage(_dyld_get_image_header(i), _dyld_get_image_vmaddr_slide(i), &st);
+    if (own && out.count == before) {
+      // Nothing exported: read the symbol list instead.
+      __block long scanned = 0;
+      SAWalkSymbols(_dyld_get_image_header(i), _dyld_get_image_vmaddr_slide(i), ^bool(const char *name, void *address) {
+        if (++scanned > 600000) return false;
+        // Twins and helpers of a function aren't functions to call.
+        size_t len = strlen(name);
+        if (len > 2 && name[len - 2] == 'T') return true;
+        @autoreleasepool {
+          NSString *symbol = [NSString stringWithUTF8String:name];
+          NSString *text = symbol ? SADemangled(symbol) : nil;
+          if (!text) return true;
+          if (query.length && [text rangeOfString:query options:NSCaseInsensitiveSearch].location == NSNotFound) return true;
+          [out addObject:@{@"symbol": symbol, @"name": text, @"image": last}];
+        }
+        return out.count < limit;
+      });
+    }
   }
   return out;
 #else
@@ -306,82 +392,56 @@ static BOOL SAPushArg(SACall *call, NSDictionary *a, NSMutableArray<SASwiftTemp 
     return YES;
   }
   for (NSNumber *n in ints) {
-    if (!SAPushInt(call, (uintptr_t)n.unsignedLongLongValue)) { *error = SASwiftError(@"Too many arguments (8 registers at most)"); return NO; }
+    if (!SAPushInt(call, (uintptr_t)n.unsignedLongLongValue)) { *error = SASwiftError(@"Too many arguments (16 whole-number values at most)"); return NO; }
   }
   for (NSNumber *n in doubles) {
     BOOL ok = isFloat ? SAPushFloat(call, n.floatValue) : SAPushDouble(call, n.doubleValue);
-    if (!ok) { *error = SASwiftError(@"Too many decimal arguments (8 registers at most)"); return NO; }
+    if (!ok) { *error = SASwiftError(@"Too many decimal arguments (8 at most)"); return NO; }
   }
   return YES;
 }
 
-static id SACallSwift(NSDictionary *req, NSError **error) {
-  NSString *symbol = req[@"symbol"];
-  if (!SAIsSwiftSymbol(symbol)) { *error = SASwiftError(@"A Swift function is named by its symbol ($s...). swift.find gives it."); return nil; }
-  void *fn = SASwiftSymbol(symbol.UTF8String);
-  if (!fn) { *error = SASwiftError([NSString stringWithFormat:@"No Swift function with the symbol %@", symbol]); return nil; }
-  NSString *text = SADemangled(symbol) ?: symbol;
-  if ([text rangeOfString:@" async "].location != NSNotFound || [text hasSuffix:@" async"]) {
-    *error = SASwiftError(@"async Swift functions can't be called this way");
-    return nil;
-  }
-  // An initializer takes ownership of what it is given; everything else only borrows.
-  BOOL owned = [req[@"owned"] isKindOfClass:[NSNumber class]] ? [req[@"owned"] boolValue] : [text rangeOfString:@"init("].location != NSNotFound;
+// A function's address: an exported one by name, or one of SalaryApp's own from its symbol list.
+static void *SAResolve(NSString *symbol);
 
+// One call, from the request to the answer.
+@interface SASwiftPlan : NSObject {
+ @public
   SACall call;
-  memset(&call, 0, sizeof call);
-  NSMutableArray<SASwiftTemp *> *temps = [NSMutableArray array];
-  NSMutableArray *keep = [NSMutableArray array];
-  void (^cleanup)(BOOL) = ^(BOOL destroy) {
-    for (SASwiftTemp *t in temps) {
-      if (destroy) SADestroyValue(t.buffer, t.type);
-      free(t.buffer);
-    }
-  };
-  NSArray *args = [req[@"args"] isKindOfClass:[NSArray class]] ? req[@"args"] : @[];
-  for (NSUInteger i = 0; i < args.count; i++) {
-    if (!SAPushArg(&call, args[i], temps, keep, NO, error)) {
-      *error = SASwiftError([NSString stringWithFormat:@"Argument %lu: %@", (unsigned long)i + 1, (*error).localizedDescription]);
-      cleanup(YES);
-      return nil;
-    }
-  }
-  if ([req[@"self"] isKindOfClass:[NSDictionary class]] && !SAPushArg(&call, req[@"self"], temps, keep, YES, error)) {
-    cleanup(YES);
-    return nil;
-  }
+  SAAsyncCall async;
+}
+@property (nonatomic) void *fn;
+@property (nonatomic, copy) NSString *text;
+@property (nonatomic, copy) NSString *callback;
+@property (nonatomic, copy) NSString *owner;
+@property (nonatomic) NSMutableArray<SASwiftTemp *> *temps;
+@property (nonatomic) NSMutableArray *keep;
+@property (nonatomic, copy) NSString *resultKind;
+@property (nonatomic, copy) NSString *resultPass;
+@property (nonatomic) const void *resultType;
+@property (nonatomic) void *resultBuffer;
+@property (nonatomic) BOOL owned;
+@property (nonatomic) BOOL throws;
+@property (nonatomic) BOOL isAsync;
+@end
 
-  NSDictionary *ret = [req[@"returns"] isKindOfClass:[NSDictionary class]] ? req[@"returns"] : @{@"k": @"void"};
-  NSString *rk = [ret[@"k"] description];
-  const void *rtype = NULL;
-  NSString *rpass = nil;
-  void *rbuf = NULL;
-  if ([rk isEqualToString:@"string"]) rtype = SATypeByMangledName("SS");
-  if ([rk isEqualToString:@"value"]) {
-    rtype = SATypeFrom(ret[@"type"], NULL);
-    if (!rtype) {
-      *error = SASwiftError([NSString stringWithFormat:@"No Swift type named %@", [SAStrings(ret[@"type"]).firstObject description]]);
-      cleanup(YES);
-      return nil;
-    }
-    rpass = SAPassOf(ret, rtype);
-    if (![rpass isEqualToString:@"indirect"] && SATypeSize(rtype) > 4 * sizeof(uintptr_t)) rpass = @"indirect";
-  }
-  if (rtype) {
-    rbuf = SAAllocValue(rtype);
-    if ([rpass isEqualToString:@"indirect"]) call.indirect = rbuf;
-  }
-  BOOL fp = [rk isEqualToString:@"double"] || [rk isEqualToString:@"float"] || [rpass isEqualToString:@"doubles"];
+@implementation SASwiftPlan
 
-  void *thrown = NULL;
-  SAWords words = {{0, 0, 0, 0}};
-  SADoubles doubles = {{0, 0, 0, 0}};
-  [SARuntime markInflight:[NSString stringWithFormat:@"swift %@", text]];
-  if (fp) doubles = SACallDoubles(fn, &call, &thrown);
-  else words = SACallWords(fn, &call, &thrown);
-  [SARuntime clearInflight];
-  cleanup(!owned);
+- (void)cleanup:(BOOL)destroy {
+  for (SASwiftTemp *t in self.temps) {
+    if (destroy) SADestroyValue(t.buffer, t.type);
+    free(t.buffer);
+  }
+  [self.temps removeAllObjects];
+}
 
+// What came back, as JSON for the app.
+- (id)finish:(SAWords)words doubles:(SADoubles)doubles thrown:(void *)thrown error:(NSError **)error {
+  [self cleanup:!self.owned];
+  NSString *rk = self.resultKind;
+  void *rbuf = self.resultBuffer;
+  const void *rtype = self.resultType;
+  self.resultBuffer = NULL;
   if (thrown) {
     // A thrown Swift error is also an NSError.
     NSError *e = (__bridge_transfer NSError *)thrown;
@@ -405,8 +465,9 @@ static id SACallSwift(NSDictionary *req, NSError **error) {
     return [SARuntime jsonFrom:o depth:0];
   }
   if (rtype && rbuf) {
-    if ([rpass isEqualToString:@"doubles"]) memcpy(rbuf, doubles.d, MIN(SATypeSize(rtype), sizeof doubles.d));
-    else if (!call.indirect) memcpy(rbuf, words.w, MIN(SATypeSize(rtype), sizeof words.w));
+    BOOL indirect = [self.resultPass isEqualToString:@"indirect"];
+    if ([self.resultPass isEqualToString:@"doubles"]) memcpy(rbuf, doubles.d, MIN(SATypeSize(rtype), sizeof doubles.d));
+    else if (!indirect) memcpy(rbuf, words.w, MIN(SATypeSize(rtype), sizeof words.w));
     id o = SABridgeToObject(rbuf, rtype);
     SADestroyValue(rbuf, rtype);
     free(rbuf);
@@ -415,6 +476,120 @@ static id SACallSwift(NSDictionary *req, NSError **error) {
   free(rbuf);
   *error = SASwiftError([NSString stringWithFormat:@"Unknown kind of result: %@", rk]);
   return nil;
+}
+
+@end
+
+static SASwiftPlan *SAMakePlan(NSDictionary *req, NSError **error) {
+  NSString *symbol = req[@"symbol"];
+  if (!SAIsSwiftSymbol(symbol)) { *error = SASwiftError(@"A Swift function is named by its symbol ($s...). swift.find gives it."); return nil; }
+  SASwiftPlan *plan = [SASwiftPlan new];
+  plan.text = SADemangled(symbol) ?: symbol;
+  void *twin = SAResolve([symbol stringByAppendingString:@"Tu"]);
+  plan.isAsync = twin != NULL;
+  if (plan.isAsync) {
+    void *fn = NULL;
+    uint32_t size = 0;
+    SAAsyncInfo(twin, &fn, &size);
+    plan.fn = fn;
+    plan->async.fn = fn;
+    plan->async.contextSize = size;
+  } else {
+    plan.fn = SAResolve(symbol);
+  }
+  if (!plan.fn) { *error = SASwiftError([NSString stringWithFormat:@"No Swift function with the symbol %@", symbol]); return nil; }
+  if ([req[@"callback"] isKindOfClass:[NSString class]]) plan.callback = req[@"callback"];
+  if (plan.isAsync && !plan.callback.length) { *error = SASwiftError(@"An async Swift function needs somewhere to answer"); return nil; }
+  // An initializer takes ownership of what it is given; everything else only borrows.
+  plan.owned = [req[@"owned"] isKindOfClass:[NSNumber class]] ? [req[@"owned"] boolValue] : [plan.text rangeOfString:@"init("].location != NSNotFound;
+  plan.throws = [plan.text rangeOfString:@" throws"].location != NSNotFound;
+  plan.temps = [NSMutableArray array];
+  plan.keep = [NSMutableArray array];
+
+  NSArray *args = [req[@"args"] isKindOfClass:[NSArray class]] ? req[@"args"] : @[];
+  for (NSUInteger i = 0; i < args.count; i++) {
+    if (!SAPushArg(&plan->call, args[i], plan.temps, plan.keep, NO, error)) {
+      *error = SASwiftError([NSString stringWithFormat:@"Argument %lu: %@", (unsigned long)i + 1, (*error).localizedDescription]);
+      [plan cleanup:YES];
+      return nil;
+    }
+  }
+  if ([req[@"self"] isKindOfClass:[NSDictionary class]] && !SAPushArg(&plan->call, req[@"self"], plan.temps, plan.keep, YES, error)) {
+    [plan cleanup:YES];
+    return nil;
+  }
+
+  NSDictionary *ret = [req[@"returns"] isKindOfClass:[NSDictionary class]] ? req[@"returns"] : @{@"k": @"void"};
+  plan.resultKind = [ret[@"k"] description];
+  if ([plan.resultKind isEqualToString:@"string"]) plan.resultType = SATypeByMangledName("SS");
+  if ([plan.resultKind isEqualToString:@"value"]) {
+    plan.resultType = SATypeFrom(ret[@"type"], NULL);
+    if (!plan.resultType) {
+      *error = SASwiftError([NSString stringWithFormat:@"No Swift type named %@", [SAStrings(ret[@"type"]).firstObject description]]);
+      [plan cleanup:YES];
+      return nil;
+    }
+    NSString *pass = SAPassOf(ret, plan.resultType);
+    if (![pass isEqualToString:@"indirect"] && SATypeSize(plan.resultType) > 4 * sizeof(uintptr_t)) pass = @"indirect";
+    plan.resultPass = pass;
+  }
+  if (plan.resultType) {
+    plan.resultBuffer = SAAllocValue(plan.resultType);
+    if ([plan.resultPass isEqualToString:@"indirect"]) plan->call.indirect = plan.resultBuffer;
+  }
+  return plan;
+}
+
+// An async call is over (on some thread of Swift's): the answer goes to the app as an event.
+static void SAAsyncFinished(SAAsyncCall *st) {
+  SASwiftPlan *plan = (__bridge_transfer SASwiftPlan *)st->info;
+  dispatch_async(dispatch_get_main_queue(), ^{
+    NSError *e = nil;
+    id value = [plan finish:plan->async.words doubles:plan->async.doubles thrown:plan.throws ? plan->async.error : NULL error:&e];
+    NSDictionary *answer = e ? @{@"ok": @NO, @"error": e.localizedDescription ?: @"Error"} : @{@"ok": @YES, @"value": value ?: [NSNull null]};
+    [SARuntime emit:@{@"callback": plan.callback ?: @"", @"args": @[answer]}];
+  });
+}
+
+static id SACallSwift(NSDictionary *req, NSError **error) {
+  SASwiftPlan *plan = SAMakePlan(req, error);
+  if (!plan) return nil;
+  BOOL fp = [plan.resultKind isEqualToString:@"double"] || [plan.resultKind isEqualToString:@"float"] || [plan.resultPass isEqualToString:@"doubles"];
+
+  if (plan.isAsync) {
+    // Registers only, and a big result's address goes first, as a normal argument.
+    SAAsyncCall *a = &plan->async;
+    int n = 0;
+    if (plan->call.indirect) a->ints[n++] = (uintptr_t)plan->call.indirect;
+    if (plan->call.ni + n > SA_ASYNC_INTS) {
+      [plan cleanup:YES];
+      free(plan.resultBuffer);
+      *error = SASwiftError(@"Too many arguments for an async function (8 registers at most)");
+      return nil;
+    }
+    for (int i = 0; i < plan->call.ni; i++) a->ints[n++] = plan->call.ints[i];
+    memcpy(a->fps, plan->call.fps, sizeof a->fps);
+    a->context = plan->call.context;
+    a->done = SAAsyncFinished;
+    a->info = (__bridge_retained void *)plan;
+    if (!SAAsyncStart(a)) {
+      (void)(__bridge_transfer SASwiftPlan *)a->info;
+      [plan cleanup:YES];
+      free(plan.resultBuffer);
+      *error = SASwiftError(@"Swift's async runtime isn't available");
+      return nil;
+    }
+    return @{@"__swiftPending": @YES};
+  }
+
+  void *thrown = NULL;
+  SAWords words = {{0, 0, 0, 0}};
+  SADoubles doubles = {{0, 0, 0, 0}};
+  [SARuntime markInflight:[NSString stringWithFormat:@"swift %@", plan.text]];
+  if (fp) doubles = SACallDoubles(plan.fn, &plan->call, &thrown);
+  else words = SACallWords(plan.fn, &plan->call, &thrown);
+  [SARuntime clearInflight];
+  return [plan finish:words doubles:doubles thrown:thrown error:error];
 }
 
 @implementation SASwiftCall
@@ -427,7 +602,10 @@ static id SACallSwift(NSDictionary *req, NSError **error) {
     NSString *found = nil;
     const void *type = SATypeFrom(req[@"type"], &found);
     if (!type) return [NSNull null];
+    // A class's first word is its own class (a pointer); other kinds have a small number there.
+    uintptr_t kind = *(const uintptr_t *)type;
     return @{
+      @"isClass": @(kind == 0 || kind > 0x7FF),
       @"mangled": found ?: @"",
       @"size": @(SATypeSize(type)),
       @"stride": @(SATypeStride(type)),
@@ -438,6 +616,13 @@ static id SACallSwift(NSDictionary *req, NSError **error) {
   if ([op isEqualToString:@"swiftWitness"]) {
     const void *type = SATypeFrom(req[@"type"], NULL);
     return (type && SAWitnessFrom(type, req[@"protocol"])) ? @YES : @NO;
+  }
+  if ([op isEqualToString:@"swiftName"]) {
+    NSString *symbol = req[@"symbol"];
+    if (!SAIsSwiftSymbol(symbol)) return [NSNull null];
+    NSString *text = SADemangled(symbol);
+    if (!text || !SAResolve(symbol)) return [NSNull null];
+    return @{@"name": text, @"async": @(SAResolve([symbol stringByAppendingString:@"Tu"]) != NULL)};
   }
   if ([op isEqualToString:@"swiftCall"]) return SACallSwift(req, error);
   *error = SASwiftError([NSString stringWithFormat:@"Unknown op %@", op]);

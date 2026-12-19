@@ -11,7 +11,7 @@
 import { Platform } from "react-native";
 import { requireOptionalNativeModule } from "expo-modules-core";
 import { t } from "../../i18n";
-import { cleanSwiftArg, cleanSwiftReturn, swiftProtocolSymbols, swiftTypeNames } from "./swiftNames";
+import { cleanSwiftArg, cleanSwiftReturn, swiftAutoCall, swiftAutoNeedsOwner, swiftProtocolSymbols, swiftSignature, swiftTypeNames } from "./swiftNames";
 
 const onPhone = Platform.OS === "ios" || Platform.OS === "android";
 const Native = onPhone ? requireOptionalNativeModule("NativePlugins") : null;
@@ -19,11 +19,12 @@ const Native = onPhone ? requireOptionalNativeModule("NativePlugins") : null;
 export const RUNTIME_OPS = [
   "call", "new", "get", "set", "methods", "exists", "symbol", "release", "releaseAll", "context", "activity",
   "block", "delegate", "loadFramework", "proxy",
-  "swiftFind", "swiftType", "swiftWitness", "swiftCall",
+  "swiftFind", "swiftType", "swiftWitness", "swiftCall", "swiftName", "swiftAuto",
+  "find",
 ];
-const SWIFT_OPS = ["swiftFind", "swiftType", "swiftWitness", "swiftCall"];
+const SWIFT_OPS = ["swiftFind", "swiftType", "swiftWitness", "swiftCall", "swiftName", "swiftAuto"];
 const OBJC_ONLY = ["symbol", "block", "delegate", "loadFramework", ...SWIFT_OPS];
-const JAVA_ONLY = ["context", "activity", "proxy"];
+const JAVA_ONLY = ["context", "activity", "proxy", "find"];
 const CALLBACK_ID = /^cb_[A-Za-z0-9_]{1,40}$/;
 const strings = (a, max = 40) => (Array.isArray(a) ? a.slice(0, max).map(String) : []);
 export const runtimeLang = () => (Platform.OS === "ios" ? "objc" : Platform.OS === "android" ? "java" : null);
@@ -47,12 +48,18 @@ function cleanSwiftOp(op, args) {
   }
   const symbol = String(args.symbol || "");
   if (!/^\$[sS][A-Za-z0-9_$.]{2,1000}$/.test(symbol)) throw new Error(t("פונקציית Swift נקראת לפי הסמל שלה ($s...). swift.find מוצא אותו"));
+  if (op === "swiftName") return { op, symbol };
   const list = Array.isArray(args.args) ? args.args : [];
-  if (list.length > 16) throw new Error(t("יותר מדי ערכים לפונקציה"));
-  const req = { op, symbol, args: list.map((a) => cleanSwiftArg(a, noType)), returns: cleanSwiftReturn(args.returns, noType) };
+  if (list.length > 24) throw new Error(t("יותר מדי ערכים לפונקציה"));
+  const extras = {};
+  // Where an async function's answer goes.
+  if (CALLBACK_ID.test(String(args.callback || ""))) extras.callback = String(args.callback);
+  if (typeof args.owned === "boolean") extras.owned = args.owned;
+  if (typeof args.main === "boolean") extras.main = args.main;
+  // swiftAuto: plain values; the phone's name for the function says what they are (see runRuntime).
+  if (op === "swiftAuto") return { op, symbol, args: list, self: args.self === undefined ? null : args.self, ...extras };
+  const req = { op, symbol, args: list.map((a) => cleanSwiftArg(a, noType)), returns: cleanSwiftReturn(args.returns, noType), ...extras };
   if (args.self != null) req.self = cleanSwiftArg(args.self, noType);
-  if (typeof args.owned === "boolean") req.owned = args.owned;
-  if (typeof args.main === "boolean") req.main = args.main;
   return req;
 }
 
@@ -81,6 +88,8 @@ export function cleanRuntimeRequest(args = {}, lang = runtimeLang()) {
     return req;
   }
   if (op === "loadFramework") return { op, name: String(args.name || "") };
+  // Kotlin / Java functions packed into SalaryApp, by name (JavaRuntime.kt).
+  if (op === "find") return { op, query: String(args.query || "").slice(0, 120), package: String(args.package || "").slice(0, 200), limit: Math.min(Math.max(Math.trunc(Number(args.limit)) || 60, 1), 500) };
   if (SWIFT_OPS.includes(op)) return cleanSwiftOp(op, args);
   if (args.target != null) {
     const tg = args.target;
@@ -148,18 +157,54 @@ export const runtimeSupported = () => !!Native?.runtime;
 export async function runRuntime(args, appId, deliver) {
   if (!onPhone) throw new Error(t("זה עובד רק בטלפון"));
   if (!Native?.runtime) throw new Error(t("צריך גרסה חדשה של SalaryApp פעם אחת, עם הגישה הישירה לטלפון"));
-  const req = cleanRuntimeRequest(args);
-  if (SWIFT_OPS.includes(req.op) && !(Native.bridgeVersion >= 4)) throw new Error(t("צריך גרסה חדשה של SalaryApp פעם אחת, עם הקריאה לפונקציות Swift"));
+  let req = cleanRuntimeRequest(args);
+  if (SWIFT_OPS.includes(req.op) && !(Native.bridgeVersion >= 5)) throw new Error(t("צריך גרסה חדשה של SalaryApp פעם אחת, עם הקריאה לפונקציות Swift"));
+  if (req.op === "find" && !(Native.bridgeVersion >= 5)) throw new Error(t("צריך גרסה חדשה של SalaryApp פעם אחת, עם החיפוש של פונקציות Kotlin"));
+  if (req.op === "swiftAuto") req = await describeSwiftCall(req, (r) => ask({ ...r, owner: String(appId || "") }));
   if (req.callback) {
     if (typeof deliver !== "function") throw new Error(t("לא הייתה תשובה"));
     listen();
     callbacks.set(req.callback, { appId, deliver });
   }
   req.owner = String(appId || "");
+  let value;
+  try {
+    value = await ask(req);
+  } catch (e) {
+    if (SWIFT_OPS.includes(req.op) && req.callback) callbacks.delete(req.callback);
+    throw e;
+  }
+  // A Swift call that already answered has nothing more to say.
+  if (SWIFT_OPS.includes(req.op) && req.callback && !(value && value.__swiftPending)) callbacks.delete(req.callback);
+  remember(appId, value);
+  return value;
+}
+
+async function ask(req) {
   const out = JSON.parse(await Native.runtime(JSON.stringify(req)));
   if (!out || !out.ok) throw new Error(out?.error || t("לא הייתה תשובה"));
-  remember(appId, out.value);
   return out.value;
+}
+
+/**
+ * swift.auto: the phone gives the function's readable name, and that says what
+ * each value is. ask(request) asks the phone. Returns a full swiftCall request.
+ */
+export async function describeSwiftCall(req, askPhone) {
+  const info = await askPhone({ op: "swiftName", symbol: req.symbol });
+  if (!info) throw new Error(t("אין פונקציית Swift עם הסמל {0}", req.symbol));
+  const sig = swiftSignature(info.name);
+  if (!sig) throw new Error(t("אי אפשר לנחש לבד איך קוראים ל-{0}. צריך לתאר את הקריאה עם swift.fn", info.name));
+  const owner = swiftAutoNeedsOwner(sig) ? await askPhone({ op: "swiftType", type: swiftTypeNames(sig.owner) }) : null;
+  if (swiftAutoNeedsOwner(sig) && !owner) throw new Error(t("אין ב-Swift סוג בשם {0}", sig.owner));
+  let call;
+  try {
+    call = swiftAutoCall(sig, req.args, req.self, owner);
+  } catch (e) {
+    throw new Error(t("הערכים לא מתאימים לפונקציה: {0}", info.name));
+  }
+  const { op: _op, symbol: _symbol, args: _args, self: _self, ...extras } = req;
+  return cleanSwiftOp("swiftCall", { ...extras, symbol: req.symbol, ...call });
 }
 
 /** Lets go of every native object an app still holds (when it closes). */

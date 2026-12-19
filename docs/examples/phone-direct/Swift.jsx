@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { View, Text, TextInput, Pressable } from "react-native";
-import { swift, Icon } from "salaryapp";
+import { swift, kotlin, Icon } from "salaryapp";
 import { isIOS, isAndroid } from "./Phone";
 // Real SwiftUI on the iPhone, the same way Expo's docs show it.
 import { Host as SHost, Form, Section, Toggle, Slider as SSlider, Gauge, Picker, Text as SText, Chart } from "@expo/ui/swift-ui";
@@ -137,6 +137,44 @@ function AiCard({ onError }) {
   );
 }
 
+/* Android: Kotlin functions packed into SalaryApp, by name. */
+function KotlinCard({ onError }) {
+  const [pkg, setPkg] = useState("kotlin.text");
+  const [query, setQuery] = useState("repeat");
+  const [found, setFound] = useState(null);
+  const [out, setOut] = useState("");
+  const run = (job) => () => job().catch((e) => onError(err(e)));
+  const search = run(async () => setFound(await kotlin.find(query, { package: pkg, limit: 25 })));
+  const demo = run(async () => {
+    const twice = await kotlin.fn("kotlin.text.StringsKt", "repeat", "ab", 3);
+    const padded = await kotlin.fn("kotlin.text.StringsKt", "padStart", "7", 3, "0");
+    // A suspend function: delay(ms) from kotlinx.coroutines.
+    const t0 = Date.now();
+    await kotlin.suspend("kotlinx.coroutines.DelayKt", "delay", 300);
+    setOut(`repeat: ${twice}\npadStart: ${padded}\nsuspend delay: ${Date.now() - t0} ms`);
+  });
+  return (
+    <Card>
+      <H>כל פונקציית Kotlin, לפי השם</H>
+      <Dim>הטלפון עצמו מוצא את הפונקציה וקורא לה. שום דבר לא עובר קומפילציה.</Dim>
+      <Btn title="3 קריאות לדוגמה" onPress={demo} />
+      {out ? <Mono>{out}</Mono> : null}
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        <TextInput value={pkg} onChangeText={setPkg} placeholder="חבילה" placeholderTextColor={C.dim} autoCapitalize="none" style={{ flex: 1, backgroundColor: C.card2, color: C.text, borderRadius: 10, padding: 10, textAlign: "left" }} />
+        <TextInput value={query} onChangeText={setQuery} placeholder="מה לחפש" placeholderTextColor={C.dim} autoCapitalize="none" style={{ flex: 1, backgroundColor: C.card2, color: C.text, borderRadius: 10, padding: 10, textAlign: "left" }} />
+      </View>
+      <Btn title="חפש פונקציות" onPress={search} />
+      {found ? <Dim>{found.length ? `נמצאו ${found.length}` : "לא נמצא כלום"}</Dim> : null}
+      {(found || []).slice(0, 25).map((f, i) => (
+        <View key={i} style={{ backgroundColor: C.card2, borderRadius: 10, padding: 8, gap: 2 }}>
+          <Mono color={C.text}>{f.signature}</Mono>
+          <Mono color={C.dim}>{f.class}</Mono>
+        </View>
+      ))}
+    </Card>
+  );
+}
+
 /* Any Swift function by its name, with nothing compiled: find it, say what goes in and out, call it. */
 function AnyFnCard({ onError }) {
   const [lib, setLib] = useState("CryptoKit");
@@ -146,24 +184,29 @@ function AnyFnCard({ onError }) {
   const run = (job) => () => job().catch((e) => onError(err(e)));
   const search = run(async () => setFound(await swift.find(query, { framework: lib, limit: 25 })));
   const demo = run(async () => {
-    // String.uppercased() -> String: the text itself is the function's "self".
-    const upper = await swift.fn("$sSS10uppercasedSSyF", { args: ["shalom"], returns: "String" });
-    // String.count -> Int
-    const count = await swift.fn("$sSS5countSivg", { args: ["שלום לכולם"], returns: "Int" });
-    // max<T: Comparable>(T, T) -> T: a generic gets its values by address, then the type and its proof.
+    // swift.auto: plain values. The function's own name says what each one is.
+    const upper = await swift.auto("$sSS10uppercasedSSyF", { self: "shalom" }); // String.uppercased()
+    const count = await swift.auto("$sSS5countSivg", { self: "שלום לכולם" }); // String.count
+    // swift.fn: the app describes the call. max<T: Comparable>(T, T) -> T is generic:
+    // its values go by address, then the type and its proof of being Comparable.
     const biggest = await swift.fn("$ss3maxyxx_xtSLRzlF", {
       args: [swift.value("Int", 3, "indirect"), swift.value("Int", 9, "indirect"), swift.meta("Int"), swift.witness("Int", "Comparable")],
       returns: { type: "Int", pass: "indirect" },
     });
+    // An async function: Task.sleep(nanoseconds:). The answer comes when Swift is done.
+    const t0 = Date.now();
+    await swift.fn("$sScTss5NeverORszABRs_rlE5sleep11nanosecondsys6UInt64V_tYaKFZ", { args: [300000000] });
+    const slept = Date.now() - t0;
     const size = await swift.type("[String: Int]");
-    setOut(`uppercased: ${upper}\ncount: ${count}\nmax(3, 9): ${biggest}\n[String: Int]: ${size ? size.size + " bytes" : "?"}`);
+    setOut(`uppercased: ${upper}\ncount: ${count}\nmax(3, 9): ${biggest}\nasync sleep: ${slept} ms\n[String: Int]: ${size ? size.size + " bytes" : "?"}`);
   });
-  if (!isIOS()) return <Card><H>כל פונקציית Swift</H><Dim>רק באייפון: חיפוש וקריאה לפונקציות Swift לפי השם שלהן.</Dim></Card>;
+  if (isAndroid()) return <KotlinCard onError={onError} />;
+  if (!isIOS()) return <Card><H>כל פונקציית Swift</H><Dim>רק בטלפון: חיפוש וקריאה לפונקציות Swift (באייפון) או Kotlin (באנדרואיד) לפי השם שלהן.</Dim></Card>;
   return (
     <Card>
       <H>כל פונקציית Swift, לפי השם</H>
       <Dim>האייפון עצמו מוצא את הפונקציה וקורא לה. שום דבר לא עובר קומפילציה.</Dim>
-      <Btn title="3 קריאות לדוגמה" onPress={demo} />
+      <Btn title="4 קריאות לדוגמה" onPress={demo} />
       {out ? <Mono>{out}</Mono> : null}
       <View style={{ flexDirection: "row", gap: 8 }}>
         <TextInput value={lib} onChangeText={setLib} placeholder="ספרייה" placeholderTextColor={C.dim} autoCapitalize="none" style={{ flex: 1, backgroundColor: C.card2, color: C.text, borderRadius: 10, padding: 10, textAlign: "left" }} />

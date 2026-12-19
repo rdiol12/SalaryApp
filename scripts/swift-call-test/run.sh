@@ -10,5 +10,5 @@ out=$(mktemp -d)
 "$SWIFT/bin/swiftc" -emit-library -module-name Test -O "$here/sample.swift" -o "$out/libTest.so"
 lib="$SWIFT/lib/swift/linux"
 [ -d "$lib" ] || lib="$SWIFT/lib/swift/macosx"
-"$SWIFT/bin/clang" -O2 -Wall -I"$core" "$here/test.c" -o "$out/test" -L"$out" -lTest -L"$lib" -lswiftCore -ldl
+"$SWIFT/bin/clang" -O2 -Wall -I"$core" "$here/test.c" -o "$out/test" -L"$out" -lTest -L"$lib" -lswiftCore -lswift_Concurrency -ldl -lpthread
 LD_LIBRARY_PATH="$out:$lib" DYLD_LIBRARY_PATH="$out:$lib" "$out/test"

@@ -14,6 +14,53 @@ import {
 } from "../../utils/backup.js";
 import { darkTheme as T, themedStyles } from "../../constants/theme.js";
 
+/**
+ * Pick a backup file, confirm, and hand it to onRestore. Used by the
+ * settings and by the side menu.
+ */
+export const pickAndRestoreBackup = async (onRestore) => {
+  try {
+    const result = await DocumentPicker.getDocumentAsync({
+      type: ["application/json", "public.json", "text/plain", "*/*"],
+      copyToCacheDirectory: true,
+    });
+
+    if (result.canceled) return;
+
+    const file = result.assets ? result.assets[0] : result;
+    const content = await FileSystem.readAsStringAsync(file.uri);
+    const backup = parseBackup(content);
+
+    Alert.alert(
+      "שחזור נתונים",
+      `${describeBackup(backup)}.\n\nכל הנתונים שבטלפון עכשיו (הגדרות, עבודות ומשמרות) יוחלפו בנתוני הגיבוי. להמשיך?`,
+      [
+        { text: "ביטול", style: "cancel" },
+        {
+          text: "שחזר",
+          style: "destructive",
+          onPress: () => {
+            try {
+              onRestore(backup);
+              Alert.alert("הצלחה", "הנתונים שוחזרו בהצלחה");
+            } catch (e) {
+              console.error(e);
+              Alert.alert("שגיאה", "שחזור נכשל");
+            }
+          },
+        },
+      ],
+    );
+  } catch (e) {
+    if (e instanceof BackupError) {
+      Alert.alert("שגיאה", e.message);
+      return;
+    }
+    console.error(e);
+    Alert.alert("שגיאה", "שחזור נכשל");
+  }
+};
+
 export default function DataManagement({ backupPayload, onRestore }) {
   const [lastBackupAt, setLastBackupAt] = useState(null);
 
@@ -36,48 +83,7 @@ export default function DataManagement({ backupPayload, onRestore }) {
     }
   };
 
-  const handleRestore = async () => {
-    try {
-      const result = await DocumentPicker.getDocumentAsync({
-        type: ["application/json", "public.json", "text/plain", "*/*"],
-        copyToCacheDirectory: true,
-      });
-
-      if (result.canceled) return;
-
-      const file = result.assets ? result.assets[0] : result;
-      const content = await FileSystem.readAsStringAsync(file.uri);
-      const backup = parseBackup(content);
-
-      Alert.alert(
-        "שחזור נתונים",
-        `${describeBackup(backup)}.\n\nכל הנתונים שבטלפון עכשיו (הגדרות, עבודות ומשמרות) יוחלפו בנתוני הגיבוי. להמשיך?`,
-        [
-          { text: "ביטול", style: "cancel" },
-          {
-            text: "שחזר",
-            style: "destructive",
-            onPress: () => {
-              try {
-                onRestore(backup);
-                Alert.alert("הצלחה", "הנתונים שוחזרו בהצלחה");
-              } catch (e) {
-                console.error(e);
-                Alert.alert("שגיאה", "שחזור נכשל");
-              }
-            },
-          },
-        ],
-      );
-    } catch (e) {
-      if (e instanceof BackupError) {
-        Alert.alert("שגיאה", e.message);
-        return;
-      }
-      console.error(e);
-      Alert.alert("שגיאה", "שחזור נכשל");
-    }
-  };
+  const handleRestore = () => pickAndRestoreBackup(onRestore);
 
   return (
     <View style={styles.container}>

@@ -43,6 +43,8 @@ import { allSectionsInOrder } from "./sections.js";
 import { ICONS } from "./fields.js";
 import BlockSettings from "./editor/BlockSettings.js";
 import DragList, { DragScrollContext } from "./editor/DragList.js";
+import { QrShowModal, QrScanModal } from "./editor/QrModals.js";
+import { encodeLayoutQr, decodeLayoutQr } from "./qr.js";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useScriptHost } from "./scripts/ScriptHost.js";
 import { runScriptWith } from "./blocks/script.js";
@@ -144,6 +146,8 @@ export default function LayoutEditor({
   const [fileMessage, setFileMessage] = useState(null); // { text, error }
   const [showVersions, setShowVersions] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [qr, setQr] = useState(null); // { text, title } being shown
+  const [scanning, setScanning] = useState(false);
   const dragScroll = React.useMemo(() => ({ setDragging }), []);
 
   // A drop moves an item several places as one change (one undo step).
@@ -212,6 +216,31 @@ export default function LayoutEditor({
     } catch (e) {
       setFileMessage({
         text: e instanceof LayoutFileError ? e.message : t("הקובץ לא נפתח"),
+        error: true,
+      });
+    }
+    scroller.current?.scrollTo?.({ y: 0, animated: true });
+  };
+
+  const showQr = (build, title) => {
+    setFileMessage(null);
+    const text = encodeLayoutQr(build());
+    if (!text) {
+      setFileMessage({ text: t("המסכים גדולים מדי לקוד QR. אפשר לשתף אותם בקובץ"), error: true });
+      return;
+    }
+    setQr({ text, title });
+  };
+
+  const onQrScanned = (text) => {
+    setScanning(false);
+    setFileMessage(null);
+    try {
+      setIncoming(parseLayoutFile(decodeLayoutQr(text), isKnownBlockType));
+    } catch (e) {
+      setIncoming(null);
+      setFileMessage({
+        text: e instanceof LayoutFileError ? e.message : t("הקוד לא נקרא"),
         error: true,
       });
     }
@@ -600,7 +629,18 @@ export default function LayoutEditor({
               label={t("שיתוף כל המסכים")}
               onPress={() => shareFile(() => buildLayoutFile(layout))}
             />
-            <EditRow icon="folder-open-outline" label={t("פתיחת קובץ מסכים")} onPress={openFile} last />
+            <EditRow icon="folder-open-outline" label={t("פתיחת קובץ מסכים")} onPress={openFile} />
+            <EditRow
+              icon="qr-code-outline"
+              label={t("קוד QR למסך \"{0}\"", page?.title || "")}
+              onPress={() => showQr(() => buildPageFile(layout, pageId), page?.title || "")}
+            />
+            <EditRow
+              icon="qr-code-outline"
+              label={t("קוד QR לכל המסכים")}
+              onPress={() => showQr(() => buildLayoutFile(layout), t("כל המסכים"))}
+            />
+            <EditRow icon="scan-outline" label={t("סריקת קוד QR")} onPress={() => setScanning(true)} last />
           </View>
 
           <TouchableOpacity
@@ -619,6 +659,8 @@ export default function LayoutEditor({
         </ScrollView>
       </View>
       </DragScrollContext.Provider>
+      <QrShowModal visible={!!qr} text={qr?.text} title={qr?.title} onClose={() => setQr(null)} />
+      <QrScanModal visible={scanning} onScanned={onQrScanned} onClose={() => setScanning(false)} />
       </GestureHandlerRootView>
     </Modal>
   );

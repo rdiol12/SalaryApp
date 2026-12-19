@@ -703,18 +703,35 @@ function AppDetail({ draft, setDraft, dirty, onSave, onDelete, onOpen, onEditScr
           icon="trash-outline"
           color={T.red}
           label={t("מחיקת האפליקציה")}
-          onPress={() =>
-            Alert.alert(t("מחיקת האפליקציה"), t("למחוק את {0} ואת הנתונים שלה? אייקון שהוספתם למסך הבית יפסיק לעבוד.", draft.name), [
-              { text: t("ביטול"), style: "cancel" },
-              { text: t("מחיקה"), style: "destructive", onPress: onDelete },
-            ])
-          }
+          onPress={() => confirmDeleteApp(draft, onDelete)}
           last
         />
       </View>
     </ScrollView>
   );
 }
+
+/** Asks once, then deletes the app with everything it saved on the phone. */
+export const confirmDeleteApp = (app, onDelete) => {
+  const title = t("מחיקת האפליקציה");
+  const message =
+    t("למחוק את {0}? יימחקו גם הקוד, הנתונים, מסד הנתונים, התמונות שהיא שמרה והתזכורות שלה. אי אפשר לבטל את זה.", app.name) +
+    "\n\n" +
+    t("אייקון שהוספתם למסך הבית לא נמחק לבד: לוחצים עליו לחיצה ארוכה ← הסרה. ב-iPhone מוחקים גם את הפרופיל בהגדרות ← כללי ← VPN וניהול מכשירים.");
+  // Alert does nothing on the web.
+  if (Platform.OS === "web") {
+    if (typeof window !== "undefined" && window.confirm(`${title}\n\n${message}`)) onDelete();
+    return;
+  }
+  Alert.alert(
+    title,
+    message,
+    [
+      { text: t("ביטול"), style: "cancel" },
+      { text: t("מחיקה"), style: "destructive", onPress: onDelete },
+    ],
+  );
+};
 
 const fontOf = (id) => {
   const f = FONTS.find((x) => x.id === id);
@@ -903,11 +920,18 @@ export default function MiniAppsManager({
               {apps.map((a) => (
                 <View key={a.id} style={[styles.row, styles.rowBorder]}>
                   <AppTile app={a} size={40} />
-                  <TouchableOpacity style={{ flex: 1 }} onPress={() => setDraft(JSON.parse(JSON.stringify(a)))}>
+                  <TouchableOpacity
+                    style={{ flex: 1 }}
+                    onPress={() => setDraft(JSON.parse(JSON.stringify(a)))}
+                    onLongPress={() => confirmDeleteApp(a, () => onDeleteApp(a.id))}
+                  >
                     <Text style={styles.rowLabel} numberOfLines={1}>{a.name}</Text>
                     <Text style={styles.sub}>
                       {t("{0} מסכים · {1} מודולים", a.layout?.tabs?.length || 0, (a.modules || []).length)}
                     </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={() => confirmDeleteApp(a, () => onDeleteApp(a.id))} hitSlop={8} accessibilityLabel={t("מחיקת האפליקציה")} style={{ marginHorizontal: 6 }}>
+                    <Ionicons name="trash-outline" size={20} color={T.textMuted || "#8E8E93"} />
                   </TouchableOpacity>
                   <TouchableOpacity onPress={() => onOpenApp(a.id)} hitSlop={8} accessibilityLabel={t("פתיחה")}>
                     <Ionicons name="play-circle" size={30} color={a.color || T.accent} />

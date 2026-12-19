@@ -15,6 +15,7 @@ import { MINI_APPS_DIR } from "./miniAppFiles.js";
 const native = Platform.OS === "ios" || Platform.OS === "android";
 const WEB_KEY = "miniapp_db_";
 const cache = new Map(); // id -> base64, or null when the app has none
+const deleted = new Set(); // apps deleted in this run: a late save must not bring them back
 let allLoaded = null;
 
 const fileOf = (id) => `${MINI_APPS_DIR}${id}/data.sqlite`;
@@ -41,7 +42,7 @@ export async function loadAppDb(id) {
 
 /** Keeps a new copy of the app's database. */
 export async function saveAppDb(id, b64) {
-  if (!safeId(id) || typeof b64 !== "string") return;
+  if (!safeId(id) || typeof b64 !== "string" || deleted.has(id)) return;
   cache.set(id, b64);
   if (!native) {
     try {
@@ -70,9 +71,24 @@ export function allAppDbs() {
   return out;
 }
 
+/** Removes the app's database: from memory (so backups drop it), the web and the phone. */
+export async function forgetAppDb(id) {
+  if (!safeId(id)) return;
+  deleted.add(id);
+  cache.delete(id);
+  if (!native) {
+    try {
+      globalThis.localStorage?.removeItem(WEB_KEY + id);
+    } catch (e) {}
+    return;
+  }
+  await FileSystem.deleteAsync(fileOf(id), { idempotent: true });
+}
+
 /** Puts back the databases from a backup. */
 export async function restoreAppDbs(map) {
   if (!map || typeof map !== "object") return;
+  Object.keys(map).forEach((id) => deleted.delete(id));
   await Promise.all(Object.entries(map).map(([id, b64]) => saveAppDb(id, b64).catch(() => {})));
 }
 

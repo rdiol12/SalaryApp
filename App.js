@@ -109,6 +109,7 @@ import { copyOpenedFile } from "./src/utils/widgetBridge.js";
 import useMiniAppLinks from "./src/hooks/useMiniAppLinks.js";
 import { isKnownBlockType } from "./src/engine/registry.js";
 import { runPhoneAction } from "./src/engine/phoneActions.js";
+import { deleteAppFiles } from "./src/engine/deleteApp.js";
 
 /** Time in the background after which the app lock asks again. */
 const LOCK_AFTER_MS = 60 * 1000;
@@ -576,7 +577,7 @@ export default function App() {
     },
     // Phone features (src/engine/phoneActions.js).
     haptic: (args) => runPhoneAction("haptic", args).catch(() => {}),
-    notify: (args) => runPhoneAction("notify", args).catch(() => {}),
+    notify: (args) => runPhoneAction("notify", args, { appId: openMiniId }).catch(() => {}),
     share: (args) => runPhoneAction("share", args).catch(() => {}),
     print: (args) => runPhoneAction("print", args).catch((e) => Alert.alert(tr("שגיאה"), String(e?.message || e))),
     saveFile: (args) => runPhoneAction("saveFile", args).catch((e) => Alert.alert(tr("שגיאה"), String(e?.message || e))),
@@ -1021,8 +1022,10 @@ export default function App() {
               onSaveApp={(app) => updateFullConfig((c) => saveMiniApp(c, app))}
               onAddApps={(apps) => updateFullConfig((c) => apps.reduce((acc, a) => saveMiniApp(acc, a), c))}
               onDeleteApp={(id) => {
+                const app = miniApps.find((a) => a.id === id);
                 if (openMiniId === id) setOpenMiniId(null);
                 updateFullConfig((c) => removeMiniApp(c, id));
+                deleteAppFiles(app || { id });
               }}
               onClearStore={(id) => updateFullConfig((c) => setMiniAppStore(c, id, {}))}
               onOpenApp={(id) => {

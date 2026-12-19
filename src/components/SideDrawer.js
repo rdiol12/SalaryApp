@@ -23,6 +23,7 @@ import { monthKeyOf } from "../utils/bonuses.js";
 import { formatMonthLabel } from "../utils/shiftFilters.js";
 import { describeLastBackup, LAST_BACKUP_KEY } from "../utils/backup.js";
 import appJson from "../../app.json";
+import { smokeLog } from "../debug/drawerSmoke.js";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const DRAWER_WIDTH = SCREEN_WIDTH * 0.78;
@@ -80,9 +81,15 @@ export default function SideDrawer({
       // A touch that starts beside the menu belongs to the menu layer, in
       // the capture phase so nothing underneath can take it; on release a
       // tap closes the menu.
-      onStartShouldSetPanResponder: (e) => e.nativeEvent.pageX > DRAWER_WIDTH,
-      onStartShouldSetPanResponderCapture: (e) =>
-        e.nativeEvent.pageX > DRAWER_WIDTH,
+      onStartShouldSetPanResponder: (e) => {
+        smokeLog("startShould", Math.round(e.nativeEvent.pageX), Math.round(e.nativeEvent.pageY), "W", Math.round(DRAWER_WIDTH));
+        return e.nativeEvent.pageX > DRAWER_WIDTH;
+      },
+      onStartShouldSetPanResponderCapture: (e) => {
+        smokeLog("startCapture", Math.round(e.nativeEvent.pageX), Math.round(e.nativeEvent.pageY), "target", e.nativeEvent.target);
+        return e.nativeEvent.pageX > DRAWER_WIDTH;
+      },
+      onPanResponderGrant: () => smokeLog("grant"),
       onPanResponderTerminationRequest: () => false,
       onMoveShouldSetPanResponder: (_, g) =>
         Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
@@ -92,11 +99,15 @@ export default function SideDrawer({
       onPanResponderMove: (_, g) =>
         progress.setValue(Math.max(0, Math.min(1, 1 + Math.min(0, g.dx) / DRAWER_WIDTH))),
       onPanResponderRelease: (_, g) => {
+        smokeLog("release", Math.round(g.dx), Math.round(g.dy));
         const tap = Math.abs(g.dx) < 8 && Math.abs(g.dy) < 8;
         if (tap || g.dx < -DRAWER_WIDTH * 0.3 || g.vx < -0.5) onCloseRef.current?.();
         else animateTo(1);
       },
-      onPanResponderTerminate: () => animateTo(1),
+      onPanResponderTerminate: () => {
+        smokeLog("terminate");
+        animateTo(1);
+      },
     }),
   ).current;
 
@@ -167,17 +178,26 @@ export default function SideDrawer({
     <View
       style={[StyleSheet.absoluteFill, styles.layer]}
       pointerEvents={isOpen ? "box-none" : "none"}
+      onLayout={(e) => smokeLog("layer", e.nativeEvent.layout)}
       {...(isOpen ? pan.panHandlers : {})}
     >
       {mounted && (
       <>
       {/* Backdrop */}
       <Animated.View style={[styles.backdrop, { opacity: progress }]}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPressIn={() => smokeLog("backdrop pressIn")}
+          onPress={() => {
+            smokeLog("backdrop press");
+            onClose();
+          }}
+        />
       </Animated.View>
 
       {/* Drawer Content */}
       <Animated.View
+        onLayout={(e) => smokeLog("drawer", e.nativeEvent.layout)}
         style={[
           styles.drawer,
           I18nManager.isRTL ? { right: 0 } : { left: 0 },

@@ -10,6 +10,8 @@ import {
   ActivityIndicator,
   AppState,
   useColorScheme,
+  I18nManager,
+  Dimensions,
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { BottomSheetModalProvider } from "@gorhom/bottom-sheet";
@@ -34,6 +36,7 @@ import {
 } from "./src/utils/shiftColors.js";
 import FloatingButton from "./src/components/FloatingButton.js";
 import SideDrawer from "./src/components/SideDrawer.js";
+import { DRAWER_SMOKE, smokeLog, SmokeOverlay } from "./src/debug/drawerSmoke.js";
 import { pickAndRestoreBackup } from "./src/components/settings/DataManagement.js";
 import BottomTabs from "./src/components/BottomTabs.js";
 import ShiftClockBar from "./src/components/ShiftClockBar.js";
@@ -136,7 +139,7 @@ export default function App() {
 
   useEffect(() => {
     AsyncStorage.getItem("onboarding_done").then((val) => {
-      setOnboardingDone(!!val);
+      setOnboardingDone(DRAWER_SMOKE ? true : !!val);
     });
   }, []);
 
@@ -174,6 +177,18 @@ export default function App() {
   const [editingData, setEditingData] = useState(null);
   const [lastTappedDate, setLastTappedDate] = useState(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  // CI diagnostics only: keep reopening the menu so taps beside it can be tested.
+  useEffect(() => {
+    if (!DRAWER_SMOKE || onboardingDone !== true) return;
+    smokeLog("rtl", I18nManager.isRTL, "win", Dimensions.get("window"));
+    const t = setInterval(() => {
+      setDrawerOpen((o) => {
+        if (!o) smokeLog("auto-open");
+        return true;
+      });
+    }, 7000);
+    return () => clearInterval(t);
+  }, [onboardingDone]);
 
   // Improved swipe navigation with velocity detection and animations
   // Only include enabled modules in swipe order
@@ -636,7 +651,10 @@ export default function App() {
 
             <SideDrawer
               isOpen={drawerOpen}
-              onClose={() => setDrawerOpen(false)}
+              onClose={() => {
+                smokeLog("onClose called");
+                setDrawerOpen(false);
+              }}
               config={config}
               monthShifts={getFilteredShifts(displayDate)}
               displayDate={displayDate}
@@ -730,6 +748,7 @@ export default function App() {
         {appLockOn && locked && (
           <AuthScreen isEnabled onAuthenticated={() => setLocked(false)} />
         )}
+        <SmokeOverlay />
       </GestureHandlerRootView>
     </SafeAreaProvider>
   );

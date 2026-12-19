@@ -213,9 +213,9 @@ export default function App() {
 
 ### דוגמאות מוכנות
 
-<img src="docs/screenshots/react-examples.png" alt="חמש אפליקציות לדוגמה: טיפים, תקציב, כמה הרווחתי עכשיו, משימות, חיסכון ליעד" width="100%">
+<img src="docs/screenshots/react-examples.png" alt="אפליקציות לדוגמה: משחק, תכנון משמרות, קבלות, משמרת לילה, הכסף שלי, התלוש שלי" width="100%">
 
-ב"האפליקציות שלי" ← "דוגמאות מוכנות" יש חמש אפליקציות שכתובות ב-React: **הטיפים שלי**, **תקציב החודש**, **כמה הרווחתי עכשיו** (שעון שסופר שקלים), **משימות לעבודה** (כתובה בתגיות HTML) ו**חיסכון ליעד**. יש בהן מסכים עם כפתור חזרה, חלונות קופצים, גרפים, אייקונים ומעברי צבע. הקוד שלהן נמצא ב-[`docs/examples`](docs/examples), וכל אחת גם כקובץ ‎.zip שאפשר לפתוח בטלפון עם "פתיחה ב-SalaryPro".
+ב"האפליקציות שלי" ← "דוגמאות מוכנות" יש תשע אפליקציות שכתובות ב-React, ביניהן: **תופסים משכורת** (משחק: גוררים ארנק ותופסים מטבעות), **תכנון משמרות** (לוח חודשי שמכניס משמרות ל-SalaryApp וללוח השנה בטלפון), **קבלות** (מצלמים קבלות ושולחים קובץ לבקשת החזר), **משמרת לילה** (שעון 24 שעות עם שעות נוספות), **הכסף שלי** ו**התלוש שלי** (מברוטו לנטו). הקוד שלהן נמצא ב-[`docs/examples`](docs/examples), וכל אחת גם כקובץ ‎.zip שאפשר לפתוח בטלפון עם "פתיחה ב-SalaryPro".
 
 ### עוד יכולות לאפליקציות בקוד React
 
@@ -225,6 +225,7 @@ export default function App() {
 | יכולות הטלפון | `api.device.location()`, `takePhoto()`, `pickContact()`, `addToCalendar({...})`, `motion()`, `clipboard.get/set`. כל אחת מבקשת הרשאה בפעם הראשונה. |
 | מסכים | `<Stack screens={{ home: Home, item: Item }} />` ו-`useNav()`: `nav.push("item", { id })` פותח מסך עם כפתור חזרה, `nav.back()` חוזר. |
 | עיצוב | אייקונים (`Icon` או `Ionicons` מ-`@expo/vector-icons`), מעברי צבע (`LinearGradient` מ-`expo-linear-gradient`), ציור ב-SVG (`react-native-svg`), חלונות קופצים (`Modal`), רשימות (`FlatList`) ואנימציות (`<AnimatedView entering="up" layout>`). בעברית המסך מסודר מימין לשמאל. |
+| מגע | `onTouchStart`/`onTouchMove`/`onPress` מקבלים את מיקום האצבע (`e.nativeEvent.pageX`), אז אפשר לגרור, לצייר ולשחק. |
 | גרפים | `BarChart`, `LineChart` ו-`ProgressRing` מ-`salaryapp`, ציור SVG אמיתי. |
 | חבילות | `lodash`, `dayjs` ו-`zustand` כלולות באפליקציה. קוד ארוז משלכם (קובץ ‎.js) נטען כמודול. |
 | תגיות HTML | `div`, `span`, `p`, `h1`–`h6`, `img`, `button`, `input` (גם checkbox), `textarea` הופכות לרכיבים של הטלפון, ו-`"12px"` הופך ל-12. |

@@ -349,4 +349,18 @@ export default () => (
     expect(find(tree, (n) => n.type === "Modal").props).toMatchObject({ visible: true, transparent: true });
     expect(find(tree, (n) => n.type === "Pressable").props.style).toEqual({ opacity: 1 });
   });
+
+  test("touches reach the app with where the finger is", async () => {
+    start(`import { useState } from "react";
+import { View, Text } from "react-native";
+export default function App() {
+  const [x, setX] = useState(0);
+  return <View testID="pad" onTouchMove={(e) => setX(e.nativeEvent.pageX + e.locationX)}><Text>{x}</Text></View>;
+}`);
+    await wait();
+    const pad = find(lastTree(), (n) => n.props?.testID === "pad");
+    send({ type: "event", h: `${pad.id}:onTouchMove`, args: [{ pageX: 120, locationX: 3, locationY: 0, pageY: 0 }] });
+    await wait();
+    expect(find(lastTree(), (n) => n.type === "Text").children).toEqual(["123"]);
+  });
 });

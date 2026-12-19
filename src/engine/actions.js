@@ -1,0 +1,42 @@
+/**
+ * Named actions that blocks (and later, user scripts) can run, such as
+ * { action: "openAddShift" } on a button. Every action goes through the
+ * app's own handlers, so saving, validation and backups stay in one place.
+ *
+ * App.js passes the handlers; an action the app did not provide, or one
+ * that is not in ACTION_NAMES, is ignored with a warning.
+ */
+
+export const ACTION_NAMES = [
+  "goToPage", // { page }
+  "openAddShift", // { date? } — defaults to today
+  "openEditShift", // { date }
+  "openSettings", // { section? }
+  "openPayslip",
+  "openAbout",
+  "openMenu",
+  "startShift", // { jobId? }
+  "endShift",
+  "setJob", // { jobId }
+  "setMonth", // { date } — any day in the month, "YYYY-MM-DD"
+  "backup",
+  "openUrl", // { url }
+];
+
+export function createActionRunner(handlers = {}, { warn = console.warn } = {}) {
+  return function runAction(spec, extraArgs) {
+    if (!spec) return undefined;
+    const name = typeof spec === "string" ? spec : spec.action;
+    const args = { ...(typeof spec === "object" ? spec.args : null), ...extraArgs };
+    if (!ACTION_NAMES.includes(name)) {
+      warn(`[engine] unknown action "${name}"`);
+      return undefined;
+    }
+    const handler = handlers[name];
+    if (typeof handler !== "function") {
+      warn(`[engine] action "${name}" is not available here`);
+      return undefined;
+    }
+    return handler(args);
+  };
+}

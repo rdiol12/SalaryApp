@@ -15,33 +15,20 @@ import { darkTheme as T, themedStyles } from "../constants/theme.js";
 
 const { width } = Dimensions.get("window");
 
-const TABS = [
-  {
-    mode: "yearly",
-    icon: "trophy-outline",
-    activeIcon: "trophy",
-    label: "שנתי",
-  },
-  {
-    mode: "stats",
-    icon: "bar-chart-outline",
-    activeIcon: "bar-chart",
-    label: "חודשי",
-  },
-  { mode: "list", icon: "list-outline", activeIcon: "list", label: "רשימה" },
-  {
-    mode: "calendar",
-    icon: "calendar-outline",
-    activeIcon: "calendar",
-    label: "לוח",
-  },
-];
-
-export default function BottomTabs({ viewMode, setViewMode, enabledModules = {} }) {
+/**
+ * The tab bar. `tabs` are the pages shown as tabs, in order, from the UI
+ * engine's layout: [{ id, tabLabel, icon, activeIcon }].
+ */
+export default function BottomTabs({ viewMode, setViewMode, tabs = [] }) {
   const insets = useSafeAreaInsets();
   const bottomMargin = Platform.OS === "ios" ? insets.bottom || 20 : 20;
 
-  const visibleTabs = TABS.filter((t) => enabledModules[t.mode] !== false);
+  const visibleTabs = tabs.map((t) => ({
+    mode: t.id,
+    label: t.tabLabel || t.title || t.id,
+    icon: t.icon || "ellipse-outline",
+    activeIcon: t.activeIcon || t.icon || "ellipse",
+  }));
 
   const handlePress = (mode) => {
     try {

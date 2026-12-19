@@ -7,9 +7,13 @@ on:
   workflow_dispatch:
     inputs:
       plugin:
-        description: 'Folder name in native-plugins/ (e.g. device-info)'
+        description: 'Which plugin to build (a folder in native-plugins/)'
         required: true
-        type: string
+        type: choice
+        default: native-lab
+        options:
+          - native-lab
+          - device-info
 
 env:
   PLUGIN: ${{ inputs.plugin }}
@@ -22,7 +26,7 @@ jobs:
       - name: Check the plugin folder
         run: |
           if ! [[ "$PLUGIN" =~ ^[a-z0-9][a-z0-9-]{0,40}$ ]] || [ ! -f "native-plugins/$PLUGIN/plugin.json" ]; then
-            echo "::error::No plugin folder native-plugins/$PLUGIN with a plugin.json"
+            echo "::error::No plugin folder native-plugins/$PLUGIN with a plugin.json. Plugins here: $(ls native-plugins | grep -v README | tr '\n' ' ')"
             exit 1
           fi
 

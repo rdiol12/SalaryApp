@@ -31,3 +31,5 @@ Android needs no signing.
 
 - `device-info`: model, system version and battery. The smallest example.
 - `native-lab`: a bigger one. It covers a system monitor (battery, heat, low power mode, disk, the app's memory, uptime), the flashlight with brightness levels, haptics, SHA-256 (CryptoKit / MessageDigest) and three speed tests. The example app "מעבדה נייטיב" (docs/examples/native-lab) uses all of it, and runs each speed test in JavaScript too to compare.
+
+When you add a new plugin folder, also add its name to the `options` list in `.github/workflows/plugin.yml`, so it shows up in the workflow's menu.

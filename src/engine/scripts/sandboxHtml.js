@@ -300,6 +300,7 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
       try { return JSON.parse(JSON.stringify(value)); } catch (e) { return String(value); }
     }
     var session = null;
+    var openDb = null;
     // Asking the app (or this page) for something that takes time: the
     // internet, a phone feature, a long task. Resolves with its answer.
     var waiting = {};
@@ -391,10 +392,22 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
           if (self.__installLang) self.__installLang("jsx");
           // fetch() works as on the web, through api.fetch (with permission).
           self.fetch = function (url, o) { return session && session.api ? session.api.fetch(url, o) : Promise.reject(new Error("no app")); };
-          session = self.__sandboxLangs.jsx.session(m, function (msg) { postMessage(msg); }, makeApi);
+          var begin = function () { session = self.__sandboxLangs.jsx.session(m, function (msg) { postMessage(msg); }, makeApi); };
+          if (m.wantsDb && self.__installLang) {
+            // The app keeps a database: open it first, then draw.
+            self.__installLang("sql");
+            self.__sandboxLangs.sql.open(m.db || null, function (b64) { postMessage({ type: "db", data: b64 }); })
+              .then(function (db) { m.__db = db; openDb = db; begin(); }, function (err) {
+                postMessage({ type: "error", where: "start", error: String((err && err.message) || err) });
+              });
+          } else begin();
         } else if (session && m.type === "event") session.event(m.h, m.args);
         else if (session && m.type === "data") session.data(m.data, m.appStore);
-        else if (session && m.type === "stop") session.stop();
+        else if (m.type === "stop") {
+          if (session) session.stop();
+          if (openDb) openDb.flush();
+          postMessage({ type: "stopped" });
+        }
       } catch (err) {
         postMessage({ type: "error", error: String((err && err.message) || err), line: (err && err.__line) || null, module: (err && err.__module) || null });
       }
@@ -417,7 +430,7 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
       if (s) { clearInterval(s.timer); s.worker.terminate(); }
       var worker;
       try {
-        worker = new Worker(getSessionUrl(langsOf({ lang: "jsx", modules: m.modules })));
+        worker = new Worker(getSessionUrl(langsOf({ lang: "jsx", modules: m.modules }).concat(m.wantsDb ? ["sql"] : [])));
       } catch (e) {
         return send({ session: sid, type: "error", fatal: true, error: String(e && e.message || e) });
       }
@@ -450,9 +463,17 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
     }
     if (!s) return;
     if (m.type === "stop") {
+      // The app saves its database first, then says it stopped.
       clearInterval(s.timer);
-      s.worker.terminate();
       delete sessions[sid];
+      var w = s.worker;
+      var end = setTimeout(function () { w.terminate(); }, 1500);
+      w.onmessage = function (e) {
+        var d = e.data || {};
+        if (d.type === "db") send({ session: sid, type: "db", data: d.data });
+        if (d.type === "stopped") { clearTimeout(end); w.terminate(); }
+      };
+      w.postMessage({ type: "stop" });
       return;
     }
     var fwd = Object.assign({}, m);

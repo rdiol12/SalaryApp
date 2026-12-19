@@ -35,13 +35,15 @@ export const BACKUP_MIN_SHIFTS = 5;
 
 const isObject = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 
-export const buildBackup = (fullConfig, shiftsByJob, now = Date.now()) => ({
+export const buildBackup = (fullConfig, shiftsByJob, now = Date.now(), appDbs = null) => ({
   app: "SalaryApp",
   version: BACKUP_VERSION,
   timestamp: now,
   config: fullConfig,
   shifts: shiftsByJob?.[MAIN_JOB_ID] || {},
   jobShifts: shiftsByJob || {},
+  // The databases of apps built in SalaryApp ({ <app id>: base64 SQLite }).
+  ...(appDbs && Object.keys(appDbs).length ? { appDbs } : {}),
 });
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -95,6 +97,9 @@ export const parseBackup = (text) => {
     timestamp: Number.isFinite(timestamp) && timestamp > 0 ? timestamp : null,
     jobCount: jobs.length || 1,
     shiftCount: countShifts(jobShifts),
+    appDbs: isObject(data.appDbs)
+      ? Object.fromEntries(Object.entries(data.appDbs).filter(([id, v]) => /^[\w-]+$/.test(id) && typeof v === "string"))
+      : null,
   };
 };
 

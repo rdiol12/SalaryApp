@@ -104,6 +104,7 @@ import {
 } from "./src/engine/miniApps.js";
 import { themeOverrideOf, fontFamilyFor } from "./src/engine/miniAppTheme.js";
 import { readMiniAppFiles, writeMiniAppFiles, keepImage, readOutsideFile } from "./src/engine/miniAppFiles.js";
+import { loadAllAppDbs, allAppDbs, restoreAppDbs } from "./src/engine/appDb.js";
 import { copyOpenedFile } from "./src/utils/widgetBridge.js";
 import useMiniAppLinks from "./src/hooks/useMiniAppLinks.js";
 import { isKnownBlockType } from "./src/engine/registry.js";
@@ -373,9 +374,10 @@ export default function App() {
     if (removed.length) removeJobShifts(removed);
     restoreConfig(backup.config);
     restoreAllShifts(backup.jobShifts);
+    if (backup.appDbs) restoreAppDbs(backup.appDbs);
   };
 
-  const backupPayload = () => buildBackup(fullConfig, shiftsByJob);
+  const backupPayload = () => buildBackup(fullConfig, shiftsByJob, Date.now(), allAppDbs());
 
   const runBackup = () =>
     backupData(backupPayload()).catch(() =>
@@ -685,6 +687,10 @@ export default function App() {
   useEffect(() => {
     if (miniFilesLoaded) writeMiniAppFiles(miniApps);
   }, [miniFilesLoaded, fullConfig.miniApps]);
+  // Each app's database is read once, so a backup includes it.
+  useEffect(() => {
+    if (miniFilesLoaded) loadAllAppDbs(miniApps.map((a) => a.id));
+  }, [miniFilesLoaded]);
   // Opened from a home screen icon.
   // A file opened with SalaryPro from another app (Files, Mail, a chat):
   // an app file, code, or a whole app in a .zip.

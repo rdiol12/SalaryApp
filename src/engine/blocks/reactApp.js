@@ -20,6 +20,7 @@ import { useScriptHost } from "../scripts/ScriptHost.js";
 import { explainError } from "../explainError.js";
 import { handleAppRequest } from "../appRequests.js";
 import ReactTree from "../react/ReactTree.js";
+import { loadAppDb, saveAppDb, usesAppDb } from "../appDb.js";
 import { t, isRTL } from "../../i18n";
 
 export const EXAMPLE_REACT = `import { useState } from "react";
@@ -148,33 +149,47 @@ function ReactAppBlock({ code, height, engine }) {
     setTree(null);
     const store = mini?.getStore?.() || {};
     sentStore.current = JSON.stringify(store);
-    const s = host.session(
-      {
-        code: String(code || ""),
-        modules: mini?.modules || [],
-        data: engine ? scriptDataOf(engine) : {},
-        appStore: store,
-        os: Platform.OS,
-        window: Dimensions.get("window"),
-        scheme: getThemeName?.() === "light" ? "light" : "dark",
-        rtl: isRTL(),
-      },
-      (msg) => {
-        if (msg.type === "tree") {
-          setTree(msg.tree);
-          setError((e) => (e?.where === "start" || e?.fatal ? e : null));
-        } else if (msg.type === "actions") runActions(msg.actions);
-        else if (msg.type === "request") answer(msg);
-        else if (msg.type === "store") {
-          sentStore.current = JSON.stringify(msg.appStore || {});
-          engineRef.current?.miniApp?.saveStore?.(msg.appStore || {});
-        } else if (msg.type === "alert") Alert.alert("", msg.message);
-        else if (msg.type === "error") setError(msg);
-      },
-    );
-    session.current = s;
+    const appId = mini?.id || null;
+    const wantsDb = !!appId && usesAppDb(code, mini?.modules);
+    let s = null;
+    let gone = false;
+    const begin = (db) => {
+      if (gone) return;
+      s = host.session(
+        {
+          code: String(code || ""),
+          modules: mini?.modules || [],
+          data: engine ? scriptDataOf(engine) : {},
+          appStore: store,
+          os: Platform.OS,
+          window: Dimensions.get("window"),
+          scheme: getThemeName?.() === "light" ? "light" : "dark",
+          rtl: isRTL(),
+          wantsDb,
+          db,
+        },
+        (msg) => {
+          if (msg.type === "tree") {
+            setTree(msg.tree);
+            setError((e) => (e?.where === "start" || e?.fatal ? e : null));
+          } else if (msg.type === "actions") runActions(msg.actions);
+          else if (msg.type === "request") answer(msg);
+          else if (msg.type === "store") {
+            sentStore.current = JSON.stringify(msg.appStore || {});
+            engineRef.current?.miniApp?.saveStore?.(msg.appStore || {});
+          } else if (msg.type === "alert") Alert.alert("", msg.message);
+          else if (msg.type === "error") setError(msg);
+          else if (msg.type === "db" && appId) saveAppDb(appId, msg.data).catch((e) => console.error("app database not saved", e));
+        },
+      );
+      session.current = s;
+    };
+    // An app with a database opens it first (it is read from its file).
+    if (wantsDb) loadAppDb(appId).then(begin, () => begin(null));
+    else begin(null);
     return () => {
-      s.stop();
+      gone = true;
+      s?.stop();
       session.current = null;
     };
   }, [host, code, modulesKey]);

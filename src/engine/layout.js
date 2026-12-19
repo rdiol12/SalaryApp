@@ -2,9 +2,8 @@
  * The UI engine's layout document: which pages the app has, the order of
  * the bottom tabs, and the tree of blocks each page draws.
  *
- * Phase 1: the app draws every page from DEFAULT_LAYOUT, which matches the
- * app as it was before the engine. Nobody edits the layout yet; later
- * phases add an editor that saves a user's own layout under LAYOUT_KEY.
+ * DEFAULT_LAYOUT matches the app as it was before the engine. A user's own
+ * layout, made in the layout editor, is saved as config.uiLayout.
  *
  * Shape:
  * {
@@ -17,13 +16,12 @@
  *       icon, activeIcon,
  *       fab,          // optional { action, args }: floating "+" button
  *       allJobsChip,  // job switcher offers "all jobs" on this page
- *       root,         // block tree: { id, type, props?, children?, onPress? }
+ *       root,         // block tree: { id, type, props?, children?, onPress?, hidden? }
  *     }
  *   }
  * }
  */
 
-export const LAYOUT_KEY = "ui_layout";
 export const LAYOUT_SCHEMA_VERSION = 1;
 
 export const DEFAULT_LAYOUT = Object.freeze({

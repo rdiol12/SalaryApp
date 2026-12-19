@@ -43,7 +43,7 @@ class BlockErrorBoundary extends React.Component {
 export function BlockView({ block }) {
   const engine = useEngine();
   const def = block ? getBlockDef(block.type) : null;
-  if (!def || !engine) return null;
+  if (!def || !engine || block.hidden) return null;
 
   const props = resolveProps(block.props, engine.data);
   const children =

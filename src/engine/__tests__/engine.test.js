@@ -147,3 +147,75 @@ describe("actions", () => {
     expect(ACTION_NAMES).toContain("openPayslip");
   });
 });
+
+import { orderSections, allSectionsInOrder } from "../sections.js";
+import {
+  moveTab,
+  moveBlock,
+  setBlockHidden,
+  moveSection,
+  setSectionHidden,
+  resetPage,
+  findBlock,
+} from "../edit.js";
+
+describe("sections", () => {
+  const ids = ["a", "b", "c", "d"];
+  test("default order when nothing is set", () => {
+    expect(orderSections(ids, undefined)).toEqual(ids);
+  });
+  test("custom order first, unknown ids ignored, new ids kept at the end", () => {
+    expect(orderSections(ids, { order: ["c", "zz", "a"] })).toEqual(["c", "a", "b", "d"]);
+  });
+  test("hidden ones are left out but keep their place in allSectionsInOrder", () => {
+    const s = { order: ["d", "c", "b", "a"], hidden: ["c"] };
+    expect(orderSections(ids, s)).toEqual(["d", "b", "a"]);
+    expect(allSectionsInOrder(ids, s)).toEqual(["d", "c", "b", "a"]);
+  });
+});
+
+describe("layout edits", () => {
+  const L = JSON.parse(JSON.stringify(DEFAULT_LAYOUT));
+
+  test("moveTab swaps neighbours and stops at the ends", () => {
+    expect(moveTab(L, "stats", -1).tabs).toEqual(["stats", "yearly", "list", "calendar"]);
+    expect(moveTab(L, "yearly", -1)).toBe(L);
+    expect(moveTab(L, "calendar", 1)).toBe(L);
+  });
+
+  test("moveBlock reorders a page's blocks without touching the input", () => {
+    const next = moveBlock(L, "list", "list-shifts", -1);
+    expect(next.pages.list.root.children.map((c) => c.id)).toEqual(["list-shifts", "list-month-nav"]);
+    expect(L.pages.list.root.children[0].id).toBe("list-month-nav");
+  });
+
+  test("setBlockHidden hides and shows, never the page root", () => {
+    const hidden = setBlockHidden(L, "list", "list-month-nav", true);
+    expect(findBlock(hidden.pages.list.root, "list-month-nav").hidden).toBe(true);
+    const shown = setBlockHidden(hidden, "list", "list-month-nav", false);
+    expect(findBlock(shown.pages.list.root, "list-month-nav").hidden).toBeUndefined();
+    expect(setBlockHidden(L, "calendar", "calendar-root", true).pages.calendar.root.hidden).toBeUndefined();
+  });
+
+  test("moveSection and setSectionHidden write the block's sections prop", () => {
+    const ids = ["net", "hours", "goal"];
+    let next = moveSection(L, "stats", "stats-monthly", ids, "goal", -1);
+    expect(findBlock(next.pages.stats.root, "stats-monthly").props.sections.order).toEqual(["net", "goal", "hours"]);
+    next = setSectionHidden(next, "stats", "stats-monthly", "net", true);
+    const props = findBlock(next.pages.stats.root, "stats-monthly").props;
+    expect(props.sections).toEqual({ order: ["net", "goal", "hours"], hidden: ["net"] });
+    expect(orderSections(ids, props.sections)).toEqual(["goal", "hours"]);
+  });
+
+  test("edited layouts still validate", () => {
+    let next = moveTab(L, "list", 1);
+    next = setSectionHidden(next, "calendar", "calendar-root", "legend", true);
+    expect(validateLayout(next, isKnown).problems).toEqual([]);
+  });
+
+  test("resetPage puts one page back", () => {
+    const changed = setSectionHidden(L, "yearly", "yearly-root", "total", true);
+    const reset = resetPage(changed, DEFAULT_LAYOUT, "yearly");
+    expect(reset.pages.yearly).toEqual(DEFAULT_LAYOUT.pages.yearly);
+  });
+});

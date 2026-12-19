@@ -160,7 +160,15 @@
           "motionPermission": "אפליקציות שבניתם ב\"האפליקציות שלי\" יכולות לקרוא את חיישני התנועה."
         }
       ],
-      "expo-background-task"
+      "expo-background-task",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false
+        }
+      ]
     ]
   }
 }

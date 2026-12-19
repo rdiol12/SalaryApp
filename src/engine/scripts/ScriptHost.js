@@ -24,6 +24,19 @@ export const useScriptHost = () => useContext(ScriptHostContext);
 
 let nextId = 1;
 
+// One app's own sandbox WebView.
+function OwnFrame({ sid, own, onMessage }) {
+  const setRef = useCallback(
+    (r) => {
+      const f = own.current.get(sid);
+      if (f) f.frame = r;
+    },
+    [sid, own],
+  );
+  const handle = useCallback((text) => onMessage(sid, text), [sid, onMessage]);
+  return <ScriptFrame ref={setRef} onMessage={handle} />;
+}
+
 export function ScriptHostProvider({ children }) {
   const frame = useRef(null);
   const ready = useRef(false);
@@ -97,29 +110,73 @@ export function ScriptHostProvider({ children }) {
     else queue.current.push(text);
   }, []);
 
+  // Sandboxes of their own: an app that asks for one ({ own: true }) runs in
+  // a separate WebView (its own web process on the phone), so a crash or a
+  // heavy app never touches another app's page or the shared sandbox.
+  const [ownFrames, setOwnFrames] = useState([]); // [sid]
+  const own = useRef(new Map()); // sid -> { frame, ready, queue }
+  const ownMessage = useCallback((sid, text) => {
+    let msg;
+    try {
+      msg = JSON.parse(text);
+    } catch {
+      return;
+    }
+    const f = own.current.get(sid);
+    if (!f) return;
+    if (msg?.ready) {
+      const again = f.ready;
+      f.ready = true;
+      f.queue.splice(0).forEach((t) => f.frame?.post(t));
+      // The WebView's process was restarted by the phone: start the app again.
+      if (again) sessions.current.get(sid)?.restart?.();
+      return;
+    }
+    if (msg?.session === sid) sessions.current.get(sid)?.onMessage(msg);
+  }, []);
+
   const session = useCallback(
-    (start, onMessage) => {
+    (start, onMessage, options = {}) => {
       const sid = `s${nextId++}`;
+      const isOwn = options.own === true;
+      const send = isOwn
+        ? (msg) => {
+            const f = own.current.get(sid);
+            if (!f) return;
+            const text = JSON.stringify(msg);
+            if (f.ready && f.frame) f.frame.post(text);
+            else f.queue.push(text);
+          }
+        : post;
+      if (isOwn) {
+        own.current.set(sid, { frame: null, ready: false, queue: [] });
+        setOwnFrames((l) => [...l, sid]);
+      }
       let started = false;
       const entry = {
         onMessage,
         restart: () => {
-          if (started) post({ ...start, session: sid, type: "start" });
+          if (started) send({ ...start, session: sid, type: "start" });
         },
       };
       sessions.current.set(sid, entry);
-      post({ ...start, session: sid, type: "start" });
+      send({ ...start, session: sid, type: "start" });
       started = true;
       return {
-        send: (msg) => post({ ...msg, session: sid }),
+        own: isOwn,
+        send: (msg) => send({ ...msg, session: sid }),
         stop: () => {
           // A closing app may still save its database: only that gets
           // through, for a moment.
           entry.restart = null;
           entry.onMessage = (msg) => (msg.type === "db" ? onMessage(msg) : undefined);
-          post({ session: sid, type: "stop" });
+          send({ session: sid, type: "stop" });
           setTimeout(() => {
             if (sessions.current.get(sid) === entry) sessions.current.delete(sid);
+            if (isOwn) {
+              own.current.delete(sid);
+              setOwnFrames((l) => l.filter((x) => x !== sid));
+            }
           }, 3000);
         },
       };
@@ -133,6 +190,9 @@ export function ScriptHostProvider({ children }) {
     <ScriptHostContext.Provider value={value}>
       {children}
       <ScriptFrame key={generation} ref={frame} onMessage={onMessage} />
+      {ownFrames.map((sid) => (
+        <OwnFrame key={sid} sid={sid} own={own} onMessage={ownMessage} />
+      ))}
     </ScriptHostContext.Provider>
   );
 }

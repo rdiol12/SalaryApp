@@ -23,6 +23,10 @@ const ScriptFrame = forwardRef(function ScriptFrame({ onMessage }, ref) {
         onShouldStartLoadWithRequest={(req) => /^(about:|data:)/.test(req.url)}
         setSupportMultipleWindows={false}
         cacheEnabled={false}
+        // The phone ended this page's process (memory, a crash): load it
+        // again; ScriptHost starts what was running in it.
+        onContentProcessDidTerminate={() => webview.current?.reload()}
+        onRenderProcessGone={() => webview.current?.reload()}
       />
     </View>
   );

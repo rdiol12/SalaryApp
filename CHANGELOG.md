@@ -7,7 +7,9 @@ so a change reaches the phone in the first build made after it merged.
 ## December 19, 2026
 
 ### Apps inside SalaryApp ("האפליקציות שלי")
-- Swift-only parts of iOS for apps: real SwiftUI views and Swift Charts (Jetpack Compose on Android), CryptoKit, and Apple Intelligence on the phone ([#96](https://github.com/rdiol12/SalaryApp/pull/96), open)
+- More for every app: bottom sheets, the phone's date picker, swipe rows, reminders at a time or on repeat, sounds, the code scanner, an app's own files, opening and messaging other apps, salary values of any month, and a separate WebView (process) per app; example "ארגז כלים"
+- Speed test for salary in the sandbox: tap timing and the "מבחן מהירות" app ([#98](https://github.com/rdiol12/SalaryApp/pull/98))
+- Swift-only parts of iOS for apps: real SwiftUI views and Swift Charts (Jetpack Compose on Android), CryptoKit, and Apple Intelligence on the phone ([#96](https://github.com/rdiol12/SalaryApp/pull/96))
 - Direct phone access: callbacks (blocks, delegates, listeners), phone views inside app screens (an Apple map, an Android calendar), any data type, and a crash guard ([#95](https://github.com/rdiol12/SalaryApp/pull/95))
 - Plugin build workflow: pick the plugin from a menu ([#94](https://github.com/rdiol12/SalaryApp/pull/94))
 - Direct phone access with nothing compiled: apps call iPhone (Objective-C) and Android (Java) classes by name, after one permission; example "ישר לטלפון" ([#93](https://github.com/rdiol12/SalaryApp/pull/93))

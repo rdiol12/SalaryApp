@@ -319,7 +319,7 @@ const JSX = String.raw`
   // the app decides what each one draws.
   var COMPONENTS = ["View", "Text", "Image", "ScrollView", "TextInput", "Switch", "Pressable",
     "TouchableOpacity", "Button", "ActivityIndicator", "SafeAreaView", "KeyboardAvoidingView",
-    "Modal", "Icon", "LinearGradient", "AnimatedView", "NativeObjectView",
+    "Modal", "Icon", "LinearGradient", "AnimatedView", "NativeObjectView", "BottomSheet", "DatePicker", "SwipeRow",
     "Svg", "Path", "Circle", "Rect", "Line", "Polyline", "Polygon", "G", "SvgText", "Ellipse"];
   // Web tags work too: they become the native component closest to them.
   var WEB = {
@@ -468,6 +468,11 @@ const JSX = String.raw`
   // An animated box: entering = "fade" | "slide" | "zoom" | "up" | "down", layout = true to animate changes.
   function AnimatedView(p) { return h("AnimatedView", p); }
   function Icon(p) { return h("Icon", p); }
+  // Drawn by the app, so drags and pickers stay smooth:
+  // <BottomSheet visible onClose>, <DatePicker value mode onChange>, <SwipeRow actions onAction>.
+  function BottomSheet(p) { return h("BottomSheet", p); }
+  function DatePicker(p) { return h("DatePicker", p); }
+  function SwipeRow(p) { return h("SwipeRow", p); }
   // A native view the bridge made (objc / java): <NativeView object={mapView} style={{ height: 300 }} />.
   function NativeView(p) { return h("NativeObjectView", { refId: p.object && p.object.__ref ? p.object.__ref : null, style: p.style }); }
 
@@ -794,7 +799,7 @@ const JSX = String.raw`
       var builtins = {
         react: React,
         "react-native": nativeModule(start, api),
-        salaryapp: Object.assign({ api: api, objc: api.objc, java: api.java, swift: api.swift, NativeView: NativeView, useData: useData, useStore: useStore, db: appDb, useQuery: useQuery, Icon: Icon, Stack: makeStack(start), useNav: useNav, AnimatedView: AnimatedView }, makeCharts(start)),
+        salaryapp: Object.assign({ api: api, objc: api.objc, java: api.java, swift: api.swift, BottomSheet: BottomSheet, DatePicker: DatePicker, SwipeRow: SwipeRow, NativeView: NativeView, useData: useData, useStore: useStore, db: appDb, useQuery: useQuery, Icon: Icon, Stack: makeStack(start), useNav: useNav, AnimatedView: AnimatedView }, makeCharts(start)),
         "react-native-svg": SVG,
         "expo-linear-gradient": { LinearGradient: "LinearGradient" },
         "@expo/vector-icons": { Ionicons: Icon },

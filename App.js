@@ -148,6 +148,7 @@ export default function App() {
     add: false,
     quickAdd: false,
     payslip: false,
+    about: false,
   });
   const [selectedDate, setSelectedDate] = useState(formatDateLocal(new Date()));
   const [editingData, setEditingData] = useState(null);
@@ -682,10 +683,7 @@ export default function App() {
                     ],
                   );
                 } else if (type === "info") {
-                  Alert.alert(
-                    "מידע",
-                    "SalaryApp v1.2.0\nניהול שכר פרימיום לעובדים חכמים.",
-                  );
+                  setModals((m) => ({ ...m, about: true }));
                 }
               }}
             />

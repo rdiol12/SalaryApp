@@ -79,7 +79,11 @@ describe("script results", () => {
 describe("sandbox page", () => {
   test("blocks all network with its content security policy", () => {
     expect(SANDBOX_HTML).toMatch(/default-src 'none'/);
-    expect(SANDBOX_HTML).not.toMatch(/connect-src/);
+    // Only data: (Python's bundled WebAssembly), never a network address.
+    const csp = SANDBOX_HTML.match(/Content-Security-Policy" content="([^"]+)"/)[1];
+    const connect = csp.split(";").map((p) => p.trim()).filter((p) => p.startsWith("connect-src"));
+    expect(connect).toEqual(["connect-src data:"]);
+    expect(csp).not.toMatch(/https?:|\*/);
   });
 });
 

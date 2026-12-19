@@ -15,16 +15,43 @@
  * Response { id, ok, result, actions, alerts, storage, appStore } or { id, ok: false, error }
  */
 import { SCRIPT_TIMEOUT_MS } from "./runtime.js";
+import { LANG_RUNTIMES } from "./langs/runtimes.generated.js";
+import { LANG_ADAPTERS } from "./langs/adapters.js";
+
+/** Each extra language's code: its runtime, then how the sandbox runs it. */
+export const LANG_SOURCES = Object.fromEntries(
+  Object.keys(LANG_ADAPTERS).map((lang) => [lang, `${LANG_RUNTIMES[lang]}\n;${LANG_ADAPTERS[lang]}`]),
+);
+// JSON that is safe inside a <script> tag.
+const scriptJson = (v) => JSON.stringify(v).replace(/<\//g, "<\\/");
 
 // The sandbox stops a script itself after this long.
 export const WORKER_TIMEOUT_MS = SCRIPT_TIMEOUT_MS;
 
 export const SANDBOX_HTML = `<!DOCTYPE html>
 <html><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; worker-src blob:; child-src blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'; worker-src blob:; child-src blob:; connect-src data:">
 </head><body><script>
 (function () {
   var TIMEOUT_MS = ${WORKER_TIMEOUT_MS};
+  // Extra languages (TypeScript, Lua, Python), loaded only when used.
+  var LANG_SRC = ${scriptJson(LANG_SOURCES)};
+  function installerSource(langs) {
+    var src = {};
+    langs.forEach(function (l) { if (LANG_SRC[l]) src[l] = LANG_SRC[l]; });
+    return "self.__sandboxLangs = self.__sandboxLangs || {};\\n" +
+      "var __LANG_SRC = " + JSON.stringify(src) + ";\\n" +
+      "self.__installLang = function (l) { if (!self.__sandboxLangs[l] && __LANG_SRC[l]) (0, eval)(__LANG_SRC[l]); };\\n";
+  }
+  // In this page (used when workers can't start), every language is available.
+  (0, eval)(installerSource(Object.keys(LANG_SRC)));
+  function langsOf(req) {
+    var out = [];
+    var add = function (l) { if (l && l !== "js" && out.indexOf(l) < 0) out.push(l); };
+    add(req.lang);
+    (req.modules || []).forEach(function (m) { add(m && m.lang); });
+    return out.sort();
+  }
   function send(msg) {
     var text = JSON.stringify(msg);
     if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(text);
@@ -75,9 +102,11 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
     }
     // Other languages (TypeScript, Python, Lua) register here when their
     // runtime is loaded into this worker: { check(code), run(code, api, require) }.
-    var LANGS = (typeof self !== "undefined" && self.__sandboxLangs) || {};
+    var G = typeof self !== "undefined" ? self : globalThis;
+    var LANGS = G.__sandboxLangs || (G.__sandboxLangs = {});
     function langOf(name) {
       var lang = name || "js";
+      if (lang !== "js" && !LANGS[lang] && G.__installLang) G.__installLang(lang);
       if (lang === "js" || LANGS[lang]) return lang;
       throw new Error("השפה " + lang + " לא זמינה בגרסה הזו");
     }
@@ -93,9 +122,12 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
     function compileJs(code, params) {
       return new Function(params || "api", PREFIX + code);
     }
-    function checkCode(lang, code) {
-      if (lang === "js") compileJs(code, "api, module, exports, require");
-      else LANGS[lang].check(code);
+    // Resolves when the code compiles; rejects with the error.
+    function checkCode(lang, code, isModule) {
+      return new Promise(function (resolve) {
+        if (lang === "js") compileJs(code, "api, module, exports, require");
+        resolve(lang === "js" ? null : LANGS[lang].check(code, isModule));
+      });
     }
     function plain(value) {
       if (value === undefined || typeof value === "function") return null;
@@ -159,7 +191,7 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
         if (lang === "js") {
           compileJs(m.code, "api, module, exports, require")(api, module, module.exports, requireModule);
         } else {
-          var out = LANGS[lang].run(m.code, api, requireModule, true);
+          var out = LANGS[lang].run(m.code, api, requireModule, true, req.modules || []);
           if (out !== undefined) module.exports = out;
         }
       } catch (e) {
@@ -173,15 +205,21 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
     // Syntax check only: compile every module and the code, run nothing.
     if (req.check) {
       var list = Object.keys(modules).map(function (k) { return modules[k]; });
-      for (var i = 0; i < list.length; i++) {
-        try { checkCode(langOf(list[i].lang), list[i].code); }
-        catch (e) { return Promise.resolve(fail(tag(e, { __module: list[i].name, __code: list[i].code, __lang: list[i].lang || "js" }))); }
-      }
+      var step = Promise.resolve();
+      list.forEach(function (m) {
+        step = step.then(function () {
+          return checkCode(langOf(m.lang), m.code, true).catch(function (e) {
+            throw tag(e, { __module: m.name, __code: m.code, __lang: m.lang || "js" });
+          });
+        });
+      });
       if (typeof req.code === "string" && req.code.trim()) {
-        try { checkCode(langOf(req.lang), req.code); }
-        catch (e) { return Promise.resolve(fail(e)); }
+        step = step.then(function () { return checkCode(langOf(req.lang), req.code, false); });
       }
-      return Promise.resolve({ id: req.id, ok: true, checked: true });
+      return step.then(
+        function () { return { id: req.id, ok: true, checked: true }; },
+        function (e) { return fail(e); }
+      );
     }
 
     return new Promise(function (resolve) {
@@ -189,7 +227,7 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
         var lang = langOf(req.lang);
         var fn = lang === "js"
           ? compileJs(req.code)
-          : function (a) { return LANGS[lang].run(req.code, a, requireModule, false); };
+          : function (a) { return LANGS[lang].run(req.code, a, requireModule, false, req.modules || []); };
         Promise.resolve(fn(api)).then(
           function (result) {
             resolve({ id: req.id, ok: true, result: plain(result), actions: actions, alerts: alerts, storage: store, appStore: appStore });
@@ -202,15 +240,18 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
     });
   }
 
-  var workerUrl = null;
+  var workerUrls = {};
   var workersWork = typeof Worker === "function" && typeof Blob === "function";
-  function getWorkerUrl() {
-    if (!workerUrl) {
-      var src = "var runRequest = " + runRequest.toString() + ";\\n" +
+  // One worker script per set of languages, holding only those runtimes.
+  function getWorkerUrl(langs) {
+    var key = langs.join(",");
+    if (!workerUrls[key]) {
+      var src = installerSource(langs) +
+        "var runRequest = " + runRequest.toString() + ";\\n" +
         "onmessage = function (e) { runRequest(e.data).then(function (r) { postMessage(r); }); };";
-      workerUrl = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
+      workerUrls[key] = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
     }
-    return workerUrl;
+    return workerUrls[key];
   }
 
   function runInPage(req) {
@@ -220,7 +261,7 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
   function runInWorker(req) {
     var worker;
     try {
-      worker = new Worker(getWorkerUrl());
+      worker = new Worker(getWorkerUrl(langsOf(req)));
     } catch (e) {
       workersWork = false;
       return runInPage(req);

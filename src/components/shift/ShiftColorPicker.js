@@ -8,6 +8,7 @@ import {
 import { BottomSheetTextInput } from "@gorhom/bottom-sheet";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import ColorPicker, { HueSlider } from "reanimated-color-picker";
 import { darkTheme as T, themedStyles } from "../../constants/theme.js";
 import {
   SHIFT_COLOR_PALETTE,
@@ -57,7 +58,7 @@ export default function ShiftColorPicker({ value, onChange, config, inputRef, on
     const used = new Set(tags.map((t) => t.color));
     const free =
       SHIFT_COLOR_PALETTE.find((c) => !used.has(c)) || SHIFT_COLOR_PALETTE[0];
-    setEditor({ color: free, label: "", isNew: true });
+    setEditor({ color: free, startColor: free, label: "", isNew: true });
   };
 
   const openEdit = (tag) => {
@@ -99,29 +100,22 @@ export default function ShiftColorPicker({ value, onChange, config, inputRef, on
       {editor ? (
         <View style={styles.editor}>
           {editor.isNew ? (
-            <View style={styles.dots}>
-              {SHIFT_COLOR_PALETTE.map((c) => {
-                const on = c === editor.color;
-                return (
-                  <TouchableOpacity
-                    key={c}
-                    onPress={() => {
-                      tap();
-                      setEditor((e) => ({ ...e, color: c }));
-                    }}
-                    style={[styles.dotRing, on && { borderColor: c }]}
-                    activeOpacity={0.7}
-                  >
-                    <View style={[styles.dot, { backgroundColor: c }]} />
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+            // A long rainbow bar: hold and slide a finger along it.
+            <ColorPicker
+              key={editor.startColor}
+              value={editor.startColor}
+              sliderThickness={30}
+              thumbSize={34}
+              boundedThumb
+              onChangeJS={(c) => setEditor((e) => (e ? { ...e, color: c.hex.slice(0, 7).toUpperCase() } : e))}
+              onCompleteJS={tap}
+              style={styles.slider}
+            >
+              <HueSlider thumbShape="circle" style={styles.hue} />
+            </ColorPicker>
           ) : null}
           <View style={styles.editorRow}>
-            {!editor.isNew ? (
-              <View style={[styles.editDot, { backgroundColor: editor.color }]} />
-            ) : null}
+            <View style={[styles.editDot, { backgroundColor: editor.color }]} />
             <BottomSheetTextInput
               ref={inputRef}
               onFocus={onInputFocus}
@@ -235,24 +229,12 @@ const styles = themedStyles(() =>
       borderTopWidth: 1,
       borderTopColor: T.divider,
     },
-    dots: {
-      flexDirection: "row-reverse",
-      justifyContent: "space-between",
-      marginBottom: 10,
+    slider: {
+      width: "100%",
+      marginBottom: 12,
     },
-    dotRing: {
-      width: 30,
-      height: 30,
+    hue: {
       borderRadius: 15,
-      borderWidth: 2,
-      borderColor: "transparent",
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    dot: {
-      width: 22,
-      height: 22,
-      borderRadius: 11,
     },
     editDot: {
       width: 22,
@@ -266,6 +248,7 @@ const styles = themedStyles(() =>
     },
     input: {
       flex: 1,
+      minWidth: 0,
       height: 40,
       paddingHorizontal: 12,
       borderRadius: T.radiusSm,

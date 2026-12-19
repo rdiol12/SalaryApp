@@ -7,6 +7,7 @@
  *   shiftEnd   — a clocked shift was saved (api.event.shift, .date, .jobId)
  *   monthStart — the first launch in a new calendar month
  *   appOpen    — every launch
+ *   background — now and then while the app is in the background (see background.js)
  *
  * The same safeguards as a button: a backup before any change to data,
  * and a question first before deleting, replacing or bulk-editing shifts.
@@ -19,13 +20,15 @@ import { ruleToCode } from "../rules.js";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { t } from "../../i18n";
 import { scriptActionsToRun, reviewScriptActions } from "./runtime.js";
+import { setBackgroundHandler, syncBackgroundTask } from "./background.js";
 
-export const SCRIPT_EVENTS = ["shiftStart", "shiftEnd", "monthStart", "appOpen"];
+export const SCRIPT_EVENTS = ["shiftStart", "shiftEnd", "monthStart", "appOpen", "background"];
 export const EVENT_LABELS = {
   shiftStart: "כשמתחילים משמרת בשעון",
   shiftEnd: "כשמסיימים משמרת בשעון",
   monthStart: "בפתיחה הראשונה בכל חודש",
   appOpen: "בכל פתיחה של האפליקציה",
+  background: "ברקע, מדי פעם (הטלפון מחליט מתי)",
 };
 export const EVENT_LOG_KEY = "script_event_log";
 export const LAST_MONTH_KEY = "script_last_month";
@@ -178,6 +181,15 @@ export function ScriptTriggers({ getState, fireRef, ready, clockedIn, monthKey, 
       if (isNewMonth(last, monthKey)) await fire("monthStart", { month: monthKey, previousMonth: last });
     })();
   }, [ready, host]);
+
+  // Background scripts: the phone's background task runs them.
+  const wantsBackground = findEventScripts(stateRef.current.layout, "background").length > 0;
+  useEffect(() => {
+    if (!ready) return undefined;
+    setBackgroundHandler(() => fire("background"));
+    syncBackgroundTask(wantsBackground);
+    return () => setBackgroundHandler(null);
+  }, [ready, wantsBackground]);
 
   useEffect(() => {
     if (!ready) return;

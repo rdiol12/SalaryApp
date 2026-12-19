@@ -641,6 +641,8 @@ export default function App() {
     layout: openMiniLayout,
     store: openMini ? getMiniAppStore(fullConfig, openMini.id) : null,
     onSaveStore: (store) => openMini && saveMiniStore(openMini.id, store),
+    onSetPermission: (key, value) =>
+      openMini && changeMiniApp(openMini.id, (a) => ({ ...a, permissions: { ...(a.permissions || {}), [key]: value } })),
     onClose: () => setOpenMiniId(null),
     pageId: miniPageId,
     setPageId: setMiniPageId,

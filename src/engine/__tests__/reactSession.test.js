@@ -222,3 +222,53 @@ describe("the example apps", () => {
     expect(lastTree().length).toBeGreaterThan(0);
   });
 });
+
+describe("asking the app (internet, phone features)", () => {
+  test("fetch() goes to the app as a request, and the answer comes back", async () => {
+    start(`import { useState } from "react";
+import { Text, Pressable } from "react-native";
+export default function App() {
+  const [v, setV] = useState("-");
+  const go = async () => {
+    try {
+      const r = await fetch("https://example.com/rate.json");
+      setV(String((await r.json()).rate) + "/" + r.status);
+    } catch (e) { setV("err " + e.message); }
+  };
+  return <Pressable onPress={go}><Text>{v}</Text></Pressable>;
+}`);
+    await wait();
+    const p = find(lastTree(), (n) => n.type === "Pressable");
+    send({ type: "event", h: `${p.id}:onPress`, args: [] });
+    await wait();
+    const req = out.find((m) => m.type === "request");
+    expect(req).toMatchObject({ kind: "fetch", args: { url: "https://example.com/rate.json", method: "GET" } });
+    send({ type: "response", rid: req.rid, ok: true, value: { status: 200, text: '{"rate":3.6}' } });
+    await wait();
+    expect(find(lastTree(), (n) => n.type === "Text").children).toEqual(["3.6/200"]);
+
+    send({ type: "event", h: `${p.id}:onPress`, args: [] });
+    await wait();
+    const req2 = out.filter((m) => m.type === "request")[1];
+    send({ type: "response", rid: req2.rid, ok: false, error: "no internet for this app" });
+    await wait();
+    expect(find(lastTree(), (n) => n.type === "Text").children).toEqual(["err no internet for this app"]);
+  });
+
+  test("phone features are requests too", async () => {
+    start(`import { useEffect, useState } from "react";
+import { Text } from "react-native";
+import { api } from "salaryapp";
+export default function App() {
+  const [v, setV] = useState("");
+  useEffect(() => { api.device.location().then((l) => setV(l.latitude + "," + l.longitude)); }, []);
+  return <Text>{v}</Text>;
+}`);
+    await wait();
+    const req = out.find((m) => m.type === "request");
+    expect(req.kind).toBe("location");
+    send({ type: "response", rid: req.rid, ok: true, value: { latitude: 32.1, longitude: 34.8 } });
+    await wait();
+    expect(lastTree()[0].children).toEqual(["32.1,34.8"]);
+  });
+});

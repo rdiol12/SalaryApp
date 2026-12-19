@@ -628,6 +628,27 @@ function AppDetail({ draft, setDraft, dirty, onSave, onDelete, onOpen, onEditScr
         </View>
       </View>
 
+      <Text style={styles.groupTitle}>{t("הרשאות")}</Text>
+      <View style={styles.card}>
+        <Row
+          icon="globe-outline"
+          label={t("גישה לאינטרנט")}
+          sub={
+            draft.permissions?.internet === true
+              ? t("מותר: api.fetch ותמונות מהאינטרנט עובדים")
+              : t("כבוי. האפליקציה תשאל אם היא צריכה. SalaryApp עצמה תמיד בלי אינטרנט.")
+          }
+          right={
+            <Switch
+              value={draft.permissions?.internet === true}
+              onValueChange={(v) => setDraft({ ...draft, permissions: { ...(draft.permissions || {}), internet: v } })}
+              trackColor={{ true: T.accent }}
+            />
+          }
+          last
+        />
+      </View>
+
       <Text style={styles.groupTitle}>{t("מודולי קוד")}</Text>
       <Text style={styles.hint}>{t("קבצי קוד משותפים לכל הסקריפטים של האפליקציה. התחביר נבדק בכל שינוי.")}</Text>
       <View style={styles.card}>

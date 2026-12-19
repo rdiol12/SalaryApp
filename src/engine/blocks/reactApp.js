@@ -18,6 +18,7 @@ import { scriptDataOf, SCRIPT_BACKUP_KEY } from "./script.js";
 import { scriptActionsToRun, reviewScriptActions } from "../scripts/runtime.js";
 import { useScriptHost } from "../scripts/ScriptHost.js";
 import { explainError } from "../explainError.js";
+import { handleAppRequest } from "../appRequests.js";
 import ReactTree from "../react/ReactTree.js";
 import { t } from "../../i18n";
 
@@ -104,6 +105,43 @@ function ReactAppBlock({ code, height, engine }) {
     } else go();
   };
 
+  // Asks once whether this app may use the internet, and remembers.
+  const asking = useRef(null);
+  const allowInternet = () => {
+    const m = engineRef.current?.miniApp;
+    const now = m?.permissions?.internet;
+    if (!m || now === false) return Promise.resolve(false);
+    if (now === true || asking.current?.ok) return Promise.resolve(true);
+    if (asking.current) return asking.current.promise;
+    const title = t("גישה לאינטרנט");
+    const body = t("לאפשר ל-{0} להשתמש באינטרנט? SalaryApp עצמה נשארת בלי אינטרנט. אפשר לבטל בכל רגע ב\"האפליקציות שלי\".", m.name);
+    const promise = new Promise((resolve) => {
+      const done = (ok) => {
+        m.setPermission("internet", ok);
+        asking.current = ok ? { ok: true } : null;
+        resolve(ok);
+      };
+      if (Platform.OS === "web") done(globalThis.confirm?.(`${title}\n\n${body}`) === true);
+      else
+        Alert.alert(title, body, [
+          { text: t("לא לאפשר"), style: "cancel", onPress: () => done(false) },
+          { text: t("לאפשר"), onPress: () => done(true) },
+        ]);
+    });
+    asking.current = { promise };
+    return promise;
+  };
+  const answer = async (msg) => {
+    let reply;
+    try {
+      const value = await handleAppRequest(msg.kind, msg.args, { appId: engineRef.current?.miniApp?.id, allowInternet });
+      reply = { type: "response", rid: msg.rid, ok: true, value: value === undefined ? null : value };
+    } catch (e) {
+      reply = { type: "response", rid: msg.rid, ok: false, error: String(e?.message || e) };
+    }
+    session.current?.send(reply);
+  };
+
   useEffect(() => {
     if (!host?.session) return undefined;
     setError(null);
@@ -125,6 +163,7 @@ function ReactAppBlock({ code, height, engine }) {
           setTree(msg.tree);
           setError((e) => (e?.where === "start" || e?.fatal ? e : null));
         } else if (msg.type === "actions") runActions(msg.actions);
+        else if (msg.type === "request") answer(msg);
         else if (msg.type === "store") {
           sentStore.current = JSON.stringify(msg.appStore || {});
           engineRef.current?.miniApp?.saveStore?.(msg.appStore || {});
@@ -174,7 +213,7 @@ function ReactAppBlock({ code, height, engine }) {
 
   return (
     <View style={fill ? { flex: 1, minHeight: 300 } : { height: Number(height) }}>
-      {tree ? <ReactTree tree={tree} send={send} /> : null}
+      {tree ? <ReactTree tree={tree} send={send} allowNet={mini?.permissions?.internet === true} /> : null}
       {errorText ? (
         <TouchableOpacity
           onPress={() => setError(null)}

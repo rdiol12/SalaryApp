@@ -21,9 +21,15 @@ import {
 } from "react-native";
 import Text from "../../i18n/Text";
 
+const NetContext = React.createContext(false);
+
 // Only pictures already on the phone, or inside the code: no network.
-export const safeImageUri = (uri) =>
-  typeof uri === "string" && /^(data:image\/|file:|content:|ph:|assets-library:|blob:)/i.test(uri) ? uri : null;
+// Pictures from the internet only for apps the user allowed it.
+export const safeImageUri = (uri, allowNet = false) =>
+  typeof uri === "string" &&
+  (/^(data:image\/|file:|content:|ph:|assets-library:|blob:)/i.test(uri) || (allowNet && /^https:\/\//i.test(uri)))
+    ? uri
+    : null;
 
 // What each event sends back: only plain values, never native event objects.
 const EVENT_ARGS = {
@@ -82,6 +88,7 @@ function renderChildren(children, send, inText) {
 }
 
 export function MiniNode({ node, send, inText = false }) {
+  const allowNet = React.useContext(NetContext);
   const { __text, ...props } = node.props || {};
   const events = eventProps(node, send);
   switch (node.type) {
@@ -96,7 +103,7 @@ export function MiniNode({ node, send, inText = false }) {
         </Text>
       );
     case "Image": {
-      const uri = safeImageUri(props.source?.uri ?? props.src);
+      const uri = safeImageUri(props.source?.uri ?? props.src, allowNet);
       return uri ? <Image {...props} {...events} source={{ uri }} /> : <View style={props.style} />;
     }
     case "ScrollView":
@@ -135,6 +142,6 @@ export function MiniNode({ node, send, inText = false }) {
   }
 }
 
-export default function ReactTree({ tree, send }) {
-  return <>{renderChildren(tree, send)}</>;
+export default function ReactTree({ tree, send, allowNet = false }) {
+  return <NetContext.Provider value={allowNet}>{renderChildren(tree, send)}</NetContext.Provider>;
 }

@@ -661,7 +661,7 @@ const JSX = String.raw`
         if (typeof App !== "function") throw new Error("הקוד צריך export default function App() { ... }");
       } catch (e) {
         report(e, "start");
-        return { event: function () {}, data: function () {}, stop: function () {} };
+        return { api: api, event: function () {}, data: function () {}, stop: function () {} };
       }
       function render() {
         R.updateContainer(React.createElement(App, null), root, null, null);
@@ -669,6 +669,7 @@ const JSX = String.raw`
       render();
 
       return {
+        api: api,
         event: function (handlerId, args) {
           var inst = handlers[handlerId];
           var prop = handlerId.slice(handlerId.indexOf(":") + 1);

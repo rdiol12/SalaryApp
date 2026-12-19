@@ -25,11 +25,16 @@ const valueLabel = (v) => {
 
 const colorOf = (name) => (name && T[name]) || T.accent;
 
-const cardStyle = () => ({
-  backgroundColor: T.cardBg,
+// A card's background: a color name (or a formula giving one, such as
+// =if(goal.remaining > 0, "red", "green")) tints it with that color's light shade.
+const BG_COLORS = ["accent", "green", "red", "orange", "purple"];
+const bgOf = (name) => (BG_COLORS.includes(name) ? T[`${name}Light`] : null);
+
+const cardStyle = (bg) => ({
+  backgroundColor: bgOf(bg) || T.cardBg,
   borderRadius: T.radiusMd,
   borderWidth: 1,
-  borderColor: T.border,
+  borderColor: bgOf(bg) ? T[bg] : T.border,
   padding: 16,
 });
 
@@ -50,9 +55,9 @@ function ScrollBlock({ children }) {
   );
 }
 
-function CardBlock({ title, children }) {
+function CardBlock({ title, bg, children }) {
   return (
-    <View style={[cardStyle(), { gap: 10 }]}>
+    <View style={[cardStyle(bg), { gap: 10 }]}>
       {title ? (
         <Text style={flip({ color: T.textSecondary, fontSize: 13, fontWeight: "700", textAlign: "right" })}>
           {title}
@@ -65,10 +70,10 @@ function CardBlock({ title, children }) {
 
 // ---------- Basic ----------
 
-function StatCardBlock({ label, value, format = "number", icon, color }) {
+function StatCardBlock({ label, value, format = "number", icon, color, bg }) {
   const c = colorOf(color);
   return (
-    <View style={[cardStyle(), flip({ alignItems: "flex-end", gap: 6 })]}>
+    <View style={[cardStyle(bg), flip({ alignItems: "flex-end", gap: 6 })]}>
       <View style={flip({ flexDirection: "row-reverse", alignItems: "center", gap: 6 })}>
         {icon ? <Ionicons name={icon} size={16} color={c} /> : null}
         <Text style={{ color: T.textSecondary, fontSize: 13, fontWeight: "600" }}>{label}</Text>
@@ -146,7 +151,10 @@ registerBlock("card", {
   container: true,
   group: "layout",
   label: "כרטיס",
-  fields: [{ key: "title", label: "כותרת", type: "text" }],
+  fields: [
+    { key: "title", label: "כותרת", type: "text" },
+    { key: "bg", label: "רקע", type: "color", background: true },
+  ],
   create: () => ({ id: newBlockId(), type: "card", props: { title: t("כרטיס חדש") }, children: [] }),
 });
 
@@ -161,6 +169,7 @@ registerBlock("statCard", {
     { key: "format", label: "תצוגה", type: "format" },
     { key: "icon", label: "סמל", type: "icon" },
     { key: "color", label: "צבע", type: "color" },
+    { key: "bg", label: "רקע", type: "color", background: true },
   ],
   create: () => ({
     id: newBlockId(),

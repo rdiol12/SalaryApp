@@ -31,6 +31,31 @@ const lazy = (target, key, compute) => {
 const sumHours = (list) =>
   list.reduce((sum, s) => sum + (Number(s.totalHours) || 0), 0);
 
+/** Weeks of the salary month, Sunday to Saturday, with their share of the net. */
+export function netByWeek(shifts, monthNet) {
+  const weeks = [];
+  let current = null;
+  for (const s of shifts) {
+    const [y, m, d] = s.date.split("-").map(Number);
+    const day = new Date(y, m - 1, d);
+    const start = new Date(y, m - 1, d - day.getDay());
+    const key = start.getTime();
+    if (!current || current.key !== key) {
+      current = { key, from: d, to: d, earned: 0, hours: 0 };
+      weeks.push(current);
+    }
+    current.to = d;
+    current.earned += Number(s.earned) || 0;
+    current.hours += Number(s.totalHours) || 0;
+  }
+  const totalEarned = weeks.reduce((sum, w) => sum + w.earned, 0);
+  return weeks.map((w) => ({
+    label: w.from === w.to ? String(w.from) : `${w.from}-${w.to}`,
+    value: totalEarned > 0 ? Math.round((monthNet * w.earned) / totalEarned) : 0,
+    hours: Math.round(w.hours * 100) / 100,
+  }));
+}
+
 /**
  * @param app.config       the active job's config
  * @param app.shifts       the active job's shifts, by date
@@ -56,6 +81,25 @@ export function buildDataContext({
   lazy(month, "gross", () => Math.round(month.stats.gross || 0));
   lazy(month, "hours", () => sumHours(month.shifts));
   lazy(month, "shiftCount", () => month.shifts.length);
+  // Series for charts: [{ label, value, hours }].
+  // Net per week is the month's net split by each week's share of the pay.
+  lazy(month, "byWeek", () => netByWeek(month.shifts, month.net));
+  lazy(month, "byDay", () =>
+    month.shifts.map((s) => ({ label: String(Number(s.date.slice(8))), value: Number(s.totalHours) || 0, hours: Number(s.totalHours) || 0 })),
+  );
+
+  const year = {};
+  lazy(year, "byMonth", () => {
+    const out = [];
+    for (let i = 11; i >= 0; i--) {
+      const d = new Date(displayDate.getFullYear(), displayDate.getMonth() - i, 1);
+      const list = getFilteredShifts(d) || [];
+      const net = list.length ? Math.round(calculateNetSalary(list, config, monthKeyOf(d)).net || 0) : 0;
+      out.push({ label: String(d.getMonth() + 1), value: net, hours: sumHours(list) });
+    }
+    return out;
+  });
+  lazy(year, "net", () => year.byMonth.reduce((sum, m) => sum + m.value, 0));
 
   const today = {};
   lazy(today, "date", () => formatDateLocal(now));
@@ -72,6 +116,7 @@ export function buildDataContext({
     job: { id: config.jobId, name: config.jobName || "" },
     user: { name: config.userName || "" },
     goal,
+    year,
     shift: { running: !!clock.clockedIn, startTime: clock.clockedIn ? clock.startTime : null },
   };
 }

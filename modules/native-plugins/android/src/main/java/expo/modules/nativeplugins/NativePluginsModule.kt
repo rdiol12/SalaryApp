@@ -1,0 +1,66 @@
+package expo.modules.nativeplugins
+
+import dalvik.system.DexClassLoader
+import expo.modules.kotlin.modules.Module
+import expo.modules.kotlin.modules.ModuleDefinition
+import java.io.File
+
+/**
+ * Loads compiled plugins while SalaryApp runs: a .jar with classes.dex that
+ * has the class salaryapp.plugin.Plugin with
+ *   fun info(): String              // JSON: { name, version, ... }
+ *   fun call(input: String): String // JSON in, JSON out
+ * and optionally a constructor taking an android.content.Context.
+ * Android allows this without a new build; the file is copied in and made
+ * read-only first (Android 14 refuses writable code files).
+ */
+class NativePluginsModule : Module() {
+  private val loaded = HashMap<String, Any>()
+
+  override fun definition() = ModuleDefinition {
+    Name("NativePlugins")
+
+    Function("appTeamId") { null as String? }
+
+    Function("fileSignature") { _: String -> mapOf("teamId" to null, "identifier" to null, "signed" to false) }
+
+    Function("load") { path: String ->
+      try {
+        val plugin = open(path)
+        val info = plugin.javaClass.methods.firstOrNull { it.name == "info" && it.parameterCount == 0 }?.invoke(plugin) as String?
+        mapOf("ok" to true, "info" to info)
+      } catch (e: Throwable) {
+        mapOf("ok" to false, "error" to (e.cause?.message ?: e.message ?: e.toString()))
+      }
+    }
+
+    AsyncFunction("call") { path: String, input: String ->
+      val plugin = open(path)
+      val m = plugin.javaClass.getMethod("call", String::class.java)
+      (m.invoke(plugin, input) as String?) ?: "null"
+    }
+  }
+
+  @Synchronized
+  private fun open(path: String): Any {
+    loaded[path]?.let { return it }
+    val ctx = appContext.reactContext ?: throw IllegalStateException("No app context")
+    val src = File(path.removePrefix("file://"))
+    if (!src.exists()) throw IllegalArgumentException("No plugin file at $path")
+    val dir = File(ctx.codeCacheDir, "salaryapp-plugins").apply { mkdirs() }
+    val dest = File(dir, "${src.nameWithoutExtension}-${src.length()}-${src.lastModified()}.jar")
+    if (!dest.exists()) {
+      src.copyTo(dest, overwrite = true)
+      dest.setReadOnly()
+    }
+    val loader = DexClassLoader(dest.absolutePath, null, null, ctx.classLoader)
+    val cls = loader.loadClass("salaryapp.plugin.Plugin")
+    val plugin = try {
+      cls.getConstructor(android.content.Context::class.java).newInstance(ctx.applicationContext)
+    } catch (e: NoSuchMethodException) {
+      cls.getConstructor().newInstance()
+    }
+    loaded[path] = plugin
+    return plugin
+  }
+}

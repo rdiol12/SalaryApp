@@ -198,6 +198,21 @@ export async function pickPackageFiles() {
   return out;
 }
 
+/** Picks plugin files (.salaryplugin, or the .zip GitHub gives for one): [{ name, bytes }]. */
+export async function pickPluginFiles() {
+  const result = await DocumentPicker.getDocumentAsync({ type: "*/*", copyToCacheDirectory: true, multiple: true });
+  if (result.canceled) return [];
+  const out = [];
+  for (const a of result.assets || [result]) {
+    const name = a.name || "";
+    let bytes;
+    if (Platform.OS === "web") bytes = new Uint8Array(a.file?.arrayBuffer ? await a.file.arrayBuffer() : await (await fetch(a.uri)).arrayBuffer());
+    else bytes = base64ToBytes(await FileSystem.readAsStringAsync(a.uri, { encoding: FileSystem.EncodingType.Base64 }));
+    out.push({ name, bytes });
+  }
+  return out;
+}
+
 /** Deletes the app's whole folder: app.json, code, database and pictures. */
 export async function deleteMiniAppFolder(id) {
   if (!native || typeof id !== "string" || !/^[\w-]+$/.test(id)) return;

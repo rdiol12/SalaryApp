@@ -53,13 +53,6 @@ export default function AboutModal({ visible, onClose }) {
             >
               <Ionicons name="close" size={22} color={T.textSecondary} />
             </TouchableOpacity>
-          </View>
-
-          <ScrollView
-            {...scrollProps}
-            contentContainerStyle={styles.scroll}
-            showsVerticalScrollIndicator={false}
-          >
             <View style={styles.hero}>
               <Image
                 source={require("../../assets/icon.png")}
@@ -74,7 +67,13 @@ export default function AboutModal({ visible, onClose }) {
                 </Text>
               </View>
             </View>
+          </View>
 
+          <ScrollView
+            {...scrollProps}
+            contentContainerStyle={styles.scroll}
+            showsVerticalScrollIndicator={false}
+          >
             <View style={styles.memorial}>
               <MemorialCandle size={56} />
               <Text style={styles.memorialText}>
@@ -187,7 +186,8 @@ const LinkRow = ({ icon, color, label, onPress }) => (
 
 const styles = StyleSheet.create({
   wrapper: { flex: 1 },
-  top: { alignItems: "center", paddingTop: 8, paddingBottom: 4 },
+  // The whole header (handle, icon, name, version) drags the sheet down.
+  top: { alignItems: "center", paddingTop: 8 },
   handle: {
     width: 40,
     height: 5,
@@ -196,8 +196,8 @@ const styles = StyleSheet.create({
   },
   closeBtn: { position: "absolute", left: 14, top: 8, padding: 4 },
   scroll: { paddingHorizontal: 16, paddingBottom: 48 },
-  hero: { alignItems: "center", paddingTop: 12, paddingBottom: 20 },
-  icon: { width: 84, height: 84, borderRadius: 20, marginBottom: 12 },
+  hero: { alignItems: "center", paddingTop: 8, paddingBottom: 16 },
+  icon: { width: 72, height: 72, borderRadius: 18, marginBottom: 10 },
   appName: { fontSize: 24, fontWeight: "800", color: T.text },
   tagline: { fontSize: 14, color: T.textSecondary, marginTop: 4 },
   versionPill: {

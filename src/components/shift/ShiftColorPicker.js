@@ -1,14 +1,21 @@
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
+  Pressable,
+  Animated,
 } from "react-native";
 import { BottomSheetTextInput } from "@gorhom/bottom-sheet";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import ColorPicker, { HueSlider } from "reanimated-color-picker";
+import ColorPicker, {
+  HueSlider,
+  Panel1,
+  Preview,
+  InputWidget,
+} from "reanimated-color-picker";
 import { darkTheme as T, themedStyles } from "../../constants/theme.js";
 import {
   SHIFT_COLOR_PALETTE,
@@ -42,6 +49,11 @@ export default function ShiftColorPicker({ value, onChange, config, inputRef, on
     color && !saved.some((t) => t.color === color)
       ? [...saved, { color, label }]
       : saved.map((t) => (t.color === color ? { color, label } : t));
+
+  // Ready colors for a new tag: the saved tags' colors, then the palette.
+  const swatchColors = [
+    ...new Set([...saved.map((t) => t.color), ...SHIFT_COLOR_PALETTE]),
+  ].slice(0, 7);
 
   // null = closed; { color, label, isNew } = editing.
   const [editor, setEditor] = useState(null);
@@ -100,19 +112,65 @@ export default function ShiftColorPicker({ value, onChange, config, inputRef, on
       {editor ? (
         <View style={styles.editor}>
           {editor.isNew ? (
-            // A long rainbow bar: hold and slide a finger along it.
-            <ColorPicker
-              key={editor.startColor}
-              value={editor.startColor}
-              sliderThickness={30}
-              thumbSize={34}
-              boundedThumb
-              onChangeJS={(c) => setEditor((e) => (e ? { ...e, color: c.hex.slice(0, 7).toUpperCase() } : e))}
-              onCompleteJS={tap}
-              style={styles.slider}
-            >
-              <HueSlider thumbShape="circle" style={styles.hue} />
-            </ColorPicker>
+            <View>
+              {/* Ready colors: tap to use, hold 4 seconds for more options. */}
+              <View style={styles.swatchRow}>
+                {swatchColors.map((c) => (
+                  <HoldSwatch
+                    key={c}
+                    color={c}
+                    active={c === editor.color}
+                    onPress={() => {
+                      tap();
+                      setEditor((e) => ({ ...e, color: c, startColor: c }));
+                    }}
+                    onHold={() => {
+                      try {
+                        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                      } catch (e) {}
+                      setEditor((e) => ({ ...e, color: c, startColor: c, advanced: true }));
+                    }}
+                  />
+                ))}
+              </View>
+              {/* A long rainbow bar: hold and slide a finger along it. */}
+              <ColorPicker
+                key={`${editor.startColor}-${editor.advanced ? "adv" : "basic"}`}
+                value={editor.startColor}
+                sliderThickness={28}
+                thumbSize={32}
+                boundedThumb
+                onChangeJS={(c) =>
+                  setEditor((e) => (e ? { ...e, color: c.hex.slice(0, 7).toUpperCase() } : e))
+                }
+                onCompleteJS={tap}
+                style={styles.slider}
+              >
+                {editor.advanced ? <Panel1 style={styles.panel} /> : null}
+                <HueSlider thumbShape="circle" style={styles.hue} />
+                <Preview style={styles.preview} textStyle={styles.previewText} />
+                {editor.advanced ? (
+                  <InputWidget
+                    defaultFormat="HEX"
+                    formats={["HEX"]}
+                    disableAlphaChannel
+                    inputStyle={styles.hexInput}
+                    inputTitleStyle={styles.hexTitle}
+                    containerStyle={styles.hexBox}
+                  />
+                ) : null}
+              </ColorPicker>
+              {editor.advanced ? (
+                <TouchableOpacity
+                  onPress={() => setEditor((e) => ({ ...e, startColor: e.color, advanced: false }))}
+                  style={styles.lessBtn}
+                >
+                  <Text style={styles.lessText}>פחות אפשרויות</Text>
+                </TouchableOpacity>
+              ) : (
+                <Text style={styles.holdHint}>החזק צבע 4 שניות לאפשרויות נוספות</Text>
+              )}
+            </View>
           ) : null}
           <View style={styles.editorRow}>
             <View style={[styles.editDot, { backgroundColor: editor.color }]} />
@@ -141,6 +199,48 @@ export default function ShiftColorPicker({ value, onChange, config, inputRef, on
         <Text style={styles.hint}>לחיצה ארוכה על תגית משנה את השם שלה</Text>
       ) : null}
     </View>
+  );
+}
+
+const HOLD_MS = 4000;
+
+/** A color dot: tap to pick it; hold it 4 seconds (a ring fills) for more. */
+function HoldSwatch({ color, active, onPress, onHold }) {
+  const progress = useRef(new Animated.Value(0)).current;
+  const start = () => {
+    progress.setValue(0);
+    Animated.timing(progress, {
+      toValue: 1,
+      duration: HOLD_MS,
+      useNativeDriver: true,
+    }).start();
+  };
+  const stop = () => {
+    progress.stopAnimation();
+    progress.setValue(0);
+  };
+  return (
+    <Pressable
+      onPress={onPress}
+      onLongPress={() => {
+        stop();
+        onHold();
+      }}
+      delayLongPress={HOLD_MS}
+      onPressIn={start}
+      onPressOut={stop}
+      style={[styles.swatchRing, active && { borderColor: color }]}
+    >
+      <View style={[styles.swatch, { backgroundColor: color }]}>
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.swatchFill,
+            { opacity: progress, transform: [{ scale: progress }] },
+          ]}
+        />
+      </View>
+    </Pressable>
   );
 }
 
@@ -229,12 +329,78 @@ const styles = themedStyles(() =>
       borderTopWidth: 1,
       borderTopColor: T.divider,
     },
-    slider: {
-      width: "100%",
+    swatchRow: {
+      flexDirection: "row-reverse",
+      justifyContent: "space-between",
       marginBottom: 12,
     },
-    hue: {
+    swatchRing: {
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      borderWidth: 2,
+      borderColor: "transparent",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    swatch: {
+      width: 30,
+      height: 30,
       borderRadius: 15,
+      overflow: "hidden",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    swatchFill: {
+      width: 30,
+      height: 30,
+      borderRadius: 15,
+      backgroundColor: "rgba(255,255,255,0.55)",
+    },
+    slider: {
+      width: "100%",
+      gap: 10,
+    },
+    panel: {
+      height: 150,
+      borderRadius: 12,
+    },
+    hue: {
+      borderRadius: 14,
+    },
+    preview: {
+      height: 34,
+      borderRadius: 10,
+    },
+    previewText: {
+      fontSize: 12,
+    },
+    hexBox: {
+      marginTop: 2,
+    },
+    hexInput: {
+      color: T.text,
+      borderColor: T.border,
+      borderRadius: T.radiusSm,
+      backgroundColor: T.inputBg,
+    },
+    hexTitle: {
+      color: T.textMuted,
+    },
+    lessBtn: {
+      alignSelf: "flex-end",
+      paddingVertical: 8,
+    },
+    lessText: {
+      color: T.accent,
+      fontSize: 12,
+      fontWeight: "600",
+    },
+    holdHint: {
+      fontSize: 11,
+      color: T.textMuted,
+      textAlign: "right",
+      marginTop: 8,
     },
     editDot: {
       width: 22,
@@ -245,6 +411,7 @@ const styles = themedStyles(() =>
       flexDirection: "row-reverse",
       alignItems: "center",
       gap: 8,
+      marginTop: 12,
     },
     input: {
       flex: 1,

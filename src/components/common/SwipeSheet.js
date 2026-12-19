@@ -1,31 +1,68 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   Modal,
   View,
   Animated,
-  PanResponder,
   Pressable,
   StyleSheet,
   Easing,
   useWindowDimensions,
 } from "react-native";
-import { smokeLog } from "../../debug/drawerSmoke.js";
+import {
+  GestureHandlerRootView,
+  GestureDetector,
+  usePanGesture,
+  ScrollView as GHScrollView,
+} from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { darkTheme as T } from "../../constants/theme.js";
+import { smokeLog } from "../../debug/drawerSmoke.js";
+
+const SheetContext = createContext(null);
+
+/**
+ * The sheet's scroll view. Use it (from the render args) for the content, so
+ * a pull down while it is scrolled to the top drags the sheet, and scrolling
+ * keeps working otherwise.
+ */
+function SheetScrollView({ onScroll, ...props }) {
+  const sheet = useContext(SheetContext);
+  const { hasScroll, scrollY } = sheet;
+  useEffect(() => {
+    hasScroll.current = true;
+    scrollY.current = 0;
+    return () => {
+      hasScroll.current = false;
+    };
+  }, [hasScroll, scrollY]);
+  return (
+    <GHScrollView
+      {...props}
+      simultaneousWith={sheet.pan}
+      bounces={false}
+      overScrollMode="never"
+      scrollEventThrottle={16}
+      onScroll={(e) => {
+        scrollY.current = e.nativeEvent.contentOffset.y;
+        onScroll?.(e);
+      }}
+    />
+  );
+}
 
 /**
  * A bottom sheet that follows the finger and closes in one smooth motion.
  *
- * The native iOS "pageSheet" modal in React Native 0.74 refuses a swipe
- * dismiss (modalInPresentation): the sheet bounced back up, then JS closed
- * it with a second animation, which looked like a jump. This sheet does the
- * drag and the close in JS instead.
+ * The native iOS "pageSheet" modal refuses a swipe dismiss, so this sheet
+ * does the drag and the close itself. The drag is a react-native-gesture-
+ * handler pan on the native side: PanResponder (JS responder) moves never
+ * reached the sheet inside the Modal on device, although they did on web.
  *
- * `children` is a function that receives ({ dragHandlers, scrollProps }):
- *  - dragHandlers: spread on the handle/header; they always drag the sheet.
- *  - scrollProps: spread on the content ScrollView. While it is scrolled to
- *    the top, pulling down anywhere on the content drags the sheet too (as
- *    the native sheet did); otherwise the content scrolls.
+ * `children` is a function that receives ({ dragHandlers, SheetScrollView }):
+ *  - dragHandlers: spread on the handle/header View; a drag that starts there
+ *    always moves the sheet.
+ *  - SheetScrollView: use it for the scrolling content. While it is scrolled
+ *    to the top, pulling down anywhere on it drags the sheet too.
  */
 export default function SwipeSheet({ visible, onClose, children, backgroundColor = T.cardBg }) {
   const { height } = useWindowDimensions();
@@ -34,12 +71,18 @@ export default function SwipeSheet({ visible, onClose, children, backgroundColor
   const [mounted, setMounted] = useState(visible);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
-  const atTop = useRef(true);
+
+  const contentRef = useRef(null);
+  const headerRef = useRef(null);
+  const headerBottom = useRef(0);
+  const hasScroll = useRef(false);
+  const scrollY = useRef(0);
+  const dragging = useRef(false);
 
   useEffect(() => {
     if (visible) {
       setMounted(true);
-      atTop.current = true;
+      scrollY.current = 0;
       translateY.setValue(height);
       Animated.spring(translateY, {
         toValue: 0,
@@ -59,68 +102,61 @@ export default function SwipeSheet({ visible, onClose, children, backgroundColor
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
 
-  const release = (_, g) => {
-    smokeLog("release dy", Math.round(g.dy), "vy", g.vy.toFixed(2));
-    if (g.dy > 120 || g.vy > 0.8) {
-      onCloseRef.current?.();
-    } else {
-      Animated.spring(translateY, {
-        toValue: 0,
-        useNativeDriver: true,
-        damping: 26,
-        stiffness: 260,
-      }).start();
-    }
-  };
+  const springBack = () =>
+    Animated.spring(translateY, {
+      toValue: 0,
+      useNativeDriver: true,
+      damping: 26,
+      stiffness: 260,
+    }).start();
 
-  // Content: claims the drag only when the content is at the top and the
-  // finger moves down, so normal scrolling keeps working.
-  const contentPan = useRef(
-    PanResponder.create({
-      onMoveShouldSetPanResponderCapture: (_, g) => {
-        const r = atTop.current && g.dy > 6 && Math.abs(g.dy) > Math.abs(g.dx) * 1.2;
-        smokeLog("content capture?", r, "atTop", atTop.current, "dy", Math.round(g.dy));
-        return r;
-      },
-      onPanResponderGrant: () => smokeLog("content GRANT"),
-      onPanResponderMove: (_, g) => translateY.setValue(Math.max(0, g.dy)),
-      onPanResponderRelease: (...a) => release(...a),
-      onPanResponderTerminate: () => {
-        smokeLog("TERMINATE");
-        Animated.spring(translateY, { toValue: 0, useNativeDriver: true }).start();
-      },
-    }),
-  ).current;
-
-  const scrollProps = {
-    onScroll: (e) => {
-      smokeLog("scroll y", Math.round(e.nativeEvent.contentOffset.y));
-      atTop.current = e.nativeEvent.contentOffset.y <= 0;
+  const pan = usePanGesture({
+    disableReanimated: true,
+    // Only a downward drag starts it; sideways drags are left alone.
+    activeOffsetY: 10,
+    failOffsetX: [-20, 20],
+    onBegin: (e) => {
+      // A drag from the header always moves the sheet; from the content
+      // only while it is scrolled to the top (otherwise it scrolls).
+      const inHeader = e.y <= headerBottom.current;
+      dragging.current =
+        inHeader || (hasScroll.current && scrollY.current <= 0);
+      smokeLog("pan begin y", Math.round(e.y), "hb", Math.round(headerBottom.current), "scroll", Math.round(scrollY.current), "drag", dragging.current);
     },
-    scrollEventThrottle: 16,
-    // No rubber-band at the top: pulling down there moves the sheet.
-    bounces: false,
+    onUpdate: (e) => {
+      if (dragging.current) translateY.setValue(Math.max(0, e.translationY));
+    },
+    onDeactivate: (e) => {
+      smokeLog("pan end dy", Math.round(e.translationY), "vy", Math.round(e.velocityY), "canceled", e.canceled, "drag", dragging.current);
+      if (!dragging.current) return;
+      dragging.current = false;
+      if (!e.canceled && (e.translationY > 120 || e.velocityY > 800)) {
+        onCloseRef.current?.();
+      } else {
+        springBack();
+      }
+    },
+  });
+
+  const measureHeader = () => {
+    if (!headerRef.current || !contentRef.current) return;
+    headerRef.current.measureLayout(
+      contentRef.current,
+      (_x, y, _w, h) => {
+        headerBottom.current = y + h;
+      },
+      () => {},
+    );
   };
 
-  const pan = useRef(
-    PanResponder.create({
-      onMoveShouldSetPanResponder: (_, g) => {
-        const r = g.dy > 4 && Math.abs(g.dy) > Math.abs(g.dx);
-        smokeLog("header move?", r, "dy", Math.round(g.dy));
-        return r;
-      },
-      onPanResponderGrant: () => smokeLog("header GRANT"),
-      onPanResponderMove: (_, g) => translateY.setValue(Math.max(0, g.dy)),
-      onPanResponderRelease: (...a) => release(...a),
-      onPanResponderTerminate: () => {
-        smokeLog("TERMINATE");
-        Animated.spring(translateY, { toValue: 0, useNativeDriver: true }).start();
-      },
-    }),
-  ).current;
+  const sheetValue = useMemo(() => ({ pan, hasScroll, scrollY }), [pan]);
 
-  // Spread on the drag area; kept as a real native view (see below).
-  const dragHandlers = { ...pan.panHandlers, collapsable: false, onLayout: (e) => smokeLog("header layout", e.nativeEvent.layout) };
+  const dragHandlers = {
+    ref: headerRef,
+    // A real native view, so it is measured and never flattened away.
+    collapsable: false,
+    onLayout: measureHeader,
+  };
 
   if (!mounted) return null;
 
@@ -138,31 +174,42 @@ export default function SwipeSheet({ visible, onClose, children, backgroundColor
       statusBarTranslucent
       onRequestClose={onClose}
     >
-      <Animated.View style={[styles.backdrop, { opacity: backdropOpacity }]}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-      </Animated.View>
-      <Animated.View
-        style={[
-          styles.sheet,
-          { marginTop: insets.top + 10, backgroundColor, transform: [{ translateY }] },
-        ]}
-      >
-        {/* collapsable={false}: a View with no background is flattened away on
-            native (Fabric), so touches on its empty space land on the parent and
-            its pan handlers never see them. Web keeps every View, which is why
-            this only failed on phones. */}
-        <View style={styles.content} collapsable={false} {...contentPan.panHandlers}
-          onLayout={(e) => smokeLog("content layout", e.nativeEvent.layout)}
-          onTouchStart={(e) => smokeLog("content touchStart y", Math.round(e.nativeEvent.pageY))}>
-          {children({ dragHandlers, scrollProps })}
-        </View>
-      </Animated.View>
+      {/* Gestures inside a Modal need their own root view. */}
+      <GestureHandlerRootView style={styles.root}>
+        <Animated.View style={[styles.backdrop, { opacity: backdropOpacity }]}>
+          <Pressable style={styles.fill} onPress={onClose} />
+        </Animated.View>
+        <Animated.View
+          style={[
+            styles.sheet,
+            { marginTop: insets.top + 10, backgroundColor, transform: [{ translateY }] },
+          ]}
+        >
+          <SheetContext.Provider value={sheetValue}>
+            <GestureDetector gesture={pan}>
+              <View ref={contentRef} style={styles.content} collapsable={false}>
+                {children({ dragHandlers, SheetScrollView })}
+              </View>
+            </GestureDetector>
+          </SheetContext.Provider>
+        </Animated.View>
+      </GestureHandlerRootView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,0,0,0.4)" },
+  root: { flex: 1 },
+  // Explicit size: absoluteFillObject was laid out 0 high on device.
+  backdrop: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    width: "100%",
+    height: "100%",
+    backgroundColor: "rgba(0,0,0,0.4)",
+  },
+  fill: { width: "100%", height: "100%" },
   sheet: {
     flex: 1,
     borderTopLeftRadius: 14,

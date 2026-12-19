@@ -35,7 +35,6 @@ import {
 import FloatingButton from "./src/components/FloatingButton.js";
 import SideDrawer from "./src/components/SideDrawer.js";
 import { pickAndRestoreBackup } from "./src/components/settings/DataManagement.js";
-import appJson from "./app.json";
 import BottomTabs from "./src/components/BottomTabs.js";
 import ShiftClockBar from "./src/components/ShiftClockBar.js";
 import useShiftClock from "./src/hooks/useShiftClock.js";
@@ -168,6 +167,7 @@ export default function App() {
     add: false,
     quickAdd: false,
     payslip: false,
+    about: false,
   });
   const [selectedDate, setSelectedDate] = useState(formatDateLocal(new Date()));
   const [editingData, setEditingData] = useState(null);
@@ -716,10 +716,7 @@ export default function App() {
                     ],
                   );
                 } else if (type === "info") {
-                  Alert.alert(
-                    "מידע",
-                    `SalaryApp v${appJson.expo.version}\nניהול שכר פרימיום לעובדים חכמים.`,
-                  );
+                  setModals((m) => ({ ...m, about: true }));
                 }
               }}
             />

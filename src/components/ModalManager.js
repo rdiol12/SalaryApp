@@ -2,6 +2,7 @@ import SettingsModal from "./SettingsModal.js";
 import ShiftDetailsModal from "./ShiftDetailsModal.js";
 import AddShiftModal from "./AddShiftModal.js";
 import PayslipModal from "./PayslipModal.js";
+import AboutModal from "./AboutModal.js";
 
 export default function ModalManager({
   modals,
@@ -29,6 +30,7 @@ export default function ModalManager({
   const closeQuickAdd = () =>
     setModals((prev) => ({ ...prev, quickAdd: false }));
   const closePayslip = () => setModals((prev) => ({ ...prev, payslip: false }));
+  const closeAbout = () => setModals((prev) => ({ ...prev, about: false }));
 
   return (
     <>
@@ -79,6 +81,8 @@ export default function ModalManager({
         config={config}
         displayDate={displayDate}
       />
+
+      <AboutModal visible={!!modals.about} onClose={closeAbout} />
     </>
   );
 }

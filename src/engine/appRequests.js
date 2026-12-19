@@ -155,7 +155,11 @@ export async function handleAppRequest(kind, args = {}, ctx = {}) {
       const { callNative } = require("./native/nativeBridge.js");
       return callNative(String(args.pkg || ""), String(args.path || ""), Array.isArray(args.args) ? args.args : []);
     }
-    default:
+    default: {
+      // Reminders, sounds, scanning, files, other apps, salary values (appExtras.js).
+      const { EXTRA_KINDS } = require("./appExtras.js");
+      if (Object.prototype.hasOwnProperty.call(EXTRA_KINDS, kind)) return EXTRA_KINDS[kind](args, ctx);
       throw new Error(t("בקשה לא מוכרת: {0}", kind));
+    }
   }
 }

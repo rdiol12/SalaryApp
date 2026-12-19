@@ -713,6 +713,53 @@ swift.crypto.sha256("hi"); swift.crypto.seal({ base64: "AQI=" }); swift.crypto.o
       { name: "ai.respond", args: { prompt: "Say hi", instructions: "Be short" } },
     ]);
   });
+  test("sheets, date pickers, swipe rows and the new requests", async () => {
+    start(`import { useState } from "react";
+import { Text } from "react-native";
+import { api, BottomSheet, DatePicker, SwipeRow } from "salaryapp";
+export default function App() {
+  const [day, setDay] = useState("2026-12-19");
+  const [open, setOpen] = useState(true);
+  return (
+    <>
+      <SwipeRow actions={[{ key: "del", label: "מחיקה", icon: "trash" }]} onAction={(k) => api.alert("action " + k)}><Text>row</Text></SwipeRow>
+      <BottomSheet visible={open} onClose={() => setOpen(false)}>
+        <DatePicker value={day} mode="date" onChange={(v) => setDay(v.date)} />
+        <Text testID="day">{day}</Text>
+      </BottomSheet>
+    </>
+  );
+}
+api.reminders.add({ id: "daily", title: "t", repeat: "daily", hour: 8 }); api.sound.tone(440, 100); api.scanCode();
+api.files.write("a.txt", "hi"); api.apps.open("Two", { x: 1 }); api.salary.month(2026, 12);`);
+    await wait();
+    expect(out.find((m) => m.type === "error")).toBeUndefined();
+    const tree = lastTree();
+    const row = find(tree, (n) => n.type === "SwipeRow");
+    expect(row.props.actions).toEqual([{ key: "del", label: "מחיקה", icon: "trash" }]);
+    const sheet = find(tree, (n) => n.type === "BottomSheet");
+    expect(sheet.props.visible).toBe(true);
+    const picker = find(tree, (n) => n.type === "DatePicker");
+    expect(picker.props).toEqual({ value: "2026-12-19", mode: "date" });
+    const reqs = out.filter((m) => m.type === "request").map((m) => [m.kind, m.args]);
+    expect(reqs).toEqual([
+      ["remind", { id: "daily", title: "t", repeat: "daily", hour: 8, op: "add" }],
+      ["sound", { op: "tone", frequency: 440, ms: 100, volume: 0.5 }],
+      ["scanCode", { types: ["qr"] }],
+      ["files", { op: "write", name: "a.txt", text: "hi" }],
+      ["apps", { op: "open", app: "Two", params: { x: 1 } }],
+      ["salary", { op: "month", year: 2026, month: 12 }],
+    ]);
+    out = [];
+    send({ type: "event", h: `${picker.id}:onChange`, args: [{ date: "2026-12-25", time: "00:00" }] });
+    send({ type: "event", h: `${row.id}:onAction`, args: ["del"] });
+    send({ type: "event", h: `${sheet.id}:onClose`, args: [] });
+    await wait();
+    expect(JSON.stringify(out)).toContain("action del");
+    const after = lastTree();
+    expect(find(after, (n) => n.props?.testID === "day").children).toEqual(["2026-12-25"]);
+    expect(find(after, (n) => n.type === "BottomSheet").props.visible).toBe(false);
+  });
   test("compiled plugins are asked through the app", async () => {
     start(`import { api } from "salaryapp";\nexport default function App() { return null; }\napi.plugin("device-info", { method: "battery" });`);
     await wait();

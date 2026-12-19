@@ -29,6 +29,7 @@ import Animated, { FadeIn, FadeInUp, FadeInDown, SlideInRight, SlideInLeft, Zoom
 import { isRTL, t } from "../../i18n";
 import { nativeComponent, toPlain } from "../native/nativeBridge.js";
 import { nativeHostView } from "../native/hostView.js";
+import { AppBottomSheet, AppDatePicker, AppSwipeRow } from "./AppParts.js";
 
 const SVG_PARTS = { Svg, Path, Circle, Rect, Line, Polyline, Polygon, G, Ellipse };
 const ENTERING = {
@@ -85,6 +86,8 @@ const EVENT_ARGS = {
     return [{ x: o.x || 0, y: o.y || 0 }];
   },
   onChangeText: (text) => [String(text)],
+  onChange: (v) => [toPlain(v?.nativeEvent ?? v) ?? null],
+  onAction: (key) => [String(key)],
   onValueChange: (v) => [v],
   onSubmitEditing: (e) => [{ text: e?.nativeEvent?.text ?? "" }],
   onEndEditing: (e) => [{ text: e?.nativeEvent?.text ?? "" }],
@@ -275,6 +278,20 @@ export function MiniNode({ node, send, inText = false }) {
         >
           <ModalBody style={props.style}>{renderChildren(node.children, send)}</ModalBody>
         </Modal>
+      );
+    case "BottomSheet":
+      return (
+        <AppBottomSheet {...props} onClose={events.onClose}>
+          <ModalBody style={{ flex: 0 }}>{renderChildren(node.children, send)}</ModalBody>
+        </AppBottomSheet>
+      );
+    case "DatePicker":
+      return <AppDatePicker {...props} onChange={events.onChange} />;
+    case "SwipeRow":
+      return (
+        <AppSwipeRow {...props} onAction={events.onAction}>
+          {renderChildren(node.children, send)}
+        </AppSwipeRow>
       );
     case "AnimatedView": {
       const { entering, layout, ...rest } = props;

@@ -607,6 +607,43 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
             },
           };
         })(),
+        // Reminders at a time or on repeat: api.reminders.add({ id, title, body, at | inSeconds | repeat + hour }).
+        reminders: {
+          add: function (o) { return request("remind", Object.assign({}, o, { op: "add" })); },
+          cancel: function (id) { return request("remind", { op: "cancel", id: id === undefined ? null : id }); },
+          list: function () { return request("remind", { op: "list" }); },
+        },
+        // Sounds: a tone, or a sound file as base64.
+        sound: {
+          tone: function (frequency, ms, volume) { return request("sound", { op: "tone", frequency: frequency || 880, ms: ms || 200, volume: volume === undefined ? 0.5 : volume }); },
+          play: function (base64, type) { return request("sound", { op: "play", base64: String(base64), type: type || "mp3" }); },
+        },
+        // The phone's code scanner: resolves with { data, type }, or null when closed.
+        scanCode: function (types) { return request("scanCode", { types: types || ["qr"] }); },
+        // The app's own files, and picking a file from the phone.
+        files: {
+          write: function (name, text) { return request("files", { op: "write", name: name, text: String(text) }); },
+          writeBase64: function (name, base64) { return request("files", { op: "write", name: name, base64: String(base64) }); },
+          read: function (name, as) { return request("files", { op: "read", name: name, as: as || "text" }); },
+          exists: function (name) { return request("files", { op: "exists", name: name }); },
+          list: function () { return request("files", { op: "list" }); },
+          delete: function (name) { return request("files", { op: "delete", name: name }); },
+          share: function (name) { return request("files", { op: "share", name: name }); },
+          pick: function (o) { o = o || {}; return request("files", { op: "pick", types: o.types || null, as: o.as || "text" }); },
+        },
+        // Other apps: the list, opening one with values, and messages between apps.
+        apps: {
+          list: function () { return request("apps", { op: "list" }); },
+          open: function (app, params) { return request("apps", { op: "open", app: String(app), params: params === undefined ? null : params }); },
+          launch: function () { return request("apps", { op: "launch" }); },
+          send: function (app, message) { return request("apps", { op: "send", app: String(app), message: message === undefined ? null : message }); },
+          inbox: function (keep) { return request("apps", { op: "inbox", keep: keep === true }); },
+        },
+        // Salary values of any month, and the jobs.
+        salary: {
+          month: function (year, month) { return request("salary", { op: "month", year: year, month: month }); },
+          jobs: function () { return request("salary", { op: "jobs" }); },
+        },
         // How fast taps come back drawn: { count, last, median, p90 } in ms, and the screen's size in nodes.
         perf: function (reset) { return request("perf", { reset: !!reset }); },
         // A native package compiled into this build: pkg.path(...args), answered by the app.

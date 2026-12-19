@@ -59,12 +59,16 @@ function HelpModal({ visible, onClose, onUseExample }) {
   );
 }
 
-export default function CodeEditor({ value, onCommit, onTest, inputStyle, previewStyle }) {
+export default function CodeEditor({ value, onCommit, onDraft, onTest, onCheck, lang = "js", inputStyle, previewStyle }) {
   const [draft, setDraft] = useState(value ?? "");
   const [sel, setSel] = useState({ start: 0, end: 0 });
   const [test, setTest] = useState(null);
   const [help, setHelp] = useState(false);
   useEffect(() => setDraft(value ?? ""), [value]);
+  // Every keystroke, for live checks (onCommit waits for the field to blur).
+  useEffect(() => {
+    onDraft?.(draft);
+  }, [draft]);
 
   const commit = (text = draft) => {
     if (text !== value) onCommit(text);
@@ -83,7 +87,7 @@ export default function CodeEditor({ value, onCommit, onTest, inputStyle, previe
     commit();
     setTest({ running: true });
     const answer = await onTest(draft);
-    if (!answer.ok) return setTest({ error: answer.error, line: answer.line });
+    if (!answer.ok) return setTest({ error: answer.error, line: answer.module ? null : answer.line, module: answer.module, moduleLine: answer.line });
     const result = answer.result === null || answer.result === undefined ? "—" : JSON.stringify(answer.result);
     const asks = (answer.actions || []).map((a) => a.action);
     setTest({
@@ -92,6 +96,15 @@ export default function CodeEditor({ value, onCommit, onTest, inputStyle, previe
         (asks.length ? t("\nבלחיצה היה מבצע: {0}", asks.join(", ")) : "") +
         (answer.alerts?.length ? t("\nהודעות: {0}", answer.alerts.join(" | ")) : ""),
     });
+  };
+
+  // Syntax check: compiles the code (and the mini app's modules) without running it.
+  const runCheck = async () => {
+    commit();
+    setTest({ running: true });
+    const answer = await onCheck(draft);
+    if (!answer.ok) return setTest({ error: answer.error, line: answer.module ? null : answer.line, module: answer.module, moduleLine: answer.line });
+    setTest({ text: t("התחביר תקין ✓") });
   };
 
   const L = ltr();
@@ -144,7 +157,13 @@ export default function CodeEditor({ value, onCommit, onTest, inputStyle, previe
         </ScrollView>
       ) : null}
       <View style={styles.actions}>
-        {onTest ? (
+        {onCheck && lang !== "html" ? (
+          <TouchableOpacity style={styles.actionBtn} onPress={runCheck} disabled={test?.running}>
+            <Ionicons name="checkmark-done-outline" size={16} color={T.accent} />
+            <Text style={styles.actionText}>{t("בדיקת תחביר")}</Text>
+          </TouchableOpacity>
+        ) : null}
+        {onTest && lang !== "html" ? (
           <TouchableOpacity style={styles.actionBtn} onPress={runTest} disabled={test?.running}>
             <Ionicons name="play-outline" size={16} color={T.accent} />
             <Text style={styles.actionText}>{test?.running ? t("רץ…") : t("הרצת בדיקה")}</Text>
@@ -159,7 +178,11 @@ export default function CodeEditor({ value, onCommit, onTest, inputStyle, previe
       {test?.error ? (
         <View style={styles.errorBox}>
           <Text style={[previewStyle, { color: T.red }]} selectable>
-            {badLine ? t("שגיאה בשורה {0}: {1}", badLine, test.error) : t("שגיאה: {0}", test.error)}
+            {test.module
+              ? t("שגיאה במודול {0}{1}: {2}", test.module, test.moduleLine ? t(" (שורה {0})", test.moduleLine) : "", test.error)
+              : badLine
+                ? t("שגיאה בשורה {0}: {1}", badLine, test.error)
+                : t("שגיאה: {0}", test.error)}
           </Text>
           {badText !== null && badText !== undefined ? (
             <Text style={[L.mono, { color: T.red }]} selectable>{`${badLine} | ${badText}`}</Text>

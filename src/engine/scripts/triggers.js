@@ -91,7 +91,7 @@ export function useScriptTriggers(getState) {
   const runOne = useCallback(async (event, payload, { block }) => {
     const { engine, host, run } = getState();
     if (!host || !engine) return;
-    const answer = await run(host, engine, block.id, block.props.code, { event: { name: event, ...payload } });
+    const answer = await run(host, engine, block.id, block.props.code, { event: { name: event, ...payload }, lang: block.props.lang });
     if (!answer.ok) {
       await writeLog(block.id, { at: Date.now(), event, ok: false, error: answer.error, line: answer.line });
       return;

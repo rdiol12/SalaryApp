@@ -10,6 +10,8 @@ import {
   ActivityIndicator,
   AppState,
   useColorScheme,
+  Platform,
+  Share,
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { BottomSheetModalProvider } from "@gorhom/bottom-sheet";
@@ -54,6 +56,7 @@ import {
   themedStyles,
   resolveThemeName,
   setThemeName,
+  setThemeOverride,
   applyNativeColorScheme,
 } from "./src/constants/theme.js";
 import { calculateNetSalary } from "./src/utils/calculations.js";
@@ -86,6 +89,24 @@ import { t as tr, setLanguage, detectLanguage } from "./src/i18n";
 import { ScriptHostProvider, useScriptHost } from "./src/engine/scripts/ScriptHost.js";
 import { ScriptTriggers } from "./src/engine/scripts/triggers.js";
 import { runScriptWith } from "./src/engine/blocks/script.js";
+import MiniAppScreen, { useMiniAppEngine } from "./src/engine/MiniAppScreen.js";
+import MiniAppsManager from "./src/engine/MiniAppsManager.js";
+import {
+  getMiniApps,
+  findMiniApp,
+  saveMiniApp,
+  removeMiniApp,
+  getMiniAppStore,
+  setMiniAppStore,
+  miniAppLayout,
+  mergeFromFiles,
+  createMiniApp,
+} from "./src/engine/miniApps.js";
+import { themeOverrideOf, fontFamilyFor } from "./src/engine/miniAppTheme.js";
+import { readMiniAppFiles, writeMiniAppFiles, keepImage } from "./src/engine/miniAppFiles.js";
+import useMiniAppLinks from "./src/hooks/useMiniAppLinks.js";
+import { isKnownBlockType } from "./src/engine/registry.js";
+import { runPhoneAction } from "./src/engine/phoneActions.js";
 
 /** Time in the background after which the app lock asks again. */
 const LOCK_AFTER_MS = 60 * 1000;
@@ -126,6 +147,25 @@ export default function App() {
     removeJobShifts,
     recolorShifts,
   } = useShifts(config, fullConfig);
+
+  // Changes that build on the latest config (mini app saves can come
+  // several in a row, before the next render).
+  const fullConfigRef = useRef(fullConfig);
+  fullConfigRef.current = fullConfig;
+  const updateFullConfig = (change) => {
+    const next = change(fullConfigRef.current);
+    if (!next) return;
+    fullConfigRef.current = next;
+    saveFullConfig(next);
+  };
+
+  // A mini app open full screen (from "My apps" or its home screen icon).
+  // Its own look replaces the app's while it is open.
+  const [openMiniId, setOpenMiniId] = useState(null);
+  const openMini = openMiniId ? findMiniApp(fullConfig, openMiniId) : null;
+  const miniOverride = openMini ? themeOverrideOf(openMini.theme, openMini.id) : null;
+  if (miniOverride) miniOverride.fontFamily = fontFamilyFor(miniOverride.font, Platform.OS);
+  setThemeOverride(miniOverride);
 
   // Light / dark colors: the user's choice, or the phone's for "system".
   // The palette is switched here, before any child draws; App re-renders
@@ -531,6 +571,17 @@ export default function App() {
     setSettings: ({ values }) => {
       if (values && typeof values === "object") saveConfig({ ...config, ...values });
     },
+    // Phone features (src/engine/phoneActions.js).
+    haptic: (args) => runPhoneAction("haptic", args).catch(() => {}),
+    notify: (args) => runPhoneAction("notify", args).catch(() => {}),
+    share: (args) => runPhoneAction("share", args).catch(() => {}),
+    print: (args) => runPhoneAction("print", args).catch((e) => Alert.alert(tr("שגיאה"), String(e?.message || e))),
+    saveFile: (args) => runPhoneAction("saveFile", args).catch((e) => Alert.alert(tr("שגיאה"), String(e?.message || e))),
+    pickImage: (args) => runPhoneAction("pickImage", args, { appId: openMiniId }).catch(() => {}),
+    // Mini apps. setStore only means something inside one (MiniAppScreen).
+    setStore: () => {},
+    openMiniApp: ({ id }) => openMiniAppById(id),
+    closeMiniApp: () => setOpenMiniId(null),
   });
   const engine = {
     data: buildDataContext({
@@ -564,6 +615,78 @@ export default function App() {
       calendarMonthPanRef,
     },
   };
+
+  // ---- Mini apps ----
+  const miniApps = getMiniApps(fullConfig);
+  const [miniPageId, setMiniPageId] = useState(null);
+  const [miniManager, setMiniManager] = useState(null); // { appId? } while open
+  const [miniEditId, setMiniEditId] = useState(null); // mini app whose screens are being edited
+  const openMiniLayout = openMini ? miniAppLayout(openMini, isKnownBlockType).layout : null;
+  function openMiniAppById(id) {
+    const app = findMiniApp(fullConfigRef.current, id);
+    if (!app) {
+      if (id) Alert.alert("", tr("האפליקציה הזו לא נמצאה. אולי היא נמחקה."));
+      return;
+    }
+    const { layout: l } = miniAppLayout(app, isKnownBlockType);
+    const start = app.behavior?.startPage;
+    setMiniPageId(start && l.pages[start] ? start : l.tabs[0]);
+    setOpenMiniId(id);
+  }
+  const saveMiniStore = (id, store) => updateFullConfig((c) => setMiniAppStore(c, id, store));
+  const miniEngine = useMiniAppEngine({
+    engine,
+    app: openMini,
+    layout: openMiniLayout,
+    store: openMini ? getMiniAppStore(fullConfig, openMini.id) : null,
+    onSaveStore: (store) => openMini && saveMiniStore(openMini.id, store),
+    onClose: () => setOpenMiniId(null),
+    pageId: miniPageId,
+    setPageId: setMiniPageId,
+  });
+  // The mini app whose screens are open in the layout editor, and an
+  // engine for its test runs.
+  const editMini = miniEditId ? findMiniApp(fullConfig, miniEditId) : null;
+  const editMiniLayout = editMini ? miniAppLayout(editMini, isKnownBlockType).layout : null;
+  const editMiniEngine = useMiniAppEngine({
+    engine,
+    app: editMini,
+    layout: editMiniLayout,
+    store: editMini ? getMiniAppStore(fullConfig, editMini.id) : null,
+    onSaveStore: (store) => editMini && saveMiniStore(editMini.id, store),
+    onClose: () => {},
+    pageId: null,
+    setPageId: () => {},
+  });
+  const changeMiniApp = (id, change) =>
+    updateFullConfig((c) => {
+      const app = findMiniApp(c, id);
+      return app ? saveMiniApp(c, { ...change(app), savedAt: Date.now() }) : null;
+    });
+
+  // Each mini app is also saved as files; files added from outside are loaded.
+  const [miniFilesLoaded, setMiniFilesLoaded] = useState(false);
+  useEffect(() => {
+    if (!settingsLoaded || miniFilesLoaded) return;
+    let live = true;
+    readMiniAppFiles().then((read) => {
+      if (!live) return;
+      const merged = mergeFromFiles(getMiniApps(fullConfigRef.current), read, isKnownBlockType);
+      if (merged) updateFullConfig((c) => ({ ...c, miniApps: merged }));
+      setMiniFilesLoaded(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [settingsLoaded]);
+  useEffect(() => {
+    if (miniFilesLoaded) writeMiniAppFiles(miniApps);
+  }, [miniFilesLoaded, fullConfig.miniApps]);
+  // Opened from a home screen icon.
+  useMiniAppLinks({
+    ready: settingsLoaded && miniFilesLoaded && onboardingDone === true,
+    onOpen: openMiniAppById,
+  });
 
   // Show loading spinner while checking AsyncStorage
   if (onboardingDone === null || !settingsLoaded) {
@@ -699,16 +822,21 @@ export default function App() {
               }}
             />
 
-            <FloatingButton
-              isVisible={!!currentPage?.fab}
-              onPress={() => runAction(currentPage?.fab)}
-            />
+            {/* A mini app open full screen has its own button and tabs. */}
+            {!openMini ? (
+              <>
+                <FloatingButton
+                  isVisible={!!currentPage?.fab}
+                  onPress={() => runAction(currentPage?.fab)}
+                />
 
-            <BottomTabs
-              viewMode={viewMode}
-              setViewMode={setViewMode}
-              tabs={tabPages}
-            />
+                <BottomTabs
+                  viewMode={viewMode}
+                  setViewMode={setViewMode}
+                  tabs={tabPages}
+                />
+              </>
+            ) : null}
 
             <SideDrawer
               isOpen={drawerOpen}
@@ -798,6 +926,8 @@ export default function App() {
                   );
                 } else if (type === "editLayout") {
                   setLayoutEditorOpen(true);
+                } else if (type === "miniApps") {
+                  setMiniManager({});
                 } else if (type === "info") {
                   setModals((m) => ({ ...m, about: true }));
                 }
@@ -836,6 +966,66 @@ export default function App() {
                 }
               }}
             />
+            {openMini && openMiniLayout && miniEngine ? (
+              <MiniAppScreen
+                app={openMini}
+                layout={openMiniLayout}
+                miniEngine={miniEngine}
+                pageId={openMiniLayout.pages[miniPageId] ? miniPageId : openMiniLayout.tabs[0]}
+                setPageId={setMiniPageId}
+                onClose={() => setOpenMiniId(null)}
+                onEdit={() => {
+                  const id = openMini.id;
+                  setOpenMiniId(null);
+                  setMiniManager({ appId: id });
+                }}
+              />
+            ) : null}
+            <MiniAppsManager
+              visible={!!miniManager}
+              initialAppId={miniManager?.appId}
+              apps={miniApps}
+              stores={fullConfig.miniAppData || {}}
+              onClose={() => setMiniManager(null)}
+              onSaveApp={(app) => updateFullConfig((c) => saveMiniApp(c, app))}
+              onAddApps={(apps) => updateFullConfig((c) => apps.reduce((acc, a) => saveMiniApp(acc, a), c))}
+              onDeleteApp={(id) => {
+                if (openMiniId === id) setOpenMiniId(null);
+                updateFullConfig((c) => removeMiniApp(c, id));
+              }}
+              onClearStore={(id) => updateFullConfig((c) => setMiniAppStore(c, id, {}))}
+              onOpenApp={(id) => {
+                setMiniManager(null);
+                openMiniAppById(id);
+              }}
+              onEditScreens={(id) => {
+                setMiniManager(null);
+                setMiniEditId(id);
+              }}
+            />
+            {editMini && editMiniLayout ? (
+              <LayoutEditor
+                visible={!!editMini}
+                title={tr("המסכים של {0}", editMini.name)}
+                onClose={() => {
+                  const id = editMini.id;
+                  setMiniEditId(null);
+                  setMiniManager({ appId: id });
+                }}
+                layout={editMiniLayout}
+                currentPageId={editMiniLayout.tabs[0]}
+                data={editMiniEngine?.data || engine.data}
+                engine={editMiniEngine || engine}
+                enabledModules={editMini.tabsShown || {}}
+                onChangeLayout={(next) => changeMiniApp(editMini.id, (a) => ({ ...a, layout: next }))}
+                onResetAll={() =>
+                  changeMiniApp(editMini.id, (a) => ({ ...a, layout: createMiniApp({ name: a.name }).layout, tabsShown: {} }))
+                }
+                onToggleTab={(pageId, shown) =>
+                  changeMiniApp(editMini.id, (a) => ({ ...a, tabsShown: { ...(a.tabsShown || {}), [pageId]: shown } }))
+                }
+              />
+            ) : null}
           </SafeAreaView>
         </BottomSheetModalProvider>
         </ScriptHostProvider>

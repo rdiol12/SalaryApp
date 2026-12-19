@@ -25,6 +25,17 @@ export const ACTION_NAMES = [
   "saveShift", // { date: "YYYY-MM-DD", shift: { type, startTime, endTime, totalHours, ... } }
   "deleteShift", // { date }
   "setSettings", // { values: { key: value, ... } } — the active job's settings
+  // Phone features, from the packages the app already has (all offline).
+  "haptic", // { style: "light" | "medium" | "heavy" | "success" | "warning" | "error" }
+  "notify", // { title, body, inSeconds? } — a local notification
+  "share", // { text } — the share sheet
+  "print", // { html } — print or save as PDF
+  "saveFile", // { name, text } — a file, through the share sheet
+  "pickImage", // { key } — a photo from the gallery, kept in the mini app's store under key
+  // Mini apps.
+  "setStore", // { key, value } — the open mini app's store
+  "openMiniApp", // { id }
+  "closeMiniApp",
 ];
 
 export function createActionRunner(handlers = {}, { warn = console.warn } = {}) {

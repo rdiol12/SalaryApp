@@ -23,6 +23,7 @@ import MonthNavigator from "../../components/MonthNavigator.js";
 import { newBlockId } from "./basic.js";
 import "./script.js";
 import "./chart.js";
+import "./media.js";
 import "./rule.js";
 import { t } from "../../i18n";
 

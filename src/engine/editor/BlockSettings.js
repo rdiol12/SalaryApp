@@ -24,6 +24,8 @@ const ACTION_CHOICES = [
   { action: "openSettings", label: "הגדרות" },
   { action: "openMenu", label: "תפריט" },
   { action: "backup", label: "גיבוי" },
+  { action: "haptic", label: "רטט קצר" },
+  { action: "closeMiniApp", label: "חזרה ל-SalaryApp" },
 ];
 
 const Chips = ({ items, selected, onSelect }) => (
@@ -149,7 +151,7 @@ const DataField = ({ value, data, format, withFormat, onChange }) => {
 
 const isPlainField = (v, data) => typeof v === "string" && dataFieldsFor(data).some((d) => `=${d.path}` === v);
 
-export default function BlockSettings({ block, def, pages, data, onChange, onTestCode }) {
+export default function BlockSettings({ block, def, pages, data, onChange, onTestCode, onCheckCode }) {
   const fields = def?.fields || [];
   if (!fields.length) return null;
   const props = block.props || {};
@@ -164,7 +166,9 @@ export default function BlockSettings({ block, def, pages, data, onChange, onTes
           <CodeEditor
             value={value}
             onCommit={(v) => onChange({ [f.key]: v })}
-            onTest={onTestCode}
+            onTest={onTestCode ? (code) => onTestCode(code, props.lang) : null}
+            onCheck={onCheckCode ? (code) => onCheckCode(code, props.lang) : null}
+            lang={f.key === "html" ? "html" : props.lang || "js"}
             inputStyle={[styles.input, styles.formulaInput]}
             previewStyle={styles.preview}
           />

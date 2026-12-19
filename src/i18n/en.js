@@ -854,4 +854,5 @@ export default {
   "להוסיף משמרת אחת": "Add one shift",
   "להוסיף {0} משמרות": "Add {0} shifts",
   "לשנות הגדרות: {0}": "Change settings: {0}",
+  "גרירה לשינוי הסדר": "Drag to reorder",
 };

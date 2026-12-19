@@ -722,7 +722,18 @@ const JSX = String.raw`
           if (typeof v === "function") {
             handlers[inst.id + ":" + k] = inst;
             ev.push(k);
-          } else props[k] = plainValue(v, 0);
+          } else {
+            props[k] = plainValue(v, 0);
+            // Expo UI modifiers that report back (onTapGesture, onAppear...).
+            if (k === "modifiers" && Array.isArray(v)) {
+              v.forEach(function (m, i) {
+                if (m && typeof m.eventListener === "function") {
+                  handlers[inst.id + ":modifiers." + i] = inst;
+                  ev.push("modifiers." + i);
+                }
+              });
+            }
+          }
         }
         var kids = inst.children.map(node).filter(function (x) { return x !== null; });
         var out = { id: inst.id, type: inst.type, props: props };
@@ -783,7 +794,7 @@ const JSX = String.raw`
       var builtins = {
         react: React,
         "react-native": nativeModule(start, api),
-        salaryapp: Object.assign({ api: api, objc: api.objc, java: api.java, NativeView: NativeView, useData: useData, useStore: useStore, db: appDb, useQuery: useQuery, Icon: Icon, Stack: makeStack(start), useNav: useNav, AnimatedView: AnimatedView }, makeCharts(start)),
+        salaryapp: Object.assign({ api: api, objc: api.objc, java: api.java, swift: api.swift, NativeView: NativeView, useData: useData, useStore: useStore, db: appDb, useQuery: useQuery, Icon: Icon, Stack: makeStack(start), useNav: useNav, AnimatedView: AnimatedView }, makeCharts(start)),
         "react-native-svg": SVG,
         "expo-linear-gradient": { LinearGradient: "LinearGradient" },
         "@expo/vector-icons": { Ionicons: Icon },
@@ -824,6 +835,13 @@ const JSX = String.raw`
         else if (typeof m.default !== "function") m.default = m;
         builtins[pkg] = m;
       });
+
+      // Expo UI's modifiers (padding(), font()...): plain objects, made right here.
+      var EUI = self.__expoUiModifiers;
+      if (EUI) {
+        builtins["@expo/ui/swift-ui/modifiers"] = Object.assign({ __esModule: true }, EUI.swiftUi);
+        builtins["@expo/ui/jetpack-compose/modifiers"] = Object.assign({ __esModule: true }, EUI.compose);
+      }
 
       // ---- npm packages the user installed (packages.js has the same rules) ----
       var PK = start.packages || {};
@@ -985,7 +1003,9 @@ const JSX = String.raw`
         event: function (handlerId, args) {
           var inst = handlers[handlerId];
           var prop = handlerId.slice(handlerId.indexOf(":") + 1);
-          var fn = inst && inst.props && inst.props[prop];
+          var isMod = /^modifiers\.\d+$/.test(prop);
+          var mods = inst && inst.props && inst.props.modifiers;
+          var fn = isMod ? mods && mods[+prop.slice(10)] && mods[+prop.slice(10)].eventListener : inst && inst.props && inst.props[prop];
           if (typeof fn !== "function") return;
           var prev = priority;
           priority = C.DiscreteEventPriority;
@@ -993,7 +1013,7 @@ const JSX = String.raw`
             // Touches and layouts arrive as plain objects; give them the
             // shape React Native code expects (e.nativeEvent.locationX).
             var a = (args || []).map(function (x) {
-              if (!x || typeof x !== "object" || Array.isArray(x)) return x;
+              if (isMod || !x || typeof x !== "object" || Array.isArray(x)) return x;
               var ne = /^on(Layout)$/.test(prop) ? { layout: x } : /^onScroll$/.test(prop) ? { contentOffset: x } : x;
               return Object.assign(fakeEvent({ nativeEvent: ne }), x);
             });

@@ -70,8 +70,18 @@ public class NativePluginsModule: Module {
       return out ?? #"{"ok":false,"error":"No answer"}"#
     }
 
-    /// 2: callbacks, native views and the crash guard.
-    Constant("bridgeVersion") { 2 }
+    /// Apple frameworks that are Swift only (CryptoKit, Apple Intelligence),
+    /// compiled in once: see SwiftKit.swift. Plain values in and out.
+    AsyncFunction("swift") { (name: String, args: [String: Any]) async throws -> [String: Any] in
+      guard SwiftKit.names.contains(name) else { throw SwiftKit.Failure(message: "Unknown Swift call: \(name)") }
+      return try await SwiftKit.run(name, args)
+    }
+
+    /// The Swift calls this build has.
+    Constant("swiftNames") { SwiftKit.names }
+
+    /// 2: callbacks, native views and the crash guard. 3: Swift calls.
+    Constant("bridgeVersion") { 3 }
 
     /// Calls from the phone back into an app (blocks and delegates made by the bridge).
     Events("runtimeEvent")

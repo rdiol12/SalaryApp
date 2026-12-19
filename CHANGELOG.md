@@ -1,0 +1,90 @@
+# Changelog
+
+Every change to SalaryApp, newest first, grouped by what it gave the user.
+Each line links to its pull request. Builds are numbered by hand since PR 81,
+so a change reaches the phone in the first build made after it merged.
+
+## December 19, 2026
+
+### Apps inside SalaryApp ("האפליקציות שלי")
+- Swift-only parts of iOS for apps: real SwiftUI views and Swift Charts (Jetpack Compose on Android), CryptoKit, and Apple Intelligence on the phone ([#96](https://github.com/rdiol12/SalaryApp/pull/96), open)
+- Direct phone access: callbacks (blocks, delegates, listeners), phone views inside app screens (an Apple map, an Android calendar), any data type, and a crash guard ([#95](https://github.com/rdiol12/SalaryApp/pull/95))
+- Plugin build workflow: pick the plugin from a menu ([#94](https://github.com/rdiol12/SalaryApp/pull/94))
+- Direct phone access with nothing compiled: apps call iPhone (Objective-C) and Android (Java) classes by name, after one permission; example "ישר לטלפון" ([#93](https://github.com/rdiol12/SalaryApp/pull/93))
+- The native-lab plugin and the "מעבדה נייטיב" example app ([#92](https://github.com/rdiol12/SalaryApp/pull/92))
+- Compiled plugins loaded while SalaryApp runs, without a new build of SalaryApp ([#91](https://github.com/rdiol12/SalaryApp/pull/91))
+- Native packages (Swift / Kotlin) for apps, added in the next build ([#90](https://github.com/rdiol12/SalaryApp/pull/90))
+- npm packages for apps: install on tap, then offline; package.json and patches ([#89](https://github.com/rdiol12/SalaryApp/pull/89))
+- Deleting an app removes everything it saved ([#88](https://github.com/rdiol12/SalaryApp/pull/88))
+- A database (SQLite) for each app, plus everyday example apps: notes, drawing, weather, habits, focus ([#87](https://github.com/rdiol12/SalaryApp/pull/87))
+- Bigger example apps: a game, a shift planner, receipts ([#86](https://github.com/rdiol12/SalaryApp/pull/86))
+- React apps: screens and navigation, charts, icons, gradients, animations, phone features, long tasks, background work, internet per app with permission ([#84](https://github.com/rdiol12/SalaryApp/pull/84), [#85](https://github.com/rdiol12/SalaryApp/pull/85))
+- Build your own apps inside SalaryApp, with their own design, code in TypeScript, Python, Lua or HTML, and home screen icons ([#82](https://github.com/rdiol12/SalaryApp/pull/82))
+
+### Builds
+- Build numbers like 0.5 are accepted ([#83](https://github.com/rdiol12/SalaryApp/pull/83))
+- Builds run only by hand, with a chosen build number ([#81](https://github.com/rdiol12/SalaryApp/pull/81))
+
+### Screen editor (the UI engine)
+- Easier for everyone: no-code calculations and rules, plain-language errors, a guided tour ([#80](https://github.com/rdiol12/SalaryApp/pull/80))
+- Custom shift fields (tips, km) usable in formulas, and any number card on the widget ([#79](https://github.com/rdiol12/SalaryApp/pull/79))
+- Script triggers (shift start or end, new month, app open) and a better script editor ([#78](https://github.com/rdiol12/SalaryApp/pull/78))
+- Chart block, conditional colors, templates gallery ([#77](https://github.com/rdiol12/SalaryApp/pull/77))
+- Drag to move, and sharing screens by QR code ([#76](https://github.com/rdiol12/SalaryApp/pull/76))
+- Safe mode, undo and versions, script safeguards ([#75](https://github.com/rdiol12/SalaryApp/pull/75))
+- Share screens as files ([#73](https://github.com/rdiol12/SalaryApp/pull/73))
+- Scripts in an offline sandbox ([#71](https://github.com/rdiol12/SalaryApp/pull/71))
+- Formulas such as `=month.net` ([#70](https://github.com/rdiol12/SalaryApp/pull/70))
+- Build your own pages ([#69](https://github.com/rdiol12/SalaryApp/pull/69))
+- Edit screens and tabs in the app ([#68](https://github.com/rdiol12/SalaryApp/pull/68))
+- Pages and tabs come from a layout document ([#67](https://github.com/rdiol12/SalaryApp/pull/67))
+
+### Pay and language
+- English, with left-to-right layout ([#74](https://github.com/rdiol12/SalaryApp/pull/74))
+- Vacation and sick days count toward contract hours on monthly jobs ([#72](https://github.com/rdiol12/SalaryApp/pull/72))
+
+### Look and feel
+- Liquid Glass on iOS 26 and 120Hz ProMotion ([#63](https://github.com/rdiol12/SalaryApp/pull/63))
+- Running shift on the lock screen and Dynamic Island (Live Activity) ([#56](https://github.com/rdiol12/SalaryApp/pull/56))
+- Dark mode: light, dark or follow the phone, switching right away ([#54](https://github.com/rdiol12/SalaryApp/pull/54), [#59](https://github.com/rdiol12/SalaryApp/pull/59))
+- Custom shift colors with your own meanings, a tag picker and fully colored calendar days ([#51](https://github.com/rdiol12/SalaryApp/pull/51), [#60](https://github.com/rdiol12/SalaryApp/pull/60))
+- Redesigned side menu; its settings shortcuts open only their part; tapping beside it closes it ([#53](https://github.com/rdiol12/SalaryApp/pull/53), [#58](https://github.com/rdiol12/SalaryApp/pull/58), [#62](https://github.com/rdiol12/SalaryApp/pull/62), [#65](https://github.com/rdiol12/SalaryApp/pull/65))
+- New About screen: creator, version, links, dedication, memorial candle, drag down to close ([#55](https://github.com/rdiol12/SalaryApp/pull/55), [#57](https://github.com/rdiol12/SalaryApp/pull/57), [#61](https://github.com/rdiol12/SalaryApp/pull/61), [#64](https://github.com/rdiol12/SalaryApp/pull/64))
+- Drag-to-close works on all swipe sheets ([#66](https://github.com/rdiol12/SalaryApp/pull/66))
+- More space below the net-to-bank card; no red and blue flash on the shift card ([#49](https://github.com/rdiol12/SalaryApp/pull/49), [#50](https://github.com/rdiol12/SalaryApp/pull/50))
+- README with sample-data screenshots and a widget GIF ([#52](https://github.com/rdiol12/SalaryApp/pull/52))
+
+## December 18, 2026
+- Expo SDK 58 / React Native 0.88 ([#41](https://github.com/rdiol12/SalaryApp/pull/41)), with fixes after it: side menu taps and animation, the settings and add-shift sheets, drag-to-close ([#43](https://github.com/rdiol12/SalaryApp/pull/43)–[#48](https://github.com/rdiol12/SalaryApp/pull/48))
+- Tax coordination: stepped rates above a monthly gross, a cumulative threshold from the start month, a tax card for coordinated jobs, and the rule on the payslip ([#37](https://github.com/rdiol12/SalaryApp/pull/37)–[#39](https://github.com/rdiol12/SalaryApp/pull/39), [#42](https://github.com/rdiol12/SalaryApp/pull/42))
+- Monthly screen: a full page under the "כל העבודות" summary ([#46](https://github.com/rdiol12/SalaryApp/pull/46))
+- Payslip: drag to close from its content; fewer build warnings ([#40](https://github.com/rdiol12/SalaryApp/pull/40))
+
+## December 14, 2026
+- README with screenshots and GIFs ([#36](https://github.com/rdiol12/SalaryApp/pull/36))
+
+## December 4 to 10, 2026
+- Home screen widget: hours, month pay, start and end shift ([#21](https://github.com/rdiol12/SalaryApp/pull/21)); large and lock screen sizes, every job's hours and pay ([#30](https://github.com/rdiol12/SalaryApp/pull/30)); pages inside the widget ([#31](https://github.com/rdiol12/SalaryApp/pull/31)); each job's hours today ([#34](https://github.com/rdiol12/SalaryApp/pull/34), [#35](https://github.com/rdiol12/SalaryApp/pull/35)); a correct live timer ([#33](https://github.com/rdiol12/SalaryApp/pull/33)); clearer "no access" states ([#24](https://github.com/rdiol12/SalaryApp/pull/24), [#25](https://github.com/rdiol12/SalaryApp/pull/25))
+- Android home screen widget, same as iOS ([#32](https://github.com/rdiol12/SalaryApp/pull/32))
+- "כל העבודות" summary chip and build numbers on iOS ([#31](https://github.com/rdiol12/SalaryApp/pull/31))
+- Start and end shifts from the app icon ([#20](https://github.com/rdiol12/SalaryApp/pull/20))
+- Alert at 8 hours with per-day overtime approval ([#15](https://github.com/rdiol12/SalaryApp/pull/15)); daily hours target for monthly jobs ([#16](https://github.com/rdiol12/SalaryApp/pull/16))
+- Correct end-of-month forecast ([#17](https://github.com/rdiol12/SalaryApp/pull/17)); annual tax refund estimate ([#18](https://github.com/rdiol12/SalaryApp/pull/18))
+- Safe backup and restore with a reminder ([#19](https://github.com/rdiol12/SalaryApp/pull/19))
+- Notification permission at launch, with its status in Settings ([#22](https://github.com/rdiol12/SalaryApp/pull/22))
+- Monthly screen: salary-month dates, no overlap, folded job details; travel pay in empty months ([#23](https://github.com/rdiol12/SalaryApp/pull/23), [#28](https://github.com/rdiol12/SalaryApp/pull/28))
+- Payslip simulator: cleaner layout and close animation ([#27](https://github.com/rdiol12/SalaryApp/pull/27))
+- Audit fixes: data safety, Shabbat and sick pay, Face ID lock ([#29](https://github.com/rdiol12/SalaryApp/pull/29))
+- IPA packed so SwiftIPA accepts it ([#26](https://github.com/rdiol12/SalaryApp/pull/26))
+
+## November 2026
+- Salary month can end at the end of the calendar month ([#13](https://github.com/rdiol12/SalaryApp/pull/13)); monthly or custom dates per job, and a monthly stats crash fixed ([#14](https://github.com/rdiol12/SalaryApp/pull/14))
+- Monthly jobs count night hours and contract minimum hours ([#11](https://github.com/rdiol12/SalaryApp/pull/11))
+- No more ₪0 pay below the first overtime tier; named bonuses ([#10](https://github.com/rdiol12/SalaryApp/pull/10))
+- Several jobs per worker, with the job name on shifts and in the week summary ([#7](https://github.com/rdiol12/SalaryApp/pull/7)–[#9](https://github.com/rdiol12/SalaryApp/pull/9))
+- Monthly (global) worker type, 2026 Israeli deductions, extra funds, calendar swipe, shift notes ([#5](https://github.com/rdiol12/SalaryApp/pull/5)); Android CI fix ([#6](https://github.com/rdiol12/SalaryApp/pull/6))
+
+## February 2026
+- Android build and a Hebrew README ([#3](https://github.com/rdiol12/SalaryApp/pull/3)); releases with the APK and IPA ([#4](https://github.com/rdiol12/SalaryApp/pull/4))
+- Yearly history with month navigation ([#2](https://github.com/rdiol12/SalaryApp/pull/2))
+- First round of bug fixes and UI improvements ([#1](https://github.com/rdiol12/SalaryApp/pull/1))

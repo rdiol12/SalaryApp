@@ -217,7 +217,10 @@ describe("the example apps", () => {
     expect(main.name).toBe("App.jsx");
     const modules = rest.map((f) => ({ name: f.name.replace(/\.\w+$/, ""), lang: "jsx", code: f.text }));
     const wantsDb = [main, ...rest].some((f) => /\b(useQuery|db)\b/.test(f.text) && /salaryapp/.test(f.text));
-    start(main.text, { modules, data, wantsDb, db: null });
+    // Expo UI is in every build; here (like on the web) its views don't load.
+    const gone = { error: "not here", functions: [], components: [], values: {}, objects: {} };
+    const native = { "@expo/ui": gone, "@expo/ui/swift-ui": gone, "@expo/ui/jetpack-compose": gone };
+    start(main.text, { modules, data, wantsDb, db: null, native });
     await wait(wantsDb ? 400 : 120);
     expect(out.filter((m) => m.type === "error")).toEqual([]);
     expect(lastTree().length).toBeGreaterThan(0);
@@ -609,6 +612,58 @@ import { api } from "salaryapp";`,
     send({ type: "nativeEvent", id: req.args.callback, name: "onSensorChanged", args: [{ __ref: "o2", class: "android.hardware.SensorEvent" }] });
     await wait();
     expect(JSON.stringify(out)).toContain("got android.hardware.SensorEvent");
+  });
+  test("SwiftUI through Expo UI: views, modifiers and their events", async () => {
+    const ui = { version: "58.2", functions: [], components: ["Host", "VStack", "Text", "Toggle"], values: {}, objects: {} };
+    start(
+      `import { useState } from "react";
+import { Host, VStack, Text, Toggle } from "@expo/ui/swift-ui";
+import { padding, font, onTapGesture } from "@expo/ui/swift-ui/modifiers";
+import { api } from "salaryapp";
+export default function App() {
+  const [on, setOn] = useState(false);
+  return (
+    <Host matchContents>
+      <VStack spacing={8} modifiers={[padding({ all: 16 })]}>
+        <Text modifiers={[font({ size: 22, weight: "bold" }), onTapGesture(() => api.alert("tapped"))]}>Hello</Text>
+        <Toggle isOn={on} onIsOnChange={setOn} label={on ? "on" : "off"} />
+      </VStack>
+    </Host>
+  );
+}`,
+      { native: { "@expo/ui/swift-ui": ui } },
+    );
+    await wait();
+    expect(out.find((m) => m.type === "error")).toBeUndefined();
+    const tree = lastTree();
+    expect(tree[0].type).toBe("Native:@expo/ui/swift-ui:Host");
+    const stack = find(tree, (n) => n.type === "Native:@expo/ui/swift-ui:VStack");
+    expect(stack.props.modifiers).toEqual([{ $type: "padding", all: 16 }]);
+    const text = find(tree, (n) => n.type === "Native:@expo/ui/swift-ui:Text");
+    expect(text.children).toEqual(["Hello"]);
+    expect(text.props.modifiers).toEqual([{ $type: "font", size: 22, weight: "bold" }, { $type: "onTapGesture" }]);
+    expect(text.events).toEqual(["modifiers.1"]);
+    out = [];
+    send({ type: "event", h: `${text.id}:modifiers.1`, args: [{}] });
+    await wait();
+    expect(JSON.stringify(out)).toContain("tapped");
+    const toggle = find(tree, (n) => n.type === "Native:@expo/ui/swift-ui:Toggle");
+    send({ type: "event", h: `${toggle.id}:onIsOnChange`, args: [true] });
+    await wait();
+    expect(find(lastTree(), (n) => n.type === "Native:@expo/ui/swift-ui:Toggle").props.label).toBe("on");
+  });
+  test("swift: CryptoKit and Apple Intelligence are asked through the app", async () => {
+    start(`import { swift } from "salaryapp";
+export default function App() { return null; }
+swift.crypto.sha256("hi"); swift.crypto.seal({ base64: "AQI=" }); swift.crypto.open("c2VhbGVk", "a2V5"); swift.ai.respond("Say hi", "Be short");`);
+    await wait();
+    const reqs = out.filter((m) => m.type === "request" && m.kind === "swift").map((m) => m.args);
+    expect(reqs).toEqual([
+      { name: "crypto.sha256", args: { data: "hi" } },
+      { name: "crypto.seal", args: { data: { base64: "AQI=" }, key: null } },
+      { name: "crypto.open", args: { sealed: { base64: "c2VhbGVk" }, key: { base64: "a2V5" } } },
+      { name: "ai.respond", args: { prompt: "Say hi", instructions: "Be short" } },
+    ]);
   });
   test("compiled plugins are asked through the app", async () => {
     start(`import { api } from "salaryapp";\nexport default function App() { return null; }\napi.plugin("device-info", { method: "battery" });`);

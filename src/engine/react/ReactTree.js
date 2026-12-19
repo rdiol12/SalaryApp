@@ -148,6 +148,37 @@ function ModalBody({ style, children }) {
   return <View style={[{ flex: 1, direction: dir }, style]}>{children}</View>;
 }
 
+// A native package's view (Expo UI's SwiftUI / Jetpack Compose, a map...),
+// made directly: Expo UI looks at its children's own types (Text inside Text,
+// Picker items), so they can't be wrapped in MiniNode.
+function nativeElement(node, send, key) {
+  const [, pkg, name] = String(node.type).split(":");
+  const Comp = nativeComponent(pkg, name);
+  if (!Comp) return <MiniNode key={key} node={node} send={send} />;
+  const { __text, ...props } = node.props || {};
+  const events = {};
+  for (const ev of node.events || []) {
+    const h = `${node.id}:${ev}`;
+    const m = /^modifiers\.(\d+)$/.exec(ev);
+    if (m) {
+      // A modifier that reports back: Expo UI calls its eventListener.
+      const i = Number(m[1]);
+      if (Array.isArray(props.modifiers) && props.modifiers[i]) {
+        props.modifiers = props.modifiers.slice();
+        props.modifiers[i] = { ...props.modifiers[i], eventListener: (p) => send({ type: "event", h, args: [toPlain(p) ?? null] }) };
+      }
+    } else events[ev] = (...args) => send({ type: "event", h, args: argsOf(ev, args, true) });
+  }
+  const kids = (node.children || []).map((child, i) =>
+    typeof child === "string"
+      ? child
+      : String(child.type).startsWith("Native:")
+        ? nativeElement(child, send, child.id)
+        : <MiniNode key={child.id} node={child} send={send} />,
+  );
+  return React.createElement(Comp, { key, ...props, ...events }, ...(kids.length ? kids : __text !== undefined ? [__text] : []));
+}
+
 export function MiniNode({ node, send, inText = false }) {
   const allowNet = React.useContext(NetContext);
   const dir = React.useContext(DirContext);
@@ -167,11 +198,7 @@ export function MiniNode({ node, send, inText = false }) {
         </View>
       );
     }
-    return (
-      <Comp {...props} {...events}>
-        {renderChildren(node.children, send)}
-      </Comp>
-    );
+    return nativeElement(node, send);
   }
   if (node.type === "NativeObjectView") {
     // A native view the app made through the bridge (objc / java).

@@ -58,12 +58,16 @@ function HelpModal({ visible, onClose, onUseExample }) {
   );
 }
 
-export default function CodeEditor({ value, onCommit, onTest, onCheck, lang = "js", inputStyle, previewStyle }) {
+export default function CodeEditor({ value, onCommit, onDraft, onTest, onCheck, lang = "js", inputStyle, previewStyle }) {
   const [draft, setDraft] = useState(value ?? "");
   const [sel, setSel] = useState({ start: 0, end: 0 });
   const [test, setTest] = useState(null);
   const [help, setHelp] = useState(false);
   useEffect(() => setDraft(value ?? ""), [value]);
+  // Every keystroke, for live checks (onCommit waits for the field to blur).
+  useEffect(() => {
+    onDraft?.(draft);
+  }, [draft]);
 
   const commit = (text = draft) => {
     if (text !== value) onCommit(text);

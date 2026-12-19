@@ -307,10 +307,12 @@ function ModuleEditor({ app, mod, onSave, onDelete, onClose }) {
   const [name, setName] = useState(mod.name);
   const [lang, setLang] = useState(mod.lang || "js");
   const [code, setCode] = useState(mod.code || "");
+  // What is in the editor right now, saved or not: checked as you type.
+  const [typed, setTyped] = useState(code);
   const [status, setStatus] = useState(null); // { ok } | { error, line }
 
   const others = (app.modules || []).filter((m) => m.name !== mod.name);
-  const check = (text = code, l = lang) =>
+  const check = (text = typed, l = lang) =>
     host
       ? host.run("", { check: true, modules: [...others, { name: cleanModuleName(name) || "module", lang: l, code: text }] })
       : Promise.resolve({ ok: true });
@@ -327,14 +329,14 @@ function ModuleEditor({ app, mod, onSave, onDelete, onClose }) {
       live = false;
       clearTimeout(timer);
     };
-  }, [code, lang]);
+  }, [typed, lang]);
 
   const save = async () => {
     const clean = cleanModuleName(name);
     if (!clean) return Alert.alert("", t("צריך שם למודול"));
     if (others.some((m) => m.name === clean)) return Alert.alert("", t("כבר יש מודול בשם הזה"));
     const r = await check();
-    const doSave = () => onSave({ name: clean, lang, code }, mod.name);
+    const doSave = () => onSave({ name: clean, lang, code: typed }, mod.name);
     if (!r.ok) {
       Alert.alert(t("יש שגיאת תחביר"), r.line ? t("שורה {0}: {1}", r.line, r.error) : r.error, [
         { text: t("תיקון"), style: "cancel" },
@@ -364,7 +366,7 @@ function ModuleEditor({ app, mod, onSave, onDelete, onClose }) {
           selected={lang}
           onSelect={(l) => {
             setLang(l);
-            if (!code.trim()) setCode(EXAMPLE_MODULES[l].replace(/\{name\}/g, cleanModuleName(name) || "name"));
+            if (!typed.trim()) setCode(EXAMPLE_MODULES[l].replace(/\{name\}/g, cleanModuleName(name) || "name"));
           }}
         />
       </Field>
@@ -384,6 +386,7 @@ function ModuleEditor({ app, mod, onSave, onDelete, onClose }) {
         value={code}
         lang={lang}
         onCommit={setCode}
+        onDraft={setTyped}
         onCheck={host ? (text) => check(text) : null}
         inputStyle={styles.input}
         previewStyle={styles.hint}

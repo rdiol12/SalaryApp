@@ -7,7 +7,8 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
-    "test": "jest --verbose"
+    "test": "jest --verbose",
+    "build:sandbox-langs": "node scripts/build-sandbox-langs.js"
   },
   "jest": {
     "transform": {
@@ -66,8 +67,12 @@
   "devDependencies": {
     "@babel/core": "^7.29.7",
     "@babel/preset-env": "^7.29.0",
+    "@micropython/micropython-webassembly-pyscript": "1.29.0-6",
     "babel-jest": "^30.5.2",
-    "jest": "~30.5.2"
+    "esbuild": "^0.28.2",
+    "fengari-web": "^0.1.4",
+    "jest": "~30.5.2",
+    "sucrase": "^3.35.1"
   },
   "private": true,
   "overrides": {

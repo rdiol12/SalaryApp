@@ -13,7 +13,7 @@ import {
   summarizeNightHours,
   getContractMinimums,
   compareToMinimum,
-  sumWorkHours,
+  sumContractHours,
 } from "./workHours.js";
 import {
   INCOME_TAX_BRACKETS,
@@ -361,7 +361,8 @@ export const calculateNetSalary = (monthlyShifts, config, monthKey = null, proje
   // Night hours and contract minimums (shown for global jobs).
   const night = summarizeNightHours(sortedShifts);
   const minimums = getContractMinimums(config);
-  const workedHours = sumWorkHours(sortedShifts);
+  // Vacation and sick days count toward the contract as work days.
+  const contractHours = sumContractHours(sortedShifts);
 
   return {
     net,
@@ -407,8 +408,9 @@ export const calculateNetSalary = (monthlyShifts, config, monthKey = null, proje
       .toFixed(1),
     nightHours: Number(night.nightHours.toFixed(2)),
     nightShiftCount: night.nightShiftCount,
+    contractHours: Number(contractHours.toFixed(2)),
     contractMinimums: minimums,
-    monthlyMinimum: compareToMinimum(workedHours, minimums.monthly),
+    monthlyMinimum: compareToMinimum(contractHours, minimums.monthly),
     shiftCount: sortedShifts.filter((s) => s.type === "עבודה" || s.type === "שבת").length,
     taxInfo: {
       taxable,

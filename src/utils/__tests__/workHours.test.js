@@ -5,6 +5,9 @@ import {
   getContractMinimums,
   compareToMinimum,
   weeklyHours,
+  sumWorkHours,
+  sumContractHours,
+  countsTowardContract,
 } from "../workHours.js";
 import { calculateNetSalary } from "../calculations.js";
 import { validateConfig } from "../validation.js";
@@ -55,13 +58,27 @@ describe("contract minimums", () => {
         { date: "2026-11-15", type: "עבודה", totalHours: "9" }, // Sun
         { date: "2026-11-16", type: "שבת", totalHours: "6" },
         { date: "2026-11-17", type: "חופש", totalHours: "8" },
+        { date: "2026-11-18", type: "מחלה", totalHours: "8" },
       ],
       12,
     );
+    // Vacation and sick days count toward the contract as work days.
     expect(weeks.map((w) => [w.weekStart, w.hours, w.comparison.met])).toEqual([
       ["2026-11-08", 8, false],
-      ["2026-11-15", 15, true],
+      ["2026-11-15", 31, true],
     ]);
+  });
+  test("contract hours include vacation and sick days", () => {
+    const shifts = [
+      { type: "עבודה", totalHours: "9" },
+      { type: "שבת", totalHours: "6" },
+      { type: "חופש", totalHours: "8" },
+      { type: "מחלה", totalHours: "8" },
+    ];
+    expect(sumWorkHours(shifts)).toBe(15);
+    expect(sumContractHours(shifts)).toBe(31);
+    expect(countsTowardContract({ type: "חופש" })).toBe(true);
+    expect(countsTowardContract({ type: "other" })).toBe(false);
   });
   test("validation", () => {
     const base = { employmentType: "global", monthlySalary: "10000", hourlyRate: "0", salaryStartDay: "1", salaryEndDay: "31", travelDaily: "0", monthlyGoal: "0" };
@@ -81,4 +98,18 @@ test("salary stats include night hours and monthly minimum", () => {
   expect(stats.nightHours).toBe(8);
   expect(stats.nightShiftCount).toBe(1);
   expect(stats.monthlyMinimum).toMatchObject({ hours: 17, minimum: 20, met: false, missing: 3 });
+});
+
+test("vacation and sick days count toward the monthly minimum", () => {
+  const stats = calculateNetSalary(
+    [
+      { date: "2026-11-02", type: "עבודה", startTime: "08:00", endTime: "17:00", totalHours: "9" },
+      { date: "2026-11-03", type: "חופש", totalHours: "8" },
+      { date: "2026-11-04", type: "מחלה", totalHours: "8" },
+    ],
+    { employmentType: "global", monthlySalary: "10000", minMonthlyHours: "20" },
+  );
+  expect(stats.totalHours).toBe("9.0"); // hours actually worked
+  expect(stats.contractHours).toBe(25);
+  expect(stats.monthlyMinimum).toMatchObject({ hours: 25, met: true });
 });

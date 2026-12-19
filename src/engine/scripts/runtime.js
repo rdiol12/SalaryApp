@@ -98,3 +98,48 @@ export function resultToBlock(result, isKnownType, idPrefix = "script") {
   if (!safe.length) return null;
   return safe.length === 1 ? safe[0] : { id: idPrefix, type: "stack", props: { gap: 12 }, children: safe };
 }
+
+// More shift changes than this in one run count as a bulk edit.
+export const BULK_SHIFT_LIMIT = 3;
+
+/**
+ * What a script's actions (after scriptActionsToRun) would change, so a
+ * button script can ask first. Pure.
+ *   needsConfirm: it deletes shifts, replaces existing ones, or changes
+ *                 more than BULK_SHIFT_LIMIT shifts.
+ *   changesData:  it saves or deletes shifts or changes settings (an
+ *                 automatic backup is taken before those run).
+ *   lines:        Hebrew sentences for the confirm card.
+ */
+export function reviewScriptActions(specs = [], shifts = {}) {
+  let added = 0;
+  let replaced = 0;
+  let deleted = 0;
+  const settingKeys = [];
+  for (const s of specs) {
+    if (s.action === "saveShift") {
+      if (shifts[s.args?.date]) replaced += 1;
+      else added += 1;
+    } else if (s.action === "deleteShift") {
+      if (shifts[s.args?.date]) deleted += 1;
+    } else if (s.action === "setSettings") {
+      settingKeys.push(...Object.keys(s.args?.values || {}));
+    }
+  }
+  const count = (n, one, many) => (n === 1 ? one : `${n} ${many}`);
+  const lines = [];
+  if (deleted) lines.push(`למחוק ${count(deleted, "משמרת אחת", "משמרות")}`);
+  if (replaced) lines.push(`לשנות ${count(replaced, "משמרת קיימת אחת", "משמרות קיימות")}`);
+  if (added) lines.push(`להוסיף ${count(added, "משמרת אחת", "משמרות")}`);
+  if (settingKeys.length) lines.push(`לשנות הגדרות: ${settingKeys.join(", ")}`);
+  const shiftChanges = added + replaced + deleted;
+  return {
+    added,
+    replaced,
+    deleted,
+    settingKeys,
+    changesData: shiftChanges > 0 || settingKeys.length > 0 || specs.some((s) => s.action === "deleteShift"),
+    needsConfirm: deleted > 0 || replaced > 0 || shiftChanges > BULK_SHIFT_LIMIT,
+    lines,
+  };
+}

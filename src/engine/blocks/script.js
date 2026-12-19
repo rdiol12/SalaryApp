@@ -9,6 +9,11 @@
  *   button — draws a button; each press runs the script and applies what it
  *            asks for (save or delete shifts, change settings, go to a page…),
  *            shows its messages, then draws what it returns.
+ *
+ * Safeguards for button scripts: before deleting or replacing shifts, or
+ * changing more than a few, the block shows what will change and waits for
+ * the user. Before any change to data it keeps a backup of everything
+ * (also saved on the phone as "script_backup"), and offers to undo.
  */
 import React, { useEffect, useState } from "react";
 import { View, Text, TouchableOpacity, ActivityIndicator, Alert } from "react-native";
@@ -16,7 +21,13 @@ import { Ionicons } from "@expo/vector-icons";
 import { registerBlock, isKnownBlockType } from "../registry.js";
 import { BlockView } from "../Renderer.js";
 import { useScriptHost } from "../scripts/ScriptHost.js";
-import { buildScriptData, scriptActionsToRun, resultToBlock } from "../scripts/runtime.js";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import {
+  buildScriptData,
+  scriptActionsToRun,
+  resultToBlock,
+  reviewScriptActions,
+} from "../scripts/runtime.js";
 import { getJobs } from "../../utils/jobs.js";
 import { darkTheme as T } from "../../constants/theme.js";
 import { newBlockId } from "./basic.js";
@@ -47,6 +58,8 @@ const dataKeyOf = (engine) => {
   const d = engine.data;
   return [d.month.key, d.month.shiftCount, d.month.hours, d.month.net, d.today.hours, d.shift.running, d.job.id].join("|");
 };
+
+export const SCRIPT_BACKUP_KEY = "script_backup";
 
 export async function runScriptWith(host, engine, blockId, code) {
   return host.run(code, { data: scriptDataOf(engine), storage: host.getStorage(blockId) });
@@ -89,28 +102,103 @@ function ScriptBlock({ block, engine, code = "", mode = "show", buttonLabel = "�
     };
   }, [mode, code, dataKey, host]);
 
+  // A run waiting for the user to confirm: { answer, specs, review }.
+  const [pending, setPending] = useState(null);
+  // The backup taken before the last run changed data, for undo.
+  const [undo, setUndo] = useState(null);
+
+  const apply = async (answer, specs, review) => {
+    setPending(null);
+    host.saveStorage(block.id, answer.storage);
+    if (review.changesData && engine.app.snapshotData) {
+      const backup = engine.app.snapshotData();
+      AsyncStorage.setItem(SCRIPT_BACKUP_KEY, JSON.stringify(backup)).catch(() => {});
+      setUndo(backup);
+    } else {
+      setUndo(null);
+    }
+    for (const spec of specs) {
+      try {
+        await engine.runAction(spec);
+      } catch (e) {
+        answer.ok = false;
+        answer.error = `הפעולה ${spec.action} נכשלה`;
+        break;
+      }
+    }
+    if (answer.alerts?.length) Alert.alert("", answer.alerts.join("\n"));
+    show(answer);
+  };
+
   const press = async () => {
     if (!host || state.running) return;
+    setPending(null);
     setState((s) => ({ ...s, running: true, error: null }));
     const answer = await runScriptWith(host, engine, block.id, code);
-    if (answer.ok) {
-      host.saveStorage(block.id, answer.storage);
-      for (const spec of scriptActionsToRun(answer.actions)) {
-        try {
-          await engine.runAction(spec);
-        } catch (e) {
-          answer.ok = false;
-          answer.error = `הפעולה ${spec.action} נכשלה`;
-          break;
-        }
-      }
-      if (answer.alerts?.length) Alert.alert("", answer.alerts.join("\n"));
+    if (!answer.ok) return show(answer);
+    const specs = scriptActionsToRun(answer.actions);
+    const review = reviewScriptActions(specs, engine.app.shifts || {});
+    if (review.needsConfirm) {
+      setState((s) => ({ ...s, running: false }));
+      setPending({ answer, specs, review });
+      return;
     }
-    show(answer);
+    apply(answer, specs, review);
+  };
+
+  const undoRun = () => {
+    if (!undo || !engine.app.restoreSnapshot) return;
+    engine.app.restoreSnapshot(undo);
+    setUndo(null);
+    setState({ running: false, result: null, error: null });
   };
 
   const output = (
     <>
+      {pending ? (
+        <View
+          style={{
+            gap: 8,
+            padding: 12,
+            borderRadius: T.radiusMd,
+            borderWidth: 1,
+            borderColor: T.red,
+            backgroundColor: T.cardBg,
+          }}
+        >
+          <Text style={{ color: T.text, fontSize: 15, fontWeight: "700", textAlign: "right" }}>
+            הסקריפט רוצה:
+          </Text>
+          {pending.review.lines.map((line) => (
+            <Text key={line} style={{ color: T.text, fontSize: 14, textAlign: "right" }}>
+              {`• ${line}`}
+            </Text>
+          ))}
+          <Text style={{ color: T.textSecondary, fontSize: 12, textAlign: "right" }}>
+            לפני השינוי יישמר גיבוי, ואפשר יהיה לבטל.
+          </Text>
+          <View style={{ flexDirection: "row-reverse", gap: 8 }}>
+            <TouchableOpacity
+              onPress={() => apply(pending.answer, pending.specs, pending.review)}
+              style={{ flex: 1, paddingVertical: 10, borderRadius: 10, backgroundColor: T.red, alignItems: "center" }}
+            >
+              <Text style={{ color: "#fff", fontWeight: "700" }}>לבצע</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setPending(null)}
+              style={{ flex: 1, paddingVertical: 10, borderRadius: 10, borderWidth: 1, borderColor: T.border, alignItems: "center" }}
+            >
+              <Text style={{ color: T.text, fontWeight: "700" }}>ביטול</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      ) : null}
+      {undo && !pending ? (
+        <TouchableOpacity onPress={undoRun} style={{ flexDirection: "row-reverse", alignItems: "center", gap: 6 }}>
+          <Ionicons name="arrow-undo" size={16} color={T.accent} />
+          <Text style={{ color: T.accent, fontSize: 14, fontWeight: "600" }}>ביטול מה שהסקריפט שינה</Text>
+        </TouchableOpacity>
+      ) : null}
       {state.error ? <ErrorText error={state.error} /> : null}
       {state.result ? <BlockView block={state.result} /> : null}
     </>

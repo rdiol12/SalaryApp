@@ -72,6 +72,9 @@ import AuthScreen from "./src/components/AuthScreen.js";
 import JobSwitcher from "./src/components/JobSwitcher.js";
 import { MAIN_JOB_ID, getJobs } from "./src/utils/jobs.js";
 import useLayout from "./src/engine/useLayout.js";
+import { useLayoutHistory } from "./src/engine/history.js";
+import { useSafeMode } from "./src/engine/safeMode.js";
+import SafeModeBanner from "./src/engine/SafeModeBanner.js";
 import { visibleTabPages } from "./src/engine/layout.js";
 import { buildDataContext } from "./src/engine/dataContext.js";
 import { createActionRunner } from "./src/engine/actions.js";
@@ -148,7 +151,27 @@ export default function App() {
 
   // Pages, tab order and each page's blocks come from the UI engine's
   // layout (src/engine). Page ids are the view modes.
-  const layout = useLayout(fullConfig.uiLayout);
+  // Safe mode: after repeated crashes at launch, draw the default screens.
+  const safeMode = useSafeMode(!!fullConfig.uiLayout);
+  const layout = useLayout(safeMode.ready && !safeMode.safeMode ? fullConfig.uiLayout : null);
+  const layoutHistory = useLayoutHistory();
+  // Every layout change keeps the one it replaces, for undo.
+  const setUiLayout = (next) => {
+    const { uiLayout, ...rest } = fullConfig;
+    saveFullConfig(next ? { ...rest, uiLayout: next } : rest);
+  };
+  const changeLayout = (next) => {
+    layoutHistory.push(fullConfig.uiLayout || null);
+    setUiLayout(next);
+  };
+  const undoLayout = () => {
+    const prev = layoutHistory.take(0);
+    if (prev !== undefined) setUiLayout(prev);
+  };
+  const restoreLayoutVersion = (index) => {
+    const entry = layoutHistory.entries[index];
+    if (entry) changeLayout(entry.layout);
+  };
   const [layoutEditorOpen, setLayoutEditorOpen] = useState(false);
   const [viewMode, setViewMode] = useState(config.defaultView || "calendar");
   // Monthly screen: show every job together instead of the selected one.
@@ -157,11 +180,11 @@ export default function App() {
   // loaded, open on the start screen chosen in settings.
   const startViewApplied = useRef(false);
   useEffect(() => {
-    if (!settingsLoaded || startViewApplied.current) return;
+    if (!settingsLoaded || !safeMode.ready || startViewApplied.current) return;
     startViewApplied.current = true;
     const start = config.defaultView || "calendar";
     if ((config.enabledModules || {})[start] !== false && layout.pages[start]) setViewMode(start);
-  }, [settingsLoaded]);
+  }, [settingsLoaded, safeMode.ready]);
   // Lets the calendar grid claim horizontal swipes (month change) first;
   // swipes elsewhere on the calendar page switch tabs like other pages.
   const calendarMonthPanRef = useRef(null);
@@ -182,6 +205,10 @@ export default function App() {
   // Only include enabled pages in swipe order
   const tabPages = visibleTabPages(layout, config.enabledModules);
   const activeViews = tabPages.map((p) => p.id);
+  // The page shown is gone (safe mode, undo, an imported layout): show the first tab.
+  useEffect(() => {
+    if (safeMode.ready && !layout.pages[viewMode] && activeViews[0]) setViewMode(activeViews[0]);
+  }, [layout, viewMode, safeMode.ready]);
   const currentPage = layout.pages[viewMode] || null;
   const { translateX, handleGestureEvent, handleGestureStateChange } =
     useSwipeNavigation(activeViews, viewMode, setViewMode);
@@ -496,6 +523,10 @@ export default function App() {
     }),
     runAction,
     app: {
+      // For script safeguards: a full backup before a script changes data,
+      // and putting it back (undo).
+      snapshotData: () => buildBackup(fullConfig, shiftsByJob),
+      restoreSnapshot: (backup) => handleRestore(backup),
       config,
       fullConfig,
       shifts,
@@ -585,6 +616,20 @@ export default function App() {
               <Animated.View
                 style={[styles.mainArea, { transform: [{ translateX }] }]}
               >
+                {safeMode.safeMode ? (
+                  <SafeModeBanner
+                    canUndo={layoutHistory.entries.length > 0}
+                    onUndo={() => {
+                      undoLayout();
+                      safeMode.leave();
+                    }}
+                    onRetry={safeMode.leave}
+                    onUseDefault={() => {
+                      changeLayout(null);
+                      safeMode.leave();
+                    }}
+                  />
+                ) : null}
                 <EngineContext.Provider value={engine}>
                   <PageView page={currentPage} />
                 </EngineContext.Provider>
@@ -743,11 +788,11 @@ export default function App() {
               data={engine.data}
               engine={engine}
               enabledModules={config.enabledModules}
-              onChangeLayout={(next) => saveFullConfig({ ...fullConfig, uiLayout: next })}
-              onResetAll={() => {
-                const { uiLayout, ...rest } = fullConfig;
-                saveFullConfig(rest);
-              }}
+              onChangeLayout={changeLayout}
+              onResetAll={() => changeLayout(null)}
+              history={layoutHistory.entries}
+              onUndo={undoLayout}
+              onRestoreVersion={restoreLayoutVersion}
               onToggleTab={(pageId, shown) => {
                 const modules = { ...(fullConfig.enabledModules || {}), [pageId]: shown };
                 saveFullConfig({ ...fullConfig, enabledModules: modules });

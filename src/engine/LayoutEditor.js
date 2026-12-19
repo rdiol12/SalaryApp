@@ -7,6 +7,7 @@
  *   blocks from the palette into the page or into a card or row.
  * - Cards inside the built-in screens (sections): reorder and hide.
  * - Files: share one page or all of them, and open a shared file.
+ * - Undo the last change, or go back to an earlier version.
  *
  * Every change is saved at once, and the screen behind the sheet redraws.
  */
@@ -36,6 +37,7 @@ import {
   LayoutFileError,
 } from "./share.js";
 import { shareLayoutFile, pickLayoutFileText } from "./layoutFiles.js";
+import { describeWhen, describeVersion } from "./history.js";
 import { DEFAULT_LAYOUT } from "./layout.js";
 import { allSectionsInOrder } from "./sections.js";
 import { ICONS } from "./fields.js";
@@ -120,6 +122,9 @@ export default function LayoutEditor({
   onPageDeleted,
   data,
   engine,
+  history = [],
+  onUndo,
+  onRestoreVersion,
 }) {
   const scriptHost = useScriptHost();
   const testCode = scriptHost && engine
@@ -133,6 +138,7 @@ export default function LayoutEditor({
   // A file being imported (parsed), waiting for the user to choose.
   const [incoming, setIncoming] = useState(null);
   const [fileMessage, setFileMessage] = useState(null); // { text, error }
+  const [showVersions, setShowVersions] = useState(false);
   const scroller = useRef(null);
 
   useEffect(() => {
@@ -356,7 +362,16 @@ export default function LayoutEditor({
             <Text style={styles.done}>סיום</Text>
           </TouchableOpacity>
           <Text style={styles.title}>עריכת המסכים</Text>
-          <View style={{ width: 40 }} />
+          <TouchableOpacity
+            onPress={onUndo}
+            disabled={!history.length || !onUndo}
+            hitSlop={10}
+            accessibilityLabel="ביטול השינוי האחרון"
+            style={[styles.undoBtn, !history.length && styles.disabled]}
+          >
+            <Ionicons name="arrow-undo" size={18} color={T.accent} />
+            <Text style={styles.undoText}>ביטול</Text>
+          </TouchableOpacity>
         </View>
 
         <ScrollView
@@ -497,6 +512,42 @@ export default function LayoutEditor({
               <Text style={[styles.resetText, { color: T.red }]}>מחיקת המסך הזה</Text>
             </TouchableOpacity>
           )}
+          {history.length ? (
+            <>
+              <Text style={styles.groupTitle}>גרסאות קודמות</Text>
+              <Text style={styles.hint}>כל שינוי נשמר כאן, כדי שאפשר יהיה לחזור אליו. השחזור עצמו אפשר לבטל.</Text>
+              <View style={styles.card}>
+                <EditRow
+                  icon="time-outline"
+                  label={showVersions ? "הסתרת הגרסאות" : `הצגת ${history.length} גרסאות`}
+                  onPress={() => setShowVersions((v) => !v)}
+                  open={showVersions}
+                  last={!showVersions}
+                />
+                {showVersions
+                  ? history.map((entry, i) => (
+                      <View key={`${entry.at}-${i}`} style={[styles.versionRow, i < history.length - 1 && styles.rowBorder]}>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.versionWhen}>{describeWhen(entry.at)}</Text>
+                          <Text style={styles.versionText} numberOfLines={1}>{describeVersion(entry.layout)}</Text>
+                        </View>
+                        <TouchableOpacity
+                          style={styles.versionBtn}
+                          onPress={() => {
+                            onRestoreVersion?.(i);
+                            setFileMessage({ text: "הגרסה שוחזרה" });
+                            scroller.current?.scrollTo?.({ y: 0, animated: true });
+                          }}
+                        >
+                          <Text style={styles.versionBtnText}>שחזור</Text>
+                        </TouchableOpacity>
+                      </View>
+                    ))
+                  : null}
+              </View>
+            </>
+          ) : null}
+
           <Text style={styles.groupTitle}>שיתוף בקובץ</Text>
           <Text style={styles.hint}>שולחים קובץ למישהו אחר (או לטלפון חדש), והוא פותח אותו כאן. רק המסכים עוברים, בלי משמרות ובלי שכר.</Text>
           <View style={styles.card}>
@@ -635,6 +686,13 @@ const styles = themedStyles(() => StyleSheet.create({
   },
   paletteText: { fontSize: 14, fontWeight: "600", color: T.accent },
   resetBtn: { marginTop: 16, alignItems: "center", paddingVertical: 12 },
+  undoBtn: { flexDirection: "row-reverse", alignItems: "center", gap: 4, minWidth: 40 },
+  undoText: { fontSize: 15, fontWeight: "600", color: T.accent },
+  versionRow: { flexDirection: "row-reverse", alignItems: "center", gap: 10, paddingHorizontal: 14, paddingVertical: 10 },
+  versionWhen: { fontSize: 14, fontWeight: "700", color: T.text, textAlign: "right" },
+  versionText: { fontSize: 12, color: T.textSecondary, textAlign: "right" },
+  versionBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10, borderWidth: 1, borderColor: T.accent },
+  versionBtnText: { fontSize: 13, fontWeight: "700", color: T.accent },
   fileMessage: { fontSize: 14, fontWeight: "600", color: T.green || T.accent, textAlign: "right", marginTop: 4 },
   importCard: { padding: 14, gap: 8, marginTop: 8, borderColor: T.accent, borderWidth: 1 },
   importTitle: { fontSize: 16, fontWeight: "800", color: T.text, textAlign: "right" },

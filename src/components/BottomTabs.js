@@ -7,7 +7,7 @@ import {
   Dimensions,
   Platform,
 } from "react-native";
-import { BlurView } from "expo-blur";
+import GlassSurface from "./common/GlassSurface.js";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
@@ -52,11 +52,7 @@ export default function BottomTabs({ viewMode, setViewMode, enabledModules = {} 
 
   return (
     <View style={[styles.wrapper, { bottom: bottomMargin }]}>
-      <BlurView
-        intensity={T.glassIntensity}
-        tint={T.isDark ? "dark" : "light"}
-        style={styles.container}
-      >
+      <GlassSurface interactive style={styles.container}>
         {visibleTabs.map((tab) => {
           const active = viewMode === tab.mode;
           return (
@@ -84,7 +80,7 @@ export default function BottomTabs({ viewMode, setViewMode, enabledModules = {} 
             </TouchableOpacity>
           );
         })}
-      </BlurView>
+      </GlassSurface>
     </View>
   );
 }

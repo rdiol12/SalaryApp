@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { BlurView } from "expo-blur";
+import GlassSurface from "./common/GlassSurface.js";
 import useYearlyStats from "../hooks/useYearlyStats.js";
 import { generateMonthlyReport, shareText } from "../utils/exportUtils.js";
 import { darkTheme as T, themedStyles } from "../constants/theme.js";
@@ -32,9 +32,7 @@ export default function YearlyStats({ shifts, config, calculateEarned, fullConfi
 
   return (
     <ScrollView style={styles.container} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: bottomPad }}>
-      <BlurView
-        intensity={T.glassIntensity}
-        tint={T.isDark ? "dark" : "light"}
+      <GlassSurface
         style={styles.yearSelectorGlass}
       >
         <View style={styles.yearSelector}>
@@ -52,11 +50,9 @@ export default function YearlyStats({ shifts, config, calculateEarned, fullConfi
             <Ionicons name="chevron-back" size={22} color={T.accent} />
           </TouchableOpacity>
         </View>
-      </BlurView>
+      </GlassSurface>
 
-      <BlurView
-        intensity={T.glassIntensity}
-        tint={T.isDark ? "dark" : "light"}
+      <GlassSurface
         style={styles.totalCardGlass}
       >
         <View style={styles.totalCard}>
@@ -99,7 +95,7 @@ export default function YearlyStats({ shifts, config, calculateEarned, fullConfi
             </View>
           )}
         </View>
-      </BlurView>
+      </GlassSurface>
 
       <TaxRefundEstimate fullConfig={fullConfig} shiftsByJob={shiftsByJob} year={selectedYear} />
 

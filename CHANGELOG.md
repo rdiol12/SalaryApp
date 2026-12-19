@@ -7,6 +7,7 @@ so a change reaches the phone in the first build made after it merged.
 ## December 19, 2026
 
 ### Apps inside SalaryApp ("האפליקציות שלי")
+- Any Swift function by name, with nothing compiled: apps find a function in an iOS framework and call it, including generics, classes and thrown errors ([#100](https://github.com/rdiol12/SalaryApp/pull/100), open)
 - Swift-only parts of iOS for apps: real SwiftUI views and Swift Charts (Jetpack Compose on Android), CryptoKit, and Apple Intelligence on the phone ([#96](https://github.com/rdiol12/SalaryApp/pull/96), open)
 - Direct phone access: callbacks (blocks, delegates, listeners), phone views inside app screens (an Apple map, an Android calendar), any data type, and a crash guard ([#95](https://github.com/rdiol12/SalaryApp/pull/95))
 - Plugin build workflow: pick the plugin from a menu ([#94](https://github.com/rdiol12/SalaryApp/pull/94))

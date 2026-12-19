@@ -11,6 +11,7 @@ import { t } from "../../i18n";
 import { darkTheme as T, themedStyles } from "../../constants/theme.js";
 import { suggestionsAt, insertSuggestion, API_HELP } from "./codeHelp.js";
 import { TEMPLATES } from "../templates.js";
+import { explainError } from "../explainError.js";
 
 const LINE = 19;
 
@@ -162,6 +163,9 @@ export default function CodeEditor({ value, onCommit, onTest, inputStyle, previe
           </Text>
           {badText !== null && badText !== undefined ? (
             <Text style={[L.mono, { color: T.red }]} selectable>{`${badLine} | ${badText}`}</Text>
+          ) : null}
+          {explainError(test.error) ? (
+            <Text style={[previewStyle, { color: T.text }]}>{`💡 ${t(...explainError(test.error))}`}</Text>
           ) : null}
         </View>
       ) : null}

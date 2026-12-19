@@ -25,6 +25,7 @@ import { useScriptHost } from "../scripts/ScriptHost.js";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { SCRIPT_EVENTS, EVENT_LABELS, readEventLog, EVENT_LOG_KEY } from "../scripts/triggers.js";
 import { describeWhen } from "../history.js";
+import { explainError } from "../explainError.js";
 import {
   buildScriptData,
   scriptActionsToRun,
@@ -71,15 +72,16 @@ export async function runScriptWith(host, engine, blockId, code, extra) {
 
 function ErrorText({ error, line }) {
   const head = line ? t("שגיאה בסקריפט (שורה {0})", line) : t("שגיאה בסקריפט");
+  const plain = explainError(error);
   return (
     <Text style={flip({ color: T.red, fontSize: 13, textAlign: "right" })} selectable>
-      {`${head}: ${error}`}
+      {plain ? `${head}: ${t(...plain)}\n(${error})` : `${head}: ${error}`}
     </Text>
   );
 }
 
 /** An event script on its page: when it runs, when it last ran, undo. */
-function EventScriptStatus({ block, engine, on }) {
+export function EventScriptStatus({ block, engine, on, title }) {
   const [entry, setEntry] = useState(null);
   const load = () => readEventLog().then((log) => setEntry(log[block.id] || null));
   useEffect(() => {
@@ -106,12 +108,13 @@ function EventScriptStatus({ block, engine, on }) {
       <View style={flip({ flexDirection: "row-reverse", alignItems: "center", gap: 6 })}>
         <Ionicons name="flash-outline" size={16} color={T.purple} />
         <Text style={flip({ color: T.text, fontSize: 14, fontWeight: "700", textAlign: "right", flex: 1 })}>
-          {t("סקריפט אוטומטי: {0}", t(EVENT_LABELS[on] || EVENT_LABELS.shiftEnd))}
+          {title || t("סקריפט אוטומטי: {0}", t(EVENT_LABELS[on] || EVENT_LABELS.shiftEnd))}
         </Text>
       </View>
       <Text style={flip({ color: T.textSecondary, fontSize: 12, textAlign: "right" })}>
         {entry ? t("רץ לאחרונה: {0}", describeWhen(entry.at)) : t("עוד לא רץ")}
         {entry?.result ? ` · ${entry.result}` : ""}
+        {block.type === "rule" && entry?.result ? ` ${t("פעמים")}` : ""}
       </Text>
       {entry && !entry.ok && entry.error ? <ErrorText error={entry.error} line={entry.line} /> : null}
       {entry?.backup ? (

@@ -21,6 +21,7 @@ import SettingsProfile from "./settings/SettingsProfile.js";
 import SettingsSalary from "./settings/SettingsSalary.js";
 import SettingsOvertime from "./settings/SettingsOvertime.js";
 import DataManagement from "./settings/DataManagement.js";
+import SettingsShiftColors from "./settings/SettingsShiftColors.js";
 import SettingsModules from "./settings/SettingsModules.js";
 import SettingsFunds from "./settings/SettingsFunds.js";
 import SettingsBonuses from "./settings/SettingsBonuses.js";
@@ -439,6 +440,10 @@ export default function SettingsModal({
 
             <GroupLabel title="תצוגה" />
             <SettingsModules
+              config={localConfig}
+              onChange={handleConfigChange}
+            />
+            <SettingsShiftColors
               config={localConfig}
               onChange={handleConfigChange}
             />

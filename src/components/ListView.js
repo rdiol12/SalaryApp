@@ -18,6 +18,7 @@ import Animated, {
 import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 import { Ionicons } from "@expo/vector-icons";
 import { darkTheme as T } from "../constants/theme.js";
+import { getShiftCustomColor } from "../utils/shiftColors.js";
 import { parseDateLocal } from "../utils/shiftFilters.js";
 
 /** Delete button behind a row; slides in with the swipe. */
@@ -114,7 +115,10 @@ export default function ListView({
             activeOpacity={0.7}
           >
             <View
-              style={[styles.typeStrip, { backgroundColor: typeStyle.strip }]}
+              style={[
+                styles.typeStrip,
+                { backgroundColor: getShiftCustomColor(item) || typeStyle.strip },
+              ]}
             />
 
             <View style={styles.cellDate}>

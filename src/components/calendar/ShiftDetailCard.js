@@ -8,6 +8,10 @@ import { Ionicons } from "@expo/vector-icons";
 import { darkTheme as T } from "../../constants/theme.js";
 import { computeTieredBreakdown } from "../../utils/overtimeUtils.js";
 import { getHourlyRate, isGlobalWorker } from "../../utils/employment.js";
+import {
+  getShiftCustomColor,
+  getShiftColorLabel,
+} from "../../utils/shiftColors.js";
 
 /**
  * Shift detail card shown below calendar for selected date.
@@ -25,6 +29,7 @@ export default function ShiftDetailCard({
   const hoursOnly = isGlobalWorker(config);
   const percent = shiftPayPercent(shift, selectedDate);
   const hours = Number(shift?.totalHours || 0);
+  const customColor = getShiftCustomColor(shift);
   const overtimeBreakdown =
     shift && shift.type === "עבודה"
       ? computeTieredBreakdown(hours, rate, percent, config)
@@ -163,6 +168,15 @@ export default function ShiftDetailCard({
               />
             )}
           </View>
+
+          {customColor ? (
+            <View style={styles.colorTag}>
+              <View style={[styles.colorTagDot, { backgroundColor: customColor }]} />
+              <Text style={styles.colorTagText}>
+                {getShiftColorLabel(config, customColor) || "צבע מותאם"}
+              </Text>
+            </View>
+          ) : null}
 
           {overtimeBreakdown.length > 0 && (
             <View style={styles.overtimeSection}>
@@ -311,6 +325,28 @@ const styles = StyleSheet.create({
     color: T.textMuted,
     fontSize: 9,
     fontWeight: "600",
+  },
+  colorTag: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    alignSelf: "flex-end",
+    gap: 6,
+    marginTop: -6,
+    marginBottom: 14,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+    backgroundColor: T.inputBg,
+  },
+  colorTagDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+  },
+  colorTagText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: T.text,
   },
   detailsGrid: {
     flexDirection: "row-reverse",

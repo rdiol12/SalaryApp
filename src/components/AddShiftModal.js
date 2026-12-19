@@ -24,6 +24,7 @@ import * as Haptics from "expo-haptics";
 import { darkTheme as T } from "../constants/theme.js";
 import { parseDateLocal, formatDateLocal } from "../utils/shiftFilters.js";
 import TimePickerSection from "./shift/TimePickerSection.js";
+import ShiftColorPicker from "./shift/ShiftColorPicker.js";
 import useSheetKeyboard from "../hooks/useSheetKeyboard.js";
 
 import {
@@ -47,6 +48,7 @@ export default function AddShiftModal({
   templates = [],
   presets = PRESETS,
   jobName,
+  config,
 }) {
   const [shift, setShift] = useState({
     startTime: "08:00",
@@ -65,6 +67,8 @@ export default function AddShiftModal({
   const sheet = useModalSheet(visible, onClose);
   const { scrollProps, keyboardHeight, revealField } = useSheetKeyboard();
   const notesRef = useRef(null);
+  const colorLabelRef = useRef(null);
+  const [colorLabel, setColorLabel] = useState("");
   const snapPoints = useMemo(() => ["88%"], []);
 
   useEffect(() => {
@@ -80,6 +84,7 @@ export default function AddShiftModal({
     });
     setReceiptImage(null);
     setAttachedFile(null);
+    setColorLabel("");
     setInternalDate(date ? parseDateLocal(date) : new Date());
   }, [visible, date]);
 
@@ -171,6 +176,7 @@ export default function AddShiftModal({
       notes: shift.notes || "",
       receiptImage,
       attachedFile,
+      colorLabel: shift.color ? colorLabel : undefined,
     });
   };
 
@@ -294,6 +300,18 @@ export default function AddShiftModal({
               )}
             </View>
           )}
+
+          <Text style={styles.sectionLabel}>צבע ומשמעות</Text>
+          <ShiftColorPicker
+            value={{ color: shift.color || null, label: colorLabel }}
+            onChange={({ color, label }) => {
+              setShift((prev) => ({ ...prev, color: color || undefined }));
+              setColorLabel(label);
+            }}
+            config={config}
+            inputRef={colorLabelRef}
+            onInputFocus={() => revealField(colorLabelRef)}
+          />
 
           <Text style={styles.sectionLabel}>זמנים</Text>
           {isTimedShift(shift.type) ? (

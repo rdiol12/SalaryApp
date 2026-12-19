@@ -10,6 +10,7 @@ import {
   makeMonthShiftsSource,
 } from "../utils/jobs.js";
 import { setCoordinationShiftsSource } from "../utils/calculations.js";
+import { colorShifts } from "../utils/shiftColors.js";
 
 // One warning at a time: several saves can fail together.
 let saveWarningOpen = false;
@@ -200,6 +201,19 @@ export default function useShifts(config, fullConfig = config) {
     });
   }, []);
 
+  /**
+   * Gives `color` to every shift, in every job, that match(date, shift)
+   * accepts (a falsy color removes it).
+   */
+  const recolorShifts = useCallback((color, match) => {
+    setShiftsByJob((prev) => {
+      const { byJob } = colorShifts(prev, color, match);
+      Object.entries(byJob).forEach(([jobId, data]) => saveShifts(jobId, data));
+      return { ...prev, ...byJob };
+    });
+    triggerHaptic(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success));
+  }, []);
+
   /** Deletes the stored shifts of jobs that were removed. */
   const removeJobShifts = useCallback((ids) => {
     setShiftsByJob((prev) => {
@@ -226,5 +240,6 @@ export default function useShifts(config, fullConfig = config) {
     restoreShifts,
     restoreAllShifts,
     removeJobShifts,
+    recolorShifts,
   };
 }

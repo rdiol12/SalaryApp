@@ -25,6 +25,12 @@ import ListView from "./src/components/ListView.js";
 import AdvancedStats from "./src/components/AdvancedStats.js";
 import YearlyStats from "./src/components/YearlyStats.js";
 import ModalManager from "./src/components/ModalManager.js";
+import {
+  getShiftColorPresets,
+  getShiftColorLabel,
+  upsertShiftColorPreset,
+  sameHours,
+} from "./src/utils/shiftColors.js";
 import FloatingButton from "./src/components/FloatingButton.js";
 import SideDrawer from "./src/components/SideDrawer.js";
 import BottomTabs from "./src/components/BottomTabs.js";
@@ -103,6 +109,7 @@ export default function App() {
     handleDuplicateShift,
     restoreAllShifts,
     removeJobShifts,
+    recolorShifts,
   } = useShifts(config, fullConfig);
 
   const [onboardingDone, setOnboardingDone] = useState(null); // null = loading
@@ -174,12 +181,23 @@ export default function App() {
 
   // Shifts are kept one per day: a new shift on a day that already has one
   // asks whether to add its hours to that day or replace it.
-  const onSaveShift = async (date, data) => {
+  const onSaveShift = async (date, rawData) => {
+    // The shift editor sends the meaning of the shift's color with it: that
+    // belongs to the app-wide color presets, not to the shift.
+    const { colorLabel, ...data } = rawData || {};
+    if (!data.color) delete data.color;
+    const previousColor = editingData?.color || null;
+    if (data.color) saveColorPreset(data.color, colorLabel);
+    const colorName = data.color
+      ? String(colorLabel ?? getShiftColorLabel(fullConfig, data.color)).trim()
+      : "";
+
     const existing = shifts[date];
     const isSameShift = editingData && date === selectedDate;
     if (!existing || isSameShift) {
       handleSaveShift(date, data);
       closeShiftModals();
+      offerColorForExisting(data, previousColor, colorName);
       return;
     }
     const canMerge = isTimedShift(existing.type) && isTimedShift(data.type);
@@ -195,6 +213,43 @@ export default function App() {
     if (choice === "cancel") return;
     handleSaveShift(date, choice === "merge" ? mergeShifts(existing, data) : data);
     closeShiftModals();
+    offerColorForExisting(data, previousColor, colorName);
+  };
+
+  // Saves a color and what it means, for the whole app, when it is new or
+  // its meaning changed.
+  const saveColorPreset = (color, label) => {
+    const known = getShiftColorPresets(fullConfig).find(
+      (p) => p.color === String(color).toUpperCase(),
+    );
+    const text = String(label ?? known?.label ?? "").trim();
+    if (known && known.label === text) return;
+    saveFullConfig({
+      ...fullConfig,
+      shiftColors: upsertShiftColorPreset(fullConfig, color, text),
+    });
+  };
+
+  // After a shift gets a new color, asks whether shifts already in the app
+  // should get it too.
+  const offerColorForExisting = async (data, previousColor, label) => {
+    if (!data.color || data.color === previousColor) return;
+    const hasHours = isTimedShift(data.type) && data.startTime && data.endTime;
+    const choice = await askChoice(
+      "להחיל את הצבע על משמרות קיימות?",
+      label
+        ? `הצבע "${label}" נשמר. לצבוע בו גם משמרות שכבר באפליקציה?`
+        : "הצבע נשמר. לצבוע בו גם משמרות שכבר באפליקציה?",
+      [
+        { key: "one", text: "רק המשמרת הזו", style: "cancel" },
+        ...(hasHours
+          ? [{ key: "hours", text: `כל המשמרות ${data.startTime}-${data.endTime}` }]
+          : []),
+        { key: "all", text: "כל המשמרות באפליקציה" },
+      ],
+    );
+    if (choice === "hours") recolorShifts(data.color, sameHours(data));
+    else if (choice === "all") recolorShifts(data.color, () => true);
   };
 
   const onDuplicateShift = (targetDate, data) => {

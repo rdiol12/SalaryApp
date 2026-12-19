@@ -1,7 +1,7 @@
 import React from "react";
 import { View, Text, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { darkTheme as T } from "../../constants/theme.js";
+import { darkTheme as T, themedStyles } from "../../constants/theme.js";
 
 /**
  * Where this month's income sits in the job's tax rates. A main job uses the
@@ -94,7 +94,7 @@ export default function TaxBracketVisualizer({ taxInfo, stats }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   container: {
     backgroundColor: T.cardBgElevated,
     borderRadius: T.radiusMd,
@@ -133,4 +133,4 @@ const styles = StyleSheet.create({
     fontSize: 11,
     textAlign: "right",
   },
-});
+}));

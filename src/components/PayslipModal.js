@@ -26,7 +26,7 @@ import { buildPocketFlowSalaryLink, parseAmount, sendSalaryToPocketFlow } from "
 const escapeHtml = (t) =>
   String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 import { computeTieredBreakdown } from "../utils/overtimeUtils";
-import { darkTheme as T } from "../constants/theme";
+import { darkTheme as T, themedStyles } from "../constants/theme";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import { getHourlyRate } from "../utils/employment.js";
@@ -357,7 +357,7 @@ export default function PayslipModal({
   };
 
   return (
-    <SwipeSheet visible={visible} onClose={onClose} backgroundColor="#EAEEF3">
+    <SwipeSheet visible={visible} onClose={onClose} backgroundColor={T.bg}>
       {({ dragHandlers, scrollProps }) => (
       <>
       <View style={styles.animatedWrapper}>
@@ -589,7 +589,7 @@ export default function PayslipModal({
                   onChangeText={setPocketAmount}
                   keyboardType="decimal-pad"
                   placeholder="סכום"
-                  placeholderTextColor="#9AA5B1"
+                  placeholderTextColor={T.textPlaceholder}
                   accessibilityLabel="סכום לשליחה ל־PocketFlow"
                 />
                 <TouchableOpacity
@@ -616,10 +616,10 @@ export default function PayslipModal({
       <SwipeSheet
         visible={webViewVisible}
         onClose={() => setWebViewVisible(false)}
-        backgroundColor="#fff"
+        backgroundColor={T.cardBg}
       >
         {({ dragHandlers: viewerDrag }) => (
-        <SafeAreaView style={{ flex: 1, backgroundColor: "#fff" }}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: T.cardBg }}>
           <View style={styles.webViewHeader} {...viewerDrag}>
             <TouchableOpacity onPress={() => setWebViewVisible(false)} activeOpacity={0.7}>
               <Text style={styles.webViewClose}>סגור</Text>
@@ -740,9 +740,9 @@ const EmployerRow = ({ label, amount }) => (
 
 // --- Styles ---
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   animatedWrapper: { flex: 1 },
-  wrapper: { flex: 1, backgroundColor: "#EAEEF3" },
+  wrapper: { flex: 1, backgroundColor: T.bg },
   appHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -780,7 +780,7 @@ const styles = StyleSheet.create({
     borderRadius: T.radiusMd,
     borderWidth: 1,
     borderColor: T.accent,
-    backgroundColor: "#fff",
+    backgroundColor: T.cardBg,
   },
   actionBtnText: { color: T.accent, fontSize: 15, fontWeight: "600" },
   pocketBox: {
@@ -788,21 +788,21 @@ const styles = StyleSheet.create({
     padding: 14,
     borderRadius: T.radiusMd,
     borderWidth: 1,
-    borderColor: "#D0D8E4",
-    backgroundColor: "#fff",
+    borderColor: T.border,
+    backgroundColor: T.cardBg,
   },
-  pocketTitle: { fontSize: 15, fontWeight: "700", color: "#2B2F33", textAlign: "right" },
-  pocketHint: { fontSize: 12, color: "#6B7280", textAlign: "right", marginTop: 4, lineHeight: 17 },
+  pocketTitle: { fontSize: 15, fontWeight: "700", color: T.text, textAlign: "right" },
+  pocketHint: { fontSize: 12, color: T.textSecondary, textAlign: "right", marginTop: 4, lineHeight: 17 },
   pocketRow: { flexDirection: "row-reverse", alignItems: "center", gap: 10, marginTop: 10 },
   pocketInput: {
     flex: 1,
     borderWidth: 1,
-    borderColor: "#D3DAE3",
+    borderColor: T.border,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 16,
-    color: "#2B2F33",
+    color: T.text,
     textAlign: "left",
   },
   pocketSend: { backgroundColor: T.accent, borderRadius: 10, paddingHorizontal: 18, paddingVertical: 11 },
@@ -811,7 +811,7 @@ const styles = StyleSheet.create({
 
   // Summary card
   heroCard: {
-    backgroundColor: "#fff",
+    backgroundColor: T.cardBg,
     borderRadius: T.radiusLg,
     paddingVertical: 22,
     paddingHorizontal: 18,
@@ -855,7 +855,7 @@ const styles = StyleSheet.create({
 
   // Collapsible sections
   sectionCard: {
-    backgroundColor: "#fff",
+    backgroundColor: T.cardBg,
     borderRadius: T.radiusMd,
     marginTop: 12,
     ...T.shadows.sm,
@@ -895,7 +895,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     minHeight: 34,
   },
-  tableHeaderRow: { backgroundColor: "#F0F5FB" },
+  tableHeaderRow: { backgroundColor: T.tint },
   tableCell: { paddingHorizontal: 6, paddingVertical: 6 },
   tableHeaderText: {
     color: T.textSecondary,
@@ -947,11 +947,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: "#E5E9F0",
-    backgroundColor: "#fff",
+    borderBottomColor: T.divider,
+    backgroundColor: T.cardBg,
   },
   webViewTitle: {
-    color: "#1A2332",
+    color: T.text,
     fontSize: 16,
     fontWeight: "700",
   },
@@ -984,4 +984,4 @@ const styles = StyleSheet.create({
     borderRadius: 2,
     backgroundColor: "rgba(255,255,255,0.5)",
   },
-});
+}));

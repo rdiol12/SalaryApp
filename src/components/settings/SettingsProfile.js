@@ -2,7 +2,7 @@ import React from "react";
 import { View, StyleSheet, TextInput, Text } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
-import { darkTheme as T } from "../../constants/theme.js";
+import { darkTheme as T, themedStyles } from "../../constants/theme.js";
 
 export default function SettingsProfile({ config, onChange, errors }) {
   return (
@@ -48,7 +48,7 @@ export default function SettingsProfile({ config, onChange, errors }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   container: {
     marginBottom: 16,
   },
@@ -128,4 +128,4 @@ const styles = StyleSheet.create({
     marginTop: 6,
     textAlign: "right",
   },
-});
+}));

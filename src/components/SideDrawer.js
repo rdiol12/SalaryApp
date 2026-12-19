@@ -17,7 +17,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { darkTheme as T } from "../constants/theme.js";
+import { darkTheme as T, themedStyles } from "../constants/theme.js";
 import { calculateNetSalary } from "../utils/calculations.js";
 import { monthKeyOf } from "../utils/bonuses.js";
 import { formatMonthLabel } from "../utils/shiftFilters.js";
@@ -181,7 +181,7 @@ export default function SideDrawer({
       >
         <BlurView
           intensity={95}
-          tint="light"
+          tint={T.isDark ? "dark" : "light"}
           style={StyleSheet.absoluteFill}
           pointerEvents="none"
         />
@@ -327,7 +327,7 @@ export default function SideDrawer({
               />
               <Row
                 icon="cash-outline"
-                color="#E0962E"
+                color={T.orange}
                 tint={T.orangeLight}
                 label="שכר ושעות נוספות"
                 action="settings:salary"
@@ -342,7 +342,7 @@ export default function SideDrawer({
               <Row
                 icon="grid-outline"
                 color={T.textSecondary}
-                tint="#EEF1F4"
+                tint={T.tintStrong}
                 label="תצוגה ומודולים"
                 action="settings:display"
                 last
@@ -396,7 +396,7 @@ export default function SideDrawer({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   layer: {
     zIndex: 2000,
     elevation: 20,
@@ -415,11 +415,11 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: T.radiusXl,
     overflow: "hidden",
     borderRightWidth: 1,
-    borderRightColor: "rgba(255,255,255,0.8)",
+    borderRightColor: T.glassBorder,
   },
   inner: {
     flex: 1,
-    backgroundColor: "rgba(241,244,247,0.86)",
+    backgroundColor: T.isDark ? "rgba(15,20,25,0.92)" : "rgba(241,244,247,0.86)",
   },
   scroll: {
     paddingTop: 60,
@@ -524,7 +524,7 @@ const styles = StyleSheet.create({
   },
   track: {
     height: 8,
-    backgroundColor: "rgba(0,0,0,0.06)",
+    backgroundColor: T.tintStrong,
     borderRadius: 4,
     overflow: "hidden",
     flexDirection: "row-reverse",
@@ -614,4 +614,4 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "700",
   },
-});
+}));

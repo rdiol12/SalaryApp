@@ -21,7 +21,7 @@ import * as Sharing from "expo-sharing";
 import * as WebBrowser from "expo-web-browser";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import * as Haptics from "expo-haptics";
-import { darkTheme as T } from "../constants/theme.js";
+import { darkTheme as T, themedStyles } from "../constants/theme.js";
 import { parseDateLocal, formatDateLocal } from "../utils/shiftFilters.js";
 import TimePickerSection from "./shift/TimePickerSection.js";
 import ShiftColorPicker from "./shift/ShiftColorPicker.js";
@@ -445,7 +445,7 @@ export default function AddShiftModal({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   container: { flex: 1, backgroundColor: T.bg },
   header: {
     flexDirection: "row",
@@ -668,4 +668,4 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "700",
   },
-});
+}));

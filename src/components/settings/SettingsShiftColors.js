@@ -1,6 +1,6 @@
 import React from "react";
 import { View, Text, StyleSheet, TextInput } from "react-native";
-import { darkTheme as T } from "../../constants/theme.js";
+import { darkTheme as T, themedStyles } from "../../constants/theme.js";
 import {
   SHIFT_COLOR_PALETTE,
   getShiftColorLabel,
@@ -49,7 +49,7 @@ export default function SettingsShiftColors({ config, onChange }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   section: { marginBottom: 8, marginTop: 8 },
   groupTitle: {
     color: T.textMuted,
@@ -91,4 +91,4 @@ const styles = StyleSheet.create({
     textAlign: "right",
     marginTop: 6,
   },
-});
+}));

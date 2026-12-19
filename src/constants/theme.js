@@ -1,4 +1,33 @@
-export const darkTheme = {
+import { Appearance } from "react-native";
+
+/**
+ * App colors. The app has a light and a dark palette; the user picks one in
+ * Settings > תצוגה (light / dark / follow the phone).
+ *
+ * Components import `darkTheme as T` (the historical name) and read colors
+ * as `T.text`, `T.cardBg`... `T` always reads the palette in use, and
+ * styles made with `themedStyles()` are rebuilt for it. When the palette
+ * changes, App remounts its tree so every screen draws with the new colors.
+ */
+
+const shared = {
+  // Radius
+  radiusSm: 8,
+  radiusMd: 12,
+  radiusLg: 16,
+  radiusXl: 24,
+  glassIntensity: 20,
+  springConfig: {
+    damping: 15,
+    mass: 1,
+    stiffness: 120,
+  },
+};
+
+export const lightPalette = {
+  ...shared,
+  isDark: false,
+
   // Backgrounds
   bg: "#F1F4F7",
   cardBg: "#FFFFFF",
@@ -37,11 +66,6 @@ export const darkTheme = {
   disabled: "#B0B8C4",
   accentDark: "#2D6FA3",
 
-  // Radius
-  radiusSm: 8,
-  radiusMd: 12,
-  radiusLg: 16,
-  radiusXl: 24,
 
   // Gradients (Hex pairs for LinearGradients)
   gradients: {
@@ -76,15 +100,176 @@ export const darkTheme = {
     },
   },
 
-  // Premium UI Tokens
-  glassIntensity: 20,
-  springConfig: {
-    damping: 15,
-    mass: 1,
-    stiffness: 120,
-  },
   glow: {
     accent: "rgba(62, 142, 208, 0.4)",
     green: "rgba(47, 168, 79, 0.4)",
   },
+
+  // Surfaces that sit on a card: faint tints and translucent panels.
+  tint: "rgba(0,0,0,0.03)",
+  tintStrong: "rgba(0,0,0,0.06)",
+  glassBg: "rgba(255,255,255,0.5)",
+  barBg: "rgba(255,255,255,0.75)",
+  glassBorder: "rgba(255,255,255,0.8)",
+  handle: "rgba(0,0,0,0.12)",
+  // Text and icons drawn on accent / green / red fills.
+  onAccent: "#FFFFFF",
+  statusBar: "dark",
 };
+
+export const darkPalette = {
+  ...shared,
+  isDark: true,
+
+  // Backgrounds
+  bg: "#0F1419",
+  cardBg: "#1A2129",
+  cardBgElevated: "#222B35",
+  overlay: "rgba(0,0,0,0.6)",
+
+  // Text
+  text: "#E6EAEE",
+  textSecondary: "#A3ADB9",
+  textMuted: "#7F8A97",
+  textPlaceholder: "#6B7684",
+
+  // Accents
+  accent: "#5AA6E6",
+  accentLight: "#1B3348",
+  green: "#3FC266",
+  greenLight: "#173524",
+  red: "#EF6B67",
+  redLight: "#3D1F1F",
+  orange: "#F4B860",
+  orangeLight: "#3A2E17",
+  purple: "#A897DA",
+  purpleLight: "#2B2540",
+  yellow: "#F5D33F",
+
+  // Borders & Dividers
+  border: "#2E3843",
+  divider: "#26303A",
+
+  // Component tokens
+  tabBg: "#1F2730",
+  tabActive: "#2C3743",
+  inputBg: "#141A20",
+
+  // State colors
+  disabled: "#4A5563",
+  accentDark: "#8CC4F2",
+
+  gradients: {
+    accent: ["#3E8ED0", "#2A6FA8"],
+    green: ["#2FA84F", "#1E7D35"],
+    red: ["#D9534F", "#A93F3B"],
+    glass: ["rgba(255,255,255,0.06)", "rgba(255,255,255,0.03)"],
+  },
+
+  shadows: {
+    sm: {
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.3,
+      shadowRadius: 3,
+      elevation: 2,
+    },
+    md: {
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.35,
+      shadowRadius: 8,
+      elevation: 4,
+    },
+    lg: {
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 10 },
+      shadowOpacity: 0.45,
+      shadowRadius: 20,
+      elevation: 10,
+    },
+  },
+
+  glow: {
+    accent: "rgba(90, 166, 230, 0.35)",
+    green: "rgba(63, 194, 102, 0.35)",
+  },
+
+  tint: "rgba(255,255,255,0.04)",
+  tintStrong: "rgba(255,255,255,0.08)",
+  glassBg: "rgba(255,255,255,0.06)",
+  barBg: "rgba(26,33,41,0.92)",
+  glassBorder: "rgba(255,255,255,0.08)",
+  handle: "rgba(255,255,255,0.2)",
+  onAccent: "#FFFFFF",
+  statusBar: "light",
+};
+
+export const THEME_MODES = ["system", "light", "dark"];
+
+let current = lightPalette;
+let currentName = "light";
+
+/** The palette in use; every key of the palettes reads through to it. */
+export const darkTheme = {};
+Object.keys(lightPalette).forEach((key) => {
+  Object.defineProperty(darkTheme, key, {
+    enumerable: true,
+    get: () => current[key],
+  });
+});
+export const theme = darkTheme;
+
+export const getThemeName = () => currentName;
+
+/** "light" or "dark", from the user's choice and the phone's setting. */
+export function resolveThemeName(mode, systemScheme) {
+  if (mode === "light" || mode === "dark") return mode;
+  return systemScheme === "dark" ? "dark" : "light";
+}
+
+/** Switches the palette. Returns true when it changed. */
+export function setThemeName(name) {
+  const next = name === "dark" ? "dark" : "light";
+  if (next === currentName) return false;
+  currentName = next;
+  current = next === "dark" ? darkPalette : lightPalette;
+  return true;
+}
+
+/**
+ * Makes native controls (date pickers, alerts, keyboard) follow the user's
+ * choice: forced light/dark, or the phone's own setting for "system".
+ */
+export function applyNativeColorScheme(mode) {
+  try {
+    Appearance.setColorScheme(
+      mode === "light" || mode === "dark" ? mode : "unspecified",
+    );
+  } catch {}
+}
+
+/**
+ * Like StyleSheet.create, but built per palette: pass a function that
+ * returns the styles object. Reading `styles.x` gives the style for the
+ * palette in use.
+ */
+export function themedStyles(factory) {
+  const cache = {};
+  const get = () => {
+    if (!cache[currentName]) cache[currentName] = factory();
+    return cache[currentName];
+  };
+  return new Proxy(
+    {},
+    {
+      get: (_, key) => get()[key],
+      has: (_, key) => key in get(),
+      ownKeys: () => Reflect.ownKeys(get()),
+      getOwnPropertyDescriptor: (_, key) => {
+        const d = Object.getOwnPropertyDescriptor(get(), key);
+        return d ? { ...d, configurable: true } : undefined;
+      },
+    },
+  );
+}

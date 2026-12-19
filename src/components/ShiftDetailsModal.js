@@ -32,7 +32,7 @@ import { BlurView } from "expo-blur";
 import ReAnimated from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
-import { darkTheme as T } from "../constants/theme.js";
+import { darkTheme as T, themedStyles } from "../constants/theme.js";
 import { parseDateLocal, formatDateLocal } from "../utils/shiftFilters.js";
 import TimePickerSection from "./shift/TimePickerSection.js";
 import ShiftColorPicker from "./shift/ShiftColorPicker.js";
@@ -541,7 +541,7 @@ export default function ShiftDetailsModal({
             <View style={styles.pickerOverlay}>
               <BlurView
                 intensity={90}
-                tint="light"
+                tint={T.isDark ? "dark" : "light"}
                 style={StyleSheet.absoluteFill}
               />
               <View style={styles.pickerContent}>
@@ -624,8 +624,8 @@ export default function ShiftDetailsModal({
               style={styles.datePicker}
               minimumDate={new Date(2020, 0, 1)}
               maximumDate={new Date(2030, 11, 31)}
-              themeVariant="light"
-              accentColor="#3E8ED0"
+              themeVariant={T.isDark ? "dark" : "light"}
+              accentColor={T.accent}
             />
           </View>
           <TouchableOpacity
@@ -648,7 +648,7 @@ export default function ShiftDetailsModal({
     <SwipeSheet
       visible={!!pdfViewerUri}
       onClose={() => setPdfViewerUri(null)}
-      backgroundColor="#fff"
+      backgroundColor={T.cardBg}
     >
       {({ dragHandlers }) => (
       <SafeAreaView style={styles.pdfViewerWrapper}>
@@ -704,10 +704,10 @@ export default function ShiftDetailsModal({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   container: { flex: 1, backgroundColor: T.bg },
   sheetBackground: { backgroundColor: T.bg },
-  sheetHandle: { backgroundColor: "rgba(0,0,0,0.1)", width: 50 },
+  sheetHandle: { backgroundColor: T.handle, width: 50 },
   header: {
     flexDirection: "row-reverse",
     justifyContent: "space-between",
@@ -738,13 +738,13 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   card: {
-    backgroundColor: "#fff",
+    backgroundColor: T.cardBg,
     borderRadius: T.radiusLg,
     padding: 14,
     marginBottom: 10,
     ...T.shadows.sm,
     borderWidth: 1,
-    borderColor: "rgba(0,0,0,0.03)",
+    borderColor: T.tint,
   },
   cardItem: {
     flexDirection: "row-reverse",
@@ -784,11 +784,11 @@ const styles = StyleSheet.create({
   },
   inputBox: {
     flex: 1,
-    backgroundColor: "#fff",
+    backgroundColor: T.cardBg,
     borderRadius: T.radiusMd,
     padding: 10,
     borderWidth: 1,
-    borderColor: "rgba(0,0,0,0.05)",
+    borderColor: T.tintStrong,
     alignItems: "center",
   },
   miniLabel: {
@@ -805,7 +805,7 @@ const styles = StyleSheet.create({
     width: "100%",
   },
   notesCard: {
-    backgroundColor: "#fff",
+    backgroundColor: T.cardBg,
     borderRadius: T.radiusLg,
     padding: 12,
     height: 100,
@@ -822,11 +822,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    backgroundColor: "rgba(0,0,0,0.02)",
+    backgroundColor: T.tint,
     padding: 12,
     borderRadius: T.radiusMd,
     borderWidth: 1,
-    borderColor: "rgba(0,0,0,0.05)",
+    borderColor: T.tintStrong,
   },
   dupText: {
     color: T.accent,
@@ -837,13 +837,13 @@ const styles = StyleSheet.create({
     borderRadius: T.radiusLg,
     overflow: "hidden",
     height: 200,
-    backgroundColor: "#eee",
+    backgroundColor: T.tintStrong,
   },
   receipt: { width: "100%", height: "100%" },
   removeImg: { position: "absolute", top: 8, right: 8 },
   addReceipt: {
     height: 60,
-    backgroundColor: "#fff",
+    backgroundColor: T.cardBg,
     borderRadius: T.radiusLg,
     borderStyle: "dashed",
     borderWidth: 1,
@@ -857,12 +857,12 @@ const styles = StyleSheet.create({
   fileCard: {
     flexDirection: "row-reverse",
     alignItems: "center",
-    backgroundColor: "#fff",
+    backgroundColor: T.cardBg,
     borderRadius: T.radiusLg,
     padding: 12,
     ...T.shadows.sm,
     borderWidth: 1,
-    borderColor: "rgba(0,0,0,0.03)",
+    borderColor: T.tint,
   },
   fileInfo: {
     flex: 1,
@@ -923,7 +923,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   // In-app PDF viewer
-  pdfViewerWrapper: { flex: 1, backgroundColor: "#fff" },
+  pdfViewerWrapper: { flex: 1, backgroundColor: T.cardBg },
   pdfViewerHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -958,7 +958,7 @@ const styles = StyleSheet.create({
     height: Dimensions.get("window").height * 0.8,
   },
   pickerContent: {
-    backgroundColor: "#fff",
+    backgroundColor: T.cardBg,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     padding: 20,
@@ -976,7 +976,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 4,
     borderRadius: 2,
-    backgroundColor: "#D0D0D0",
+    backgroundColor: T.handle,
   },
   datePickerWrapper: {
     height: Platform.OS === "ios" ? 320 : 200,
@@ -994,4 +994,4 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   doneBtnText: { color: "#fff", fontSize: 16, fontWeight: "800" },
-});
+}));

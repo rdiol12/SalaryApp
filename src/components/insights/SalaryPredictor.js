@@ -1,7 +1,7 @@
 import React from "react";
 import { View, Text, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { darkTheme as T } from "../../constants/theme.js";
+import { darkTheme as T, themedStyles } from "../../constants/theme.js";
 
 const safeLocale = (n) => (n && isFinite(n) ? n.toLocaleString() : "0");
 
@@ -32,7 +32,7 @@ export default function SalaryPredictor({ predictedNet, currentNet }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   container: {
     backgroundColor: T.green + "10",
     borderRadius: T.radiusLg,
@@ -82,4 +82,4 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: "700",
   },
-});
+}));

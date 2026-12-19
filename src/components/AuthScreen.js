@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import * as LocalAuthentication from "expo-local-authentication";
 import { Ionicons } from "@expo/vector-icons";
-import { darkTheme as T } from "../constants/theme.js";
+import { darkTheme as T, themedStyles } from "../constants/theme.js";
 
 const { width } = Dimensions.get("window");
 
@@ -87,7 +87,7 @@ export default function AuthScreen({ onAuthenticated, isEnabled }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   container: {
     padding: 24,
     ...StyleSheet.absoluteFillObject,
@@ -155,4 +155,4 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: "700",
   },
-});
+}));

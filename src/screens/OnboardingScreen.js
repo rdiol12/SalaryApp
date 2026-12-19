@@ -15,7 +15,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as DocumentPicker from "expo-document-picker";
 import { parseBackup, BackupError } from "../utils/backup.js";
-import { darkTheme as T } from "../constants/theme.js";
+import { darkTheme as T, themedStyles } from "../constants/theme.js";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const TOTAL_STEPS = 4; // steps 1–4 (step 5 is "done")
@@ -441,10 +441,10 @@ export default function OnboardingScreen({ onComplete, onRestore }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: "#fff",
+    backgroundColor: T.cardBg,
   },
   scroll: {
     flexGrow: 1,
@@ -685,4 +685,4 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     color: "#fff",
   },
-});
+}));

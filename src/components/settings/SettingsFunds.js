@@ -1,7 +1,7 @@
 import React from "react";
 import { View, StyleSheet, Text, TextInput, TouchableOpacity } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { darkTheme as T } from "../../constants/theme.js";
+import { darkTheme as T, themedStyles } from "../../constants/theme.js";
 import { FUND_PRESETS, newFund } from "../../utils/funds.js";
 
 const PctInput = ({ label, value, onChange }) => (
@@ -120,7 +120,7 @@ export default function SettingsFunds({ config, onChange, error }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   section: { marginBottom: 16 },
   sectionHeader: {
     flexDirection: "row-reverse",
@@ -203,4 +203,4 @@ const styles = StyleSheet.create({
     borderColor: T.accent,
   },
   chipText: { color: T.accent, fontSize: 12, fontWeight: "600" },
-});
+}));

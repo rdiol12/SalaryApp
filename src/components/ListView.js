@@ -17,7 +17,7 @@ import Animated, {
 } from "react-native-reanimated";
 import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 import { Ionicons } from "@expo/vector-icons";
-import { darkTheme as T } from "../constants/theme.js";
+import { darkTheme as T, themedStyles } from "../constants/theme.js";
 import { getShiftCustomColor } from "../utils/shiftColors.js";
 import { parseDateLocal } from "../utils/shiftFilters.js";
 
@@ -46,10 +46,10 @@ function DeleteAction({ dragX, onPress }) {
 }
 
 const TYPE_STYLES = {
-  עבודה: { color: T.accent, strip: T.accent },
-  שבת: { color: T.orange, strip: T.orange },
-  מחלה: { color: T.red, strip: T.red },
-  חופש: { color: T.green, strip: T.green },
+  get עבודה() { return { color: T.accent, strip: T.accent }; },
+  get שבת() { return { color: T.orange, strip: T.orange }; },
+  get מחלה() { return { color: T.red, strip: T.red }; },
+  get חופש() { return { color: T.green, strip: T.green }; },
 };
 
 export default function ListView({
@@ -207,7 +207,7 @@ export default function ListView({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: T.bg,
@@ -346,4 +346,4 @@ const styles = StyleSheet.create({
     textAlign: "center",
     paddingHorizontal: 16,
   },
-});
+}));

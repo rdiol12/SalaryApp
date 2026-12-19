@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
 import { BottomSheetTextInput } from "@gorhom/bottom-sheet";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { darkTheme as T } from "../../constants/theme.js";
+import { darkTheme as T, themedStyles } from "../../constants/theme.js";
 import {
   SHIFT_COLOR_PALETTE,
   getShiftColorLabel,
@@ -95,7 +95,7 @@ export default function ShiftColorPicker({ value, onChange, config, inputRef, on
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   card: {
     backgroundColor: T.cardBg,
     borderRadius: T.radiusMd,
@@ -165,4 +165,4 @@ const styles = StyleSheet.create({
     marginTop: 6,
     textAlign: "right",
   },
-});
+}));

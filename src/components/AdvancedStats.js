@@ -19,7 +19,7 @@ import {
   safeLocale,
 } from "../utils/calculations.js";
 import GoalProgressBar from "./GoalProgressBar.js";
-import { darkTheme as T } from "../constants/theme.js";
+import { darkTheme as T, themedStyles } from "../constants/theme.js";
 import StatCharts from "./stats/StatCharts.js";
 import { getFilteredShiftsForMonth } from "../utils/shiftFilters.js";
 import { getSalaryCycleRange, getSalaryMonthOf, formatSalaryCycleRange } from "../utils/salaryCycle.js";
@@ -155,7 +155,7 @@ export default function AdvancedStats({
           entering={FadeInUp.delay(100).duration(600)}
           style={[styles.premiumHeader]}
         >
-          <BlurView intensity={T.glassIntensity} tint="light" style={styles.glassHeader}>
+          <BlurView intensity={T.glassIntensity} tint={T.isDark ? "dark" : "light"} style={styles.glassHeader}>
             <LinearGradient
               colors={["rgba(62, 142, 208, 0.9)", "rgba(37, 117, 176, 0.9)"]}
               start={{ x: 0, y: 0 }}
@@ -302,7 +302,7 @@ export default function AdvancedStats({
       >
         <BlurView
           intensity={T.glassIntensity}
-          tint="light"
+          tint={T.isDark ? "dark" : "light"}
           style={styles.glassHeader}
         >
           <LinearGradient
@@ -593,7 +593,7 @@ const DetailRow = ({ label, value, isNegative, isPositive, isBold, color }) => (
   </View>
 );
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: T.bg,
@@ -762,4 +762,4 @@ const styles = StyleSheet.create({
     color: T.textMuted,
     fontSize: 13,
   },
-});
+}));

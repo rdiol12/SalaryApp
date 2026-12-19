@@ -1,6 +1,6 @@
 import React from "react";
 import { View, StyleSheet, Text, TouchableOpacity } from "react-native";
-import { darkTheme as T } from "../../constants/theme.js";
+import { darkTheme as T, themedStyles } from "../../constants/theme.js";
 import { Ionicons } from "@expo/vector-icons";
 import { emptyTemplate } from "../../utils/validation.js";
 
@@ -60,7 +60,7 @@ export default function SettingsTemplates({ config, onEditTemplate }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   section: { marginBottom: 16 },
   sectionHeader: {
     flexDirection: "row-reverse",
@@ -103,4 +103,4 @@ const styles = StyleSheet.create({
     padding: 12,
   },
   addTemplateText: { color: T.accent, fontSize: 13, fontWeight: "700" },
-});
+}));

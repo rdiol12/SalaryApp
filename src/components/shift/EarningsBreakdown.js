@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { shiftPayPercent } from "../../utils/shiftUtils.js";
 import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { darkTheme as T } from "../../constants/theme.js";
+import { darkTheme as T, themedStyles } from "../../constants/theme.js";
 import { computeTieredBreakdown } from "../../utils/overtimeUtils.js";
 import { getHourlyRate, isGlobalWorker } from "../../utils/employment.js";
 
@@ -58,7 +58,7 @@ export default function EarningsBreakdown({ shift, config, date }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   header: {
     marginTop: 16,
     marginBottom: 6,
@@ -106,4 +106,4 @@ const styles = StyleSheet.create({
     color: T.textMuted,
     fontSize: 11,
   },
-});
+}));

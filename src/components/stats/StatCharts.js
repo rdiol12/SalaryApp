@@ -2,7 +2,7 @@ import React from "react";
 import { shiftPayPercent } from "../../utils/shiftUtils.js";
 import { View, Text, StyleSheet, Dimensions } from "react-native";
 import { LineChart, BarChart, PieChart } from "react-native-chart-kit";
-import { darkTheme as T } from "../../constants/theme.js";
+import { darkTheme as T, themedStyles } from "../../constants/theme.js";
 import { parseDateLocal } from "../../utils/shiftFilters.js";
 import { computeTieredBreakdown } from "../../utils/overtimeUtils.js";
 import { getHourlyRate, isGlobalWorker } from "../../utils/employment.js";
@@ -182,7 +182,7 @@ export default function StatCharts({ monthlyShifts, config, chartWidth, hoursOnl
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   section: {
     backgroundColor: T.cardBg,
     borderRadius: T.radiusLg,
@@ -217,4 +217,4 @@ const styles = StyleSheet.create({
     textAlign: "center",
     paddingVertical: 12,
   },
-});
+}));

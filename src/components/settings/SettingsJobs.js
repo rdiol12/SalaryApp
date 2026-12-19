@@ -9,7 +9,7 @@ import {
   Alert,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { darkTheme as T } from "../../constants/theme.js";
+import { darkTheme as T, themedStyles } from "../../constants/theme.js";
 import { createJob } from "../../utils/jobs.js";
 import { SECONDARY_JOB_TAX_RATE } from "../../constants/israeliTax.js";
 
@@ -235,7 +235,7 @@ export default function SettingsJobs({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   section: { marginBottom: 16 },
   sectionHeader: {
     flexDirection: "row-reverse",
@@ -310,4 +310,4 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   addText: { color: T.accent, fontSize: 13, fontWeight: "700" },
-});
+}));

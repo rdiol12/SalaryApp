@@ -12,7 +12,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
 import useYearlyStats from "../hooks/useYearlyStats.js";
 import { generateMonthlyReport, shareText } from "../utils/exportUtils.js";
-import { darkTheme as T } from "../constants/theme.js";
+import { darkTheme as T, themedStyles } from "../constants/theme.js";
 import TaxRefundEstimate from "./insights/TaxRefundEstimate.js";
 
 export default function YearlyStats({ shifts, config, calculateEarned, fullConfig, shiftsByJob }) {
@@ -34,7 +34,7 @@ export default function YearlyStats({ shifts, config, calculateEarned, fullConfi
     <ScrollView style={styles.container} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: bottomPad }}>
       <BlurView
         intensity={T.glassIntensity}
-        tint="light"
+        tint={T.isDark ? "dark" : "light"}
         style={styles.yearSelectorGlass}
       >
         <View style={styles.yearSelector}>
@@ -56,7 +56,7 @@ export default function YearlyStats({ shifts, config, calculateEarned, fullConfi
 
       <BlurView
         intensity={T.glassIntensity}
-        tint="light"
+        tint={T.isDark ? "dark" : "light"}
         style={styles.totalCardGlass}
       >
         <View style={styles.totalCard}>
@@ -239,7 +239,7 @@ const MiniStat = ({ label, value, color }) => (
   </View>
 );
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: T.bg,
@@ -256,7 +256,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingVertical: 10,
     gap: 24,
-    backgroundColor: "rgba(255,255,255,0.4)",
+    backgroundColor: T.glassBg,
   },
   yearLabel: {
     color: T.text,
@@ -270,11 +270,11 @@ const styles = StyleSheet.create({
     ...T.shadows.lg,
   },
   totalCard: {
-    backgroundColor: "rgba(255,255,255,0.5)",
+    backgroundColor: T.glassBg,
     padding: 20,
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.8)",
+    borderColor: T.glassBorder,
   },
   totalTitle: {
     color: T.textSecondary,
@@ -438,4 +438,4 @@ const styles = StyleSheet.create({
     color: T.textMuted,
     fontSize: 13,
   },
-});
+}));

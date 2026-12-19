@@ -7,7 +7,7 @@ import {
   AppState,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { darkTheme as T } from "../../constants/theme.js";
+import { darkTheme as T, themedStyles } from "../../constants/theme.js";
 import {
   getNotificationStatus,
   requestNotificationPermission,
@@ -16,24 +16,24 @@ import {
 const STATES = {
   granted: {
     icon: "checkmark-circle",
-    color: T.green,
+    get color() { return T.green; },
     text: "התראות מופעלות",
   },
   undetermined: {
     icon: "help-circle",
-    color: T.orange,
+    get color() { return T.orange; },
     text: "עוד לא אישרת התראות",
     button: "אפשר התראות",
   },
   denied: {
     icon: "close-circle",
-    color: T.red,
+    get color() { return T.red; },
     text: "התראות חסומות. אפשר להפעיל אותן בהגדרות של האייפון.",
     button: "פתח הגדרות",
   },
   unavailable: {
     icon: "alert-circle",
-    color: T.textSecondary,
+    get color() { return T.textSecondary; },
     text: "הגרסה המותקנת לא תומכת בהתראות. התקן גרסה חדשה של האפליקציה.",
   },
 };
@@ -80,7 +80,7 @@ export default function SettingsNotificationPermission() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   card: {
     backgroundColor: T.cardBg,
     borderRadius: T.radiusMd,
@@ -101,4 +101,4 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
   },
   buttonText: { color: "#fff", fontSize: 13, fontWeight: "700" },
-});
+}));

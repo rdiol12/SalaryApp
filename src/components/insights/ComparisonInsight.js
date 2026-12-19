@@ -1,7 +1,7 @@
 import React from "react";
 import { View, Text, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { darkTheme as T } from "../../constants/theme.js";
+import { darkTheme as T, themedStyles } from "../../constants/theme.js";
 
 export default function ComparisonInsight({ current, previous }) {
   if (!previous || previous.net === 0) return null;
@@ -73,7 +73,7 @@ const InsightItem = ({ label, value, isPositive, isNeutral }) => {
   );
 };
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   container: {
     backgroundColor: T.cardBgElevated,
     borderRadius: T.radiusMd,
@@ -127,4 +127,4 @@ const styles = StyleSheet.create({
     fontSize: 11,
     textAlign: "center",
   },
-});
+}));

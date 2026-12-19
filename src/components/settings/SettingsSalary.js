@@ -8,7 +8,7 @@ import {
   TouchableOpacity,
 } from "react-native";
 import { ensureNotificationPermission } from "../../utils/notifications.js";
-import { darkTheme as T } from "../../constants/theme.js";
+import { darkTheme as T, themedStyles } from "../../constants/theme.js";
 import { Ionicons } from "@expo/vector-icons";
 import {
   EMPLOYMENT_HOURLY,
@@ -266,7 +266,7 @@ export default function SettingsSalary({ config, onChange, errors }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   workDaysBlock: {
     paddingVertical: 12,
     paddingHorizontal: 12,
@@ -377,4 +377,4 @@ const styles = StyleSheet.create({
   segmentBtnActive: { backgroundColor: T.accent },
   segmentText: { color: T.textSecondary, fontSize: 13, fontWeight: "600" },
   segmentTextActive: { color: "#fff" },
-});
+}));

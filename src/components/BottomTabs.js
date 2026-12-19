@@ -11,7 +11,7 @@ import { BlurView } from "expo-blur";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
-import { darkTheme as T } from "../constants/theme.js";
+import { darkTheme as T, themedStyles } from "../constants/theme.js";
 
 const { width } = Dimensions.get("window");
 
@@ -54,7 +54,7 @@ export default function BottomTabs({ viewMode, setViewMode, enabledModules = {} 
     <View style={[styles.wrapper, { bottom: bottomMargin }]}>
       <BlurView
         intensity={T.glassIntensity}
-        tint="light"
+        tint={T.isDark ? "dark" : "light"}
         style={styles.container}
       >
         {visibleTabs.map((tab) => {
@@ -89,7 +89,7 @@ export default function BottomTabs({ viewMode, setViewMode, enabledModules = {} 
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   wrapper: {
     position: "absolute",
     left: 20,
@@ -100,12 +100,12 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: "row-reverse",
     width: "100%",
-    backgroundColor: "rgba(255, 255, 255, 0.75)",
+    backgroundColor: T.barBg,
     borderRadius: 30,
     paddingVertical: 8,
     paddingHorizontal: 10,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.8)",
+    borderColor: T.glassBorder,
     justifyContent: "space-between",
     alignItems: "center",
     ...Platform.select({
@@ -145,4 +145,4 @@ const styles = StyleSheet.create({
     color: T.accent,
     fontWeight: "800",
   },
-});
+}));

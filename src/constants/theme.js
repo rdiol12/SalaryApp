@@ -7,7 +7,7 @@ import { Appearance } from "react-native";
  * Components import `darkTheme as T` (the historical name) and read colors
  * as `T.text`, `T.cardBg`... `T` always reads the palette in use, and
  * styles made with `themedStyles()` are rebuilt for it. When the palette
- * changes, App remounts its tree so every screen draws with the new colors.
+ * changes, App re-renders its whole tree so every screen draws with it.
  */
 
 const shared = {

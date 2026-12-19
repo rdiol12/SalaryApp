@@ -20,6 +20,7 @@ export default function ModalManager({
   onDuplicateShift,
   onRestore,
   onSaveConfig,
+  onThemeChange,
 }) {
   const closeSettings = () =>
     setModals((prev) => ({ ...prev, settings: false }));
@@ -71,6 +72,7 @@ export default function ModalManager({
           closeSettings();
         }}
         onSave={onSaveConfig}
+        onThemeChange={onThemeChange}
         onClose={closeSettings}
       />
 

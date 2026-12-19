@@ -17,7 +17,7 @@ import Animated, {
 } from "react-native-reanimated";
 import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 import { Ionicons } from "@expo/vector-icons";
-import { darkTheme as T, themedStyles } from "../constants/theme.js";
+import { darkTheme as T, themedStyles, getThemeName } from "../constants/theme.js";
 import { getShiftCustomColor } from "../utils/shiftColors.js";
 import { parseDateLocal } from "../utils/shiftFilters.js";
 
@@ -160,6 +160,8 @@ export default function ListView({
       {monthlyShifts.length > 0 ? (
         <FlatList
           data={monthlyShifts}
+          // Rows redraw when the light/dark palette changes.
+          extraData={getThemeName()}
           keyExtractor={(item) => item.date}
           renderItem={renderItem}
           contentContainerStyle={[styles.listContent, { paddingBottom: bottomPad }]}

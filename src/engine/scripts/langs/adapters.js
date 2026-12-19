@@ -319,6 +319,83 @@ const JSX = String.raw`
   // the app decides what each one draws.
   var COMPONENTS = ["View", "Text", "Image", "ScrollView", "TextInput", "Switch", "Pressable",
     "TouchableOpacity", "Button", "ActivityIndicator", "SafeAreaView", "KeyboardAvoidingView"];
+  // Web tags work too: they become the native component closest to them.
+  var WEB = {
+    div: "View", section: "View", main: "View", header: "View", footer: "View", nav: "View",
+    article: "View", aside: "View", ul: "View", ol: "View", li: "View", form: "View", hr: "View",
+    span: "Text", p: "Text", label: "Text", strong: "Text", b: "Text", em: "Text", i: "Text",
+    small: "Text", a: "Text", h1: "Text", h2: "Text", h3: "Text", h4: "Text", h5: "Text", h6: "Text", br: "Text",
+    img: "Image", button: "Pressable", input: "TextInput", textarea: "TextInput",
+  };
+  var WEB_STYLE = {
+    h1: { fontSize: 32, fontWeight: "800" }, h2: { fontSize: 26, fontWeight: "800" }, h3: { fontSize: 22, fontWeight: "700" },
+    h4: { fontSize: 18, fontWeight: "700" }, h5: { fontSize: 16, fontWeight: "700" }, h6: { fontSize: 14, fontWeight: "700" },
+    strong: { fontWeight: "700" }, b: { fontWeight: "700" }, em: { fontStyle: "italic" }, i: { fontStyle: "italic" },
+    small: { fontSize: 12 }, a: { color: "#007AFF", textDecorationLine: "underline" },
+    hr: { height: 1, backgroundColor: "#C7C7CC", marginVertical: 8 },
+    button: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: 10, backgroundColor: "#E5E5EA", alignItems: "center" },
+    input: { borderWidth: 1, borderColor: "#C7C7CC", borderRadius: 8, padding: 8 },
+    textarea: { borderWidth: 1, borderColor: "#C7C7CC", borderRadius: 8, padding: 8, minHeight: 80 },
+  };
+  function cssValue(v) {
+    if (typeof v === "string") {
+      var m = /^(-?\d+(\.\d+)?)px$/.exec(v.trim());
+      if (m) return Number(m[1]);
+    }
+    return v;
+  }
+  function flatStyle(st) {
+    if (Array.isArray(st)) return st.reduce(function (a, x) { return Object.assign(a, flatStyle(x)); }, {});
+    var out = {};
+    if (st && typeof st === "object") for (var k in st) out[k] = cssValue(st[k]);
+    return out;
+  }
+  function fakeEvent(extra) {
+    return Object.assign({ preventDefault: function () {}, stopPropagation: function () {}, target: {}, currentTarget: {} }, extra || {});
+  }
+  function translate(type, props) {
+    var to = WEB[type];
+    if (!to) return { type: type, props: props };
+    var p = {};
+    for (var k in props) {
+      if (k === "className" || k === "onClick" || k === "onChange" || k === "htmlFor" || k === "src" || k === "alt" || k === "type") continue;
+      p[k] = props[k];
+    }
+    var webStyle = WEB_STYLE[type] || {};
+    p.style = Object.assign({}, webStyle, flatStyle(props.style));
+    if (typeof props.onClick === "function") {
+      var click = props.onClick;
+      p.onPress = function () { return click(fakeEvent()); };
+    }
+    if (type === "img") {
+      p.source = { uri: props.src };
+      if (props.alt) p.accessibilityLabel = props.alt;
+    }
+    if (type === "br") p.__text = "\n";
+    if (type === "input" && (props.type === "checkbox" || props.type === "radio")) {
+      var onCheck = props.onChange;
+      p = { value: !!props.checked };
+      if (typeof onCheck === "function") p.onValueChange = function (v) { return onCheck(fakeEvent({ target: { checked: v, value: v } })); };
+      return { type: "Switch", props: p };
+    }
+    if (type === "input" || type === "textarea") {
+      if (typeof props.onChange === "function") {
+        var change = props.onChange;
+        var user = props.onChangeText;
+        p.onChangeText = function (text) {
+          if (user) user(text);
+          return change(fakeEvent({ target: { value: text }, currentTarget: { value: text } }));
+        };
+      }
+      if (props.type === "number") p.keyboardType = "numeric";
+      if (props.type === "email") p.keyboardType = "email-address";
+      if (props.type === "password") p.secureTextEntry = true;
+      if (type === "textarea") p.multiline = true;
+      if (props.value !== undefined) p.value = String(props.value);
+    }
+    return { type: to, props: p };
+  }
+
   function nativeModule(start, api) {
     var rn = {};
     COMPONENTS.forEach(function (n) { rn[n] = n; });
@@ -413,10 +490,11 @@ const JSX = String.raw`
         getPublicInstance: function (i) { return i; },
         shouldSetTextContent: function () { return false; },
         createInstance: function (type, props) {
-          if (typeof type !== "string" || COMPONENTS.indexOf(type) < 0) {
-            throw new Error("אין רכיב בשם " + type + ". אפשר: " + COMPONENTS.join(", "));
+          var tr = translate(type, props);
+          if (typeof tr.type !== "string" || COMPONENTS.indexOf(tr.type) < 0) {
+            throw new Error("אין רכיב בשם " + type + ". אפשר: " + COMPONENTS.join(", ") + ", או תגיות כמו div, span, p, img, button, input");
           }
-          return { id: nextId++, type: type, props: props, children: [] };
+          return { id: nextId++, type: tr.type, web: type, props: tr.props, children: [] };
         },
         createTextInstance: function (text) { return { id: nextId++, text: String(text) }; },
         appendInitialChild: function (p, c) { p.children.push(c); },
@@ -431,7 +509,7 @@ const JSX = String.raw`
         removeChild: function (p, c) { remove(p.children, c); },
         removeChildFromContainer: function (p, c) { remove(p.children, c); },
         clearContainer: function (p) { p.children.length = 0; },
-        commitUpdate: function (inst, type, oldProps, newProps) { inst.props = newProps; },
+        commitUpdate: function (inst, type, oldProps, newProps) { inst.props = translate(type, newProps).props; },
         commitTextUpdate: function (inst, oldText, text) { inst.text = String(text); },
         commitMount: function () {},
         resetTextContent: function () {},
@@ -546,6 +624,9 @@ const JSX = String.raw`
         "react-native": nativeModule(start, api),
         salaryapp: { api: api, useData: useData, useStore: useStore },
       };
+      // Bundled packages (lodash, dayjs, zustand): no network needed.
+      var PKGS = self.__sandboxPackages || {};
+      for (var pk in PKGS) builtins[pk] = PKGS[pk];
       function req(name) {
         name = String(name).replace(/^\.\//, "").replace(/\.(jsx|tsx|js|ts)$/, "");
         if (builtins[name]) return builtins[name];

@@ -1147,4 +1147,6 @@ export default {
   "קוד React (JSX)": "React code (JSX)",
   "גובה (0 = כל המסך)": "Height (0 = full screen)",
   "React": "React",
+  "דוגמאות מוכנות": "Ready examples",
+  "אפליקציות לדוגמה, כתובות ב-React. מוסיפים, פותחים, ואפשר לשנות להן את הקוד.": "Example apps written in React. Add one, open it, and change its code if you like.",
 };

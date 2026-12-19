@@ -61,10 +61,13 @@ async function bundle(contents, resolveDir) {
   // build is sent to the app, which draws it with real native components.
   const jsx = await bundle(
     'import * as React from "react"; import Reconciler from "react-reconciler"; import * as C from "react-reconciler/constants";' +
-      " self.__React = React; self.__Reconciler = Reconciler; self.__ReconcilerConstants = C;",
+      ' import lodash from "lodash"; import dayjs from "dayjs"; import * as zustand from "zustand";' +
+      " self.__React = React; self.__Reconciler = Reconciler; self.__ReconcilerConstants = C;" +
+      // Packages apps can import, bundled (no network): import _ from "lodash".
+      " self.__sandboxPackages = { lodash: lodash, dayjs: dayjs, zustand: zustand };",
     root,
   );
-  const versions = ["sucrase", "fengari-web", "@micropython/micropython-webassembly-pyscript", "react", "react-reconciler"]
+  const versions = ["sucrase", "fengari-web", "@micropython/micropython-webassembly-pyscript", "react", "react-reconciler", "lodash", "dayjs", "zustand"]
     .map((p) => `${p} ${require(mod(`${p}/package.json`)).version}`)
     .join(", ");
   const file =

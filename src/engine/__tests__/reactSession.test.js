@@ -5,6 +5,7 @@
  * @jest-environment node
  */
 import { SANDBOX_HTML, LANG_SOURCES } from "../scripts/sandboxHtml.js";
+import { EXAMPLE_APPS } from "../examples.generated.js";
 
 const src = SANDBOX_HTML.slice(SANDBOX_HTML.indexOf("function sessionMain()"), SANDBOX_HTML.indexOf("  var sessionUrls"));
 const runRequestSrc = SANDBOX_HTML.slice(SANDBOX_HTML.indexOf("function runRequest(req)"), SANDBOX_HTML.indexOf("  var workerUrls"));
@@ -120,9 +121,9 @@ export default () => <Button title="go" onPress={() => api.haptic("heavy")} />;`
     start('export default () => { throw new Error("boom"); };');
     await wait();
     expect(out.find((m) => m.type === "error").error).toContain("boom");
-    start('export default () => <div />;');
+    start('export default () => <canvas />;');
     await wait();
-    expect(out.find((m) => m.type === "error").error).toContain("div");
+    expect(out.find((m) => m.type === "error").error).toContain("canvas");
   });
 });
 
@@ -157,5 +158,67 @@ describe("React (JSX) in the syntax check", () => {
   test("an unclosed tag is caught", async () => {
     const r = await runRequest({ id: 1, code: "export default () => (\n  <View>\n    <Text>hi</Text>\n);", lang: "jsx", check: true });
     expect(r).toMatchObject({ ok: false });
+  });
+});
+
+describe("web tags and packages", () => {
+  test("div, h2, button, input and checkbox become native parts that work", async () => {
+    start(`import { useState } from "react";
+export default function App() {
+  const [t, setT] = useState("");
+  const [on, setOn] = useState(false);
+  return (
+    <div style={{ padding: "12px" }}>
+      <h2>Hi</h2>
+      <input value={t} onChange={(e) => setT(e.target.value)} />
+      <input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} />
+      <button onClick={(e) => { e.preventDefault(); setT("clicked"); }}><span>go</span></button>
+      <p>{t}|{String(on)}</p>
+    </div>
+  );
+}`);
+    await wait();
+    let tree = lastTree();
+    expect(tree[0]).toMatchObject({ type: "View", props: { style: { padding: 12 } } });
+    expect(find(tree, (n) => n.type === "Text")).toMatchObject({ props: { style: { fontSize: 26 } }, children: ["Hi"] });
+    const input = find(tree, (n) => n.type === "TextInput");
+    const box = find(tree, (n) => n.type === "Switch");
+    send({ type: "event", h: `${input.id}:onChangeText`, args: ["abc"] });
+    send({ type: "event", h: `${box.id}:onValueChange`, args: [true] });
+    await wait();
+    tree = lastTree();
+    expect(find(tree, (n) => n.type === "Text" && n.children?.[1] === "|").children).toEqual(["abc", "|", "true"]);
+    const button = find(tree, (n) => n.type === "Pressable");
+    send({ type: "event", h: `${button.id}:onPress`, args: [] });
+    await wait();
+    expect(find(lastTree(), (n) => n.type === "Text" && n.children?.[1] === "|").children[0]).toBe("clicked");
+  });
+
+  test("lodash, dayjs and zustand are there, offline", async () => {
+    start(`import _ from "lodash";
+import dayjs from "dayjs";
+import { create } from "zustand";
+import { Text } from "react-native";
+const useCount = create((set) => ({ n: 2 }));
+export default () => <Text>{_.sum([1, 2, 3])}|{dayjs("2026-01-31").add(1, "day").format("DD/MM")}|{useCount((s) => s.n)}</Text>;`);
+    await wait();
+    expect(lastTree()[0].children).toEqual(["6", "|", "01/02", "|", "2"]);
+  });
+});
+
+describe("the example apps", () => {
+  const data = {
+    month: { net: 5114, hours: 120, shifts: [] },
+    year: { byMonth: [1, 2, 3, 4, 5, 6, 7].map((m) => ({ label: String(m), value: 4000 + m * 100 })) },
+    shift: {},
+  };
+  test.each(EXAMPLE_APPS.map((e) => [e.id, e]))("%s renders with no error", async (id, ex) => {
+    const [main, ...rest] = ex.files;
+    expect(main.name).toBe("App.jsx");
+    const modules = rest.map((f) => ({ name: f.name.replace(/\.\w+$/, ""), lang: "jsx", code: f.text }));
+    start(main.text, { modules, data });
+    await wait(120);
+    expect(out.filter((m) => m.type === "error")).toEqual([]);
+    expect(lastTree().length).toBeGreaterThan(0);
   });
 });

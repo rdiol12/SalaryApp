@@ -82,17 +82,17 @@ function renderChildren(children, send, inText) {
 }
 
 export function MiniNode({ node, send, inText = false }) {
-  const props = node.props || {};
+  const { __text, ...props } = node.props || {};
   const events = eventProps(node, send);
   switch (node.type) {
     case "Text":
       return inText ? (
         <RNText {...props} {...events}>
-          {renderChildren(node.children, send, true)}
+          {node.children ? renderChildren(node.children, send, true) : __text}
         </RNText>
       ) : (
         <Text {...props} {...events}>
-          {renderChildren(node.children, send, true)}
+          {node.children ? renderChildren(node.children, send, true) : __text}
         </Text>
       );
     case "Image": {

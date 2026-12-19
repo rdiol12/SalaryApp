@@ -10,7 +10,7 @@ import {
 import { Calendar } from "react-native-calendars";
 import MonthYearPicker from "./MonthYearPicker.js";
 import { PanGestureHandler, State } from "react-native-gesture-handler";
-import { BlurView } from "expo-blur";
+import GlassSurface from "./common/GlassSurface.js";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -249,7 +249,7 @@ export default function CalendarView({
 }
 
 const LegendItem = ({ color, label }) => (
-  <BlurView intensity={T.glassIntensity} tint={T.isDark ? "dark" : "light"} style={styles.legendItem}>
+  <GlassSurface style={styles.legendItem}>
     <View
       style={[
         styles.dot,
@@ -262,7 +262,7 @@ const LegendItem = ({ color, label }) => (
       ]}
     />
     <Text style={styles.legendText}>{label}</Text>
-  </BlurView>
+  </GlassSurface>
 );
 
 const styles = themedStyles(() => StyleSheet.create({

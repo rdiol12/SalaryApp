@@ -12,7 +12,7 @@ import {
   PanResponder,
   ScrollView,
 } from "react-native";
-import { BlurView } from "expo-blur";
+import GlassSurface, { useLiquidGlass } from "./common/GlassSurface.js";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -43,6 +43,7 @@ export default function SideDrawer({
   // the entering/exiting animations looked wrong and the items stopped
   // receiving taps. The layer stays mounted until the slide-out finishes.
   const [mounted, setMounted] = useState(isOpen);
+  const glass = useLiquidGlass();
   const progress = useRef(new Animated.Value(isOpen ? 1 : 0)).current;
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -185,14 +186,13 @@ export default function SideDrawer({
           { transform: [{ translateX }] },
         ]}
       >
-        <BlurView
+        <GlassSurface
           intensity={95}
-          tint={T.isDark ? "dark" : "light"}
           style={StyleSheet.absoluteFill}
           pointerEvents="none"
         />
 
-        <View style={styles.inner}>
+        <View style={[styles.inner, glass && styles.innerGlass]}>
           <ScrollView
             contentContainerStyle={styles.scroll}
             showsVerticalScrollIndicator={false}
@@ -422,6 +422,10 @@ const styles = themedStyles(() => StyleSheet.create({
     overflow: "hidden",
     borderRightWidth: 1,
     borderRightColor: T.glassBorder,
+  },
+  // Over Liquid Glass only a light wash, so the glass shows through.
+  innerGlass: {
+    backgroundColor: T.isDark ? "rgba(15,20,25,0.35)" : "rgba(241,244,247,0.3)",
   },
   inner: {
     flex: 1,

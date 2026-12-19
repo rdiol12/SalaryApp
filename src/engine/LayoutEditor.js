@@ -6,10 +6,11 @@
  * - Its blocks: reorder, hide, open a block's settings, delete it, add new
  *   blocks from the palette into the page or into a card or row.
  * - Cards inside the built-in screens (sections): reorder and hide.
+ * - Files: share one page or all of them, and open a shared file.
  *
  * Every change is saved at once, and the screen behind the sheet redraws.
  */
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Modal,
   View,
@@ -24,7 +25,17 @@ import Text from "../i18n/Text";
 import Ionicons from "../i18n/Ionicons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { darkTheme as T, themedStyles, flip } from "../constants/theme.js";
-import { getBlockDef, listBlockTypes } from "./registry.js";
+import { getBlockDef, listBlockTypes, isKnownBlockType } from "./registry.js";
+import {
+  buildLayoutFile,
+  buildPageFile,
+  parseLayoutFile,
+  describeLayoutFile,
+  addImportedPages,
+  extraPages,
+  LayoutFileError,
+} from "./share.js";
+import { shareLayoutFile, pickLayoutFileText } from "./layoutFiles.js";
 import { DEFAULT_LAYOUT } from "./layout.js";
 import { allSectionsInOrder } from "./sections.js";
 import { ICONS } from "./fields.js";
@@ -120,6 +131,10 @@ export default function LayoutEditor({
   const [openBlock, setOpenBlock] = useState(null);
   const [paletteFor, setPaletteFor] = useState(null);
   const [nameDraft, setNameDraft] = useState("");
+  // A file being imported (parsed), waiting for the user to choose.
+  const [incoming, setIncoming] = useState(null);
+  const [fileMessage, setFileMessage] = useState(null); // { text, error }
+  const scroller = useRef(null);
 
   useEffect(() => {
     if (visible) setPageId(layout.pages[currentPageId] ? currentPageId : layout.tabs[0]);
@@ -158,6 +173,48 @@ export default function LayoutEditor({
     onChangeLayout(next);
     setPageId(id);
   };
+
+  const shareFile = async (build) => {
+    setFileMessage(null);
+    try {
+      await shareLayoutFile(build());
+    } catch (e) {
+      setFileMessage({ text: e?.message || t("השיתוף נכשל"), error: true });
+    }
+  };
+
+  const openFile = async () => {
+    setFileMessage(null);
+    setIncoming(null);
+    try {
+      const text = await pickLayoutFileText();
+      if (text == null) return;
+      setIncoming(parseLayoutFile(text, isKnownBlockType));
+    } catch (e) {
+      setFileMessage({
+        text: e instanceof LayoutFileError ? e.message : t("הקובץ לא נפתח"),
+        error: true,
+      });
+    }
+    scroller.current?.scrollTo?.({ y: 0, animated: true });
+  };
+
+  const importPages = (pages) => {
+    const { layout: next, pageIds } = addImportedPages(layout, pages);
+    onChangeLayout(next);
+    setIncoming(null);
+    setPageId(pageIds[0]);
+    setFileMessage({ text: pages.length === 1 ? t("המסך נוסף") : t("נוספו {0} מסכים", pages.length) });
+  };
+
+  const replaceAll = () => {
+    onChangeLayout(incoming.layout);
+    setIncoming(null);
+    setPageId(incoming.layout.tabs[0]);
+    setFileMessage({ text: t("המסכים הוחלפו במסכים מהקובץ") });
+  };
+
+  const incomingExtra = incoming?.kind === "layout" ? extraPages(incoming.layout, DEFAULT_LAYOUT) : [];
 
   const applyFields = (blockId, patch) => {
     let next = layout;
@@ -305,9 +362,41 @@ export default function LayoutEditor({
         </View>
 
         <ScrollView
+          ref={scroller}
           contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32 }}
           keyboardShouldPersistTaps="handled"
         >
+          {fileMessage ? (
+            <Text style={[styles.fileMessage, fileMessage.error && { color: T.red }]}>{fileMessage.text}</Text>
+          ) : null}
+          {incoming ? (
+            <View style={[styles.card, styles.importCard]}>
+              <Text style={styles.importTitle}>{t("פתיחת קובץ מסכים")}</Text>
+              <Text style={styles.importText}>{describeLayoutFile(incoming)}</Text>
+              {incoming.kind === "page" ? (
+                <TouchableOpacity style={styles.importBtn} onPress={() => importPages([incoming.page])}>
+                  <Text style={styles.importBtnText}>{t("הוספה כמסך חדש")}</Text>
+                </TouchableOpacity>
+              ) : (
+                <>
+                  {incomingExtra.length ? (
+                    <TouchableOpacity style={styles.importBtn} onPress={() => importPages(incomingExtra)}>
+                      <Text style={styles.importBtnText}>
+                        {incomingExtra.length === 1 ? t("הוספת המסך החדש שבקובץ") : t("הוספת {0} המסכים החדשים שבקובץ", incomingExtra.length)}
+                      </Text>
+                    </TouchableOpacity>
+                  ) : null}
+                  <TouchableOpacity style={[styles.importBtn, styles.importBtnDanger]} onPress={replaceAll}>
+                    <Text style={styles.importBtnText}>{t("החלפת כל המסכים שלי")}</Text>
+                  </TouchableOpacity>
+                </>
+              )}
+              <TouchableOpacity style={styles.importCancel} onPress={() => setIncoming(null)}>
+                <Text style={styles.resetText}>{t("ביטול")}</Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
+
           <Text style={styles.groupTitle}>{t("לשוניות")}</Text>
           <Text style={styles.hint}>{t("הסדר בסרגל התחתון, מימין לשמאל.")}</Text>
           <View style={styles.card}>
@@ -410,6 +499,22 @@ export default function LayoutEditor({
               <Text style={[styles.resetText, { color: T.red }]}>{t("מחיקת המסך הזה")}</Text>
             </TouchableOpacity>
           )}
+          <Text style={styles.groupTitle}>{t("שיתוף בקובץ")}</Text>
+          <Text style={styles.hint}>{t("שולחים קובץ למישהו אחר (או לטלפון חדש), והוא פותח אותו כאן. רק המסכים עוברים, בלי משמרות ובלי שכר.")}</Text>
+          <View style={styles.card}>
+            <EditRow
+              icon="share-outline"
+              label={t("שיתוף המסך \"{0}\"", page?.title || "")}
+              onPress={() => shareFile(() => buildPageFile(layout, pageId))}
+            />
+            <EditRow
+              icon="albums-outline"
+              label={t("שיתוף כל המסכים")}
+              onPress={() => shareFile(() => buildLayoutFile(layout))}
+            />
+            <EditRow icon="folder-open-outline" label={t("פתיחת קובץ מסכים")} onPress={openFile} last />
+          </View>
+
           <TouchableOpacity
             style={styles.resetBtn}
             onPress={() =>
@@ -532,5 +637,13 @@ const styles = themedStyles(() => StyleSheet.create({
   },
   paletteText: { fontSize: 14, fontWeight: "600", color: T.accent },
   resetBtn: { marginTop: 16, alignItems: "center", paddingVertical: 12 },
+  fileMessage: { fontSize: 14, fontWeight: "600", color: T.green || T.accent, textAlign: "right", marginTop: 4 },
+  importCard: { padding: 14, gap: 8, marginTop: 8, borderColor: T.accent, borderWidth: 1 },
+  importTitle: { fontSize: 16, fontWeight: "800", color: T.text, textAlign: "right" },
+  importText: { fontSize: 14, color: T.text, textAlign: "right", lineHeight: 20 },
+  importBtn: { backgroundColor: T.accent, borderRadius: 12, paddingVertical: 12, alignItems: "center" },
+  importBtnDanger: { backgroundColor: T.red },
+  importBtnText: { color: "#fff", fontSize: 15, fontWeight: "700" },
+  importCancel: { alignItems: "center", paddingVertical: 6 },
   resetText: { fontSize: 15, fontWeight: "600", color: T.accent },
 }));

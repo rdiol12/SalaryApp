@@ -386,9 +386,9 @@ export default function AdvancedStats({
             <Text style={styles.sectionTitle}>{t("שעות החודש")}</Text>
           </View>
           <GoalProgressBar
-            current={Number(stats.totalHours)}
+            current={stats.contractHours}
             goal={getStandardMonthlyHours(config)}
-            label={t("שעות שבוצעו מתוך שעות התקן")}
+            label={t("שעות (כולל חופשה ומחלה) מתוך שעות התקן")}
             unit=""
           />
           {stats.monthlyMinimum && (

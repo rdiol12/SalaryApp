@@ -12,7 +12,7 @@ import { getTypeColor } from "../../utils/overtimeUtils.js";
 import { getHourlyRate, isGlobalWorker } from "../../utils/employment.js";
 import {
   shiftNightHours,
-  isWorkShift,
+  countsTowardContract,
   isNightHoursCounted,
   getContractMinimums,
   compareToMinimum,
@@ -180,7 +180,7 @@ function getWeekSummary(selectedDate, shifts, config, calculateEarned) {
       const shift = shifts[key];
       const shiftHours = Number(shift.totalHours || 0);
       totalHours += shiftHours;
-      if (isWorkShift(shift)) workHours += shiftHours;
+      if (countsTowardContract(shift)) workHours += shiftHours;
       nightHours += shiftNightHours(shift);
       totalEarned += calculateEarned(key, shift);
 

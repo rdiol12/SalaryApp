@@ -4,7 +4,8 @@
  *    Israeli labor law. A shift with at least 2 hours in that window is a
  *    night shift (משמרת לילה).
  *  - contract minimums: minimum weekly and monthly hours set on the job,
- *    and how the hours worked compare to them.
+ *    and how the hours worked compare to them. A vacation or sick day
+ *    counts toward them as a work day, with the day's hours.
  */
 import { parseDateLocal, formatDateLocal } from "./shiftFilters.js";
 
@@ -15,7 +16,23 @@ export const NIGHT_SHIFT_MIN_HOURS = 2;
 const WORK_TYPES = ["עבודה", "שבת"];
 const DAY = 24 * 60;
 
+const LEAVE_TYPES = ["חופש", "מחלה"];
+
 export const isWorkShift = (shift) => WORK_TYPES.includes(shift?.type);
+
+/** Vacation or sick day. */
+export const isLeaveShift = (shift) => LEAVE_TYPES.includes(shift?.type);
+
+/**
+ * Whether a shift counts toward the contract hours (minimums, standard
+ * hours): work and Shabbat shifts, and vacation and sick days, which count
+ * as a work day.
+ */
+export const countsTowardContract = (shift) => isWorkShift(shift) || isLeaveShift(shift);
+
+/** Hours a shift adds toward the contract hours (0 for other types). */
+export const contractHoursOf = (shift) =>
+  countsTowardContract(shift) ? Number(shift.totalHours || 0) : 0;
 
 const toMinutes = (str) => {
   if (!str || typeof str !== "string") return null;
@@ -80,6 +97,10 @@ export const sumWorkHours = (shifts) =>
     .filter(isWorkShift)
     .reduce((sum, s) => sum + Number(s.totalHours || 0), 0);
 
+/** Hours toward the contract: work hours plus vacation and sick days. */
+export const sumContractHours = (shifts) =>
+  (shifts || []).reduce((sum, s) => sum + contractHoursOf(s), 0);
+
 /** Compare hours to a minimum. Returns null when no minimum is set. */
 export const compareToMinimum = (hours, minimum) => {
   if (!minimum) return null;
@@ -88,14 +109,14 @@ export const compareToMinimum = (hours, minimum) => {
 };
 
 /**
- * Group shifts by week (Sunday to Saturday) and compare each week's hours
- * to the weekly minimum.
+ * Group shifts by week (Sunday to Saturday) and compare each week's contract
+ * hours (work, vacation and sick days) to the weekly minimum.
  * @param shifts array of shifts with a `date` ("YYYY-MM-DD")
  */
 export const weeklyHours = (shifts, weeklyMinimum = null) => {
   const weeks = {};
   (shifts || []).forEach((s) => {
-    if (!s?.date || !isWorkShift(s)) return;
+    if (!s?.date || !countsTowardContract(s)) return;
     const d = parseDateLocal(s.date);
     const start = new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay());
     const key = formatDateLocal(start);

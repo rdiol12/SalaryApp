@@ -65,8 +65,21 @@ const dataKeyOf = (engine) => {
 
 export const SCRIPT_BACKUP_KEY = "script_backup";
 
+/**
+ * Runs a script with what it may see. Inside a mini app it also gets the
+ * app's shared store (api.store), which is saved here when it changed.
+ */
 export async function runScriptWith(host, engine, blockId, code, extra) {
-  return host.run(code, { data: { ...scriptDataOf(engine), ...extra }, storage: host.getStorage(blockId) });
+  const mini = engine.miniApp || null;
+  const answer = await host.run(code, {
+    data: { ...scriptDataOf(engine), ...extra },
+    storage: host.getStorage(blockId),
+    appStore: mini ? mini.getStore() : null,
+    modules: mini ? mini.modules : undefined,
+    lang: extra?.lang,
+  });
+  if (mini && answer?.ok && answer.appStore) mini.saveStore(answer.appStore);
+  return answer;
 }
 
 function ErrorText({ error, line }) {
@@ -129,8 +142,9 @@ function ScriptBlock(props) {
   return <RunnableScript {...props} />;
 }
 
-function RunnableScript({ block, engine, code = "", mode = "show", buttonLabel = "הרץ" }) {
+function RunnableScript({ block, engine, code = "", mode = "show", buttonLabel = "הרץ", lang }) {
   const host = useScriptHost();
+  const langArg = lang && lang !== "js" ? { lang } : undefined;
   const [state, setState] = useState({ running: false, result: null, error: null });
   const dataKey = dataKeyOf(engine);
 
@@ -148,7 +162,7 @@ function RunnableScript({ block, engine, code = "", mode = "show", buttonLabel =
     if (mode !== "show" || !host || !code.trim()) return undefined;
     let live = true;
     setState((s) => ({ ...s, running: true }));
-    runScriptWith(host, engine, block.id, code).then((answer) => {
+    runScriptWith(host, engine, block.id, code, langArg).then((answer) => {
       if (!live) return;
       if (answer.ok) host.saveStorage(block.id, answer.storage);
       show(answer);
@@ -156,7 +170,7 @@ function RunnableScript({ block, engine, code = "", mode = "show", buttonLabel =
     return () => {
       live = false;
     };
-  }, [mode, code, dataKey, host]);
+  }, [mode, code, dataKey, host, lang]);
 
   // A run waiting for the user to confirm: { answer, specs, review }.
   const [pending, setPending] = useState(null);
@@ -190,7 +204,7 @@ function RunnableScript({ block, engine, code = "", mode = "show", buttonLabel =
     if (!host || state.running) return;
     setPending(null);
     setState((s) => ({ ...s, running: true, error: null }));
-    const answer = await runScriptWith(host, engine, block.id, code);
+    const answer = await runScriptWith(host, engine, block.id, code, langArg);
     if (!answer.ok) return show(answer);
     const specs = scriptActionsToRun(answer.actions);
     const review = reviewScriptActions(specs, engine.app.shifts || {});
@@ -319,6 +333,17 @@ registerBlock("script", {
       showIf: (p) => p.mode === "event",
     },
     { key: "buttonLabel", label: "טקסט הכפתור", type: "text", showIf: (p) => p.mode !== "event" && p.mode !== "show" },
+    {
+      key: "lang",
+      label: "שפה",
+      type: "select",
+      options: [
+        { value: "js", label: "JavaScript" },
+        { value: "ts", label: "TypeScript" },
+        { value: "python", label: "Python" },
+        { value: "lua", label: "Lua" },
+      ],
+    },
     { key: "code", label: "קוד", type: "code" },
   ],
   create: () => ({

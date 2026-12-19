@@ -1,0 +1,879 @@
+/**
+ * "My apps" (side menu): the mini apps users build with the engine.
+ *
+ * List: open an app, make a new one, or load app files (from Files, or
+ *   shared by someone).
+ * One app: name, emoji and color; its design (colors, light/dark, font,
+ *   text size, corners) and behavior; its screens (the layout editor);
+ *   its code modules, each checked for syntax; its data; sharing; and
+ *   "Add to home screen" with the app's own icon, the emoji, or a photo.
+ *
+ * Changes are kept in a draft until Save. Save stores the app (also as
+ * files on the phone) and offers to add its home screen icon.
+ */
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Modal, View, ScrollView, TouchableOpacity, TextInput, Switch, Alert, StyleSheet, Platform, Image } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, { Rect, Text as SvgText, Defs, LinearGradient, Stop } from "react-native-svg";
+import * as ImagePicker from "expo-image-picker";
+import Text from "../i18n/Text";
+import Ionicons from "../i18n/Ionicons";
+import { darkTheme as T, themedStyles, flip } from "../constants/theme.js";
+import { t } from "../i18n";
+import { isKnownBlockType } from "./registry.js";
+import {
+  createMiniApp,
+  MINI_APP_COLORS,
+  MINI_APP_EMOJIS,
+  CODE_LANGS,
+  langLabel,
+  cleanModuleName,
+  setModule,
+  removeModule,
+  EXAMPLE_MODULES,
+  parseMiniAppFile,
+  MiniAppFileError,
+  langFromFileName,
+  miniAppLink,
+} from "./miniApps.js";
+import { FONTS, THEME_COLORS, cleanTheme, themeOverrideOf } from "./miniAppTheme.js";
+import { shareMiniAppFile, pickTextFiles, MINI_APPS_DIR } from "./miniAppFiles.js";
+import {
+  addToHomeScreen,
+  homeScreenMethod,
+  originalIconBase64,
+  shareLinkForShortcuts,
+  openShortcutsApp,
+  PROFILE_STEPS,
+  SHORTCUTS_STEPS,
+} from "./homeScreen.js";
+import { plainIconBase64 } from "./iconPng.js";
+import CodeEditor from "./editor/CodeEditor.js";
+import { useScriptHost } from "./scripts/ScriptHost.js";
+
+// ---------- small pieces ----------
+
+const AppTile = ({ app, size = 44 }) => (
+  <View
+    style={{
+      width: size,
+      height: size,
+      borderRadius: size * 0.24,
+      backgroundColor: app.color || T.accent,
+      alignItems: "center",
+      justifyContent: "center",
+    }}
+  >
+    <Text style={{ fontSize: size * 0.55 }}>{app.emoji || "📱"}</Text>
+  </View>
+);
+
+const Chips = ({ items, selected, onSelect }) => (
+  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+    {items.map((it) => {
+      const on = it.key === selected;
+      return (
+        <TouchableOpacity key={String(it.key)} onPress={() => onSelect(it.key)} style={[styles.chip, on && styles.chipOn]}>
+          <Text style={[styles.chipText, on && styles.chipTextOn, it.fontFamily ? { fontFamily: it.fontFamily } : null]}>{it.label}</Text>
+        </TouchableOpacity>
+      );
+    })}
+  </ScrollView>
+);
+
+const ColorDots = ({ colors, selected, onSelect, allowNone }) => (
+  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+    {allowNone ? (
+      <TouchableOpacity onPress={() => onSelect("")} style={[styles.dot, styles.dotNone, !selected && styles.dotOn]}>
+        <Ionicons name="ban-outline" size={16} color={T.textSecondary} />
+      </TouchableOpacity>
+    ) : null}
+    {colors.map((c) => (
+      <TouchableOpacity
+        key={c}
+        onPress={() => onSelect(c)}
+        style={[styles.dot, { backgroundColor: c }, selected === c && styles.dotOn]}
+        accessibilityLabel={c}
+      />
+    ))}
+  </ScrollView>
+);
+
+const Row = ({ icon, label, onPress, color, last, right }) => (
+  <TouchableOpacity style={[styles.row, !last && styles.rowBorder]} onPress={onPress} disabled={!onPress}>
+    {icon ? <Ionicons name={icon} size={20} color={color || T.accent} /> : null}
+    <Text style={[styles.rowLabel, color ? { color } : null]} numberOfLines={1}>
+      {label}
+    </Text>
+    {right || (onPress ? <Ionicons name="chevron-back" size={16} color={T.textSecondary} /> : null)}
+  </TouchableOpacity>
+);
+
+const Field = ({ label, children, hint }) => (
+  <View style={{ gap: 6 }}>
+    <Text style={styles.fieldLabel}>{label}</Text>
+    {children}
+    {hint ? <Text style={styles.hint}>{hint}</Text> : null}
+  </View>
+);
+
+/**
+ * Draws the emoji icon off screen and gives it back as a PNG (base64).
+ * Falls back to the plain icon where the phone can't draw it.
+ */
+const IconMaker = React.forwardRef(function IconMaker({ app }, ref) {
+  const svg = useRef(null);
+  React.useImperativeHandle(ref, () => ({
+    capture: () =>
+      new Promise((resolve) => {
+        const fallback = () => resolve(plainIconBase64(app.color));
+        if (!svg.current?.toDataURL || Platform.OS === "web") return fallback();
+        const timer = setTimeout(fallback, 1500);
+        try {
+          svg.current.toDataURL(
+            (b64) => {
+              clearTimeout(timer);
+              resolve(b64 || plainIconBase64(app.color));
+            },
+            { width: 180, height: 180 },
+          );
+        } catch {
+          clearTimeout(timer);
+          fallback();
+        }
+      }),
+  }));
+  return (
+    <View pointerEvents="none" style={{ position: "absolute", left: -1000, top: 0, width: 180, height: 180, opacity: 0 }}>
+      <Svg ref={svg} width={180} height={180} viewBox="0 0 180 180">
+        <Defs>
+          <LinearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+            <Stop offset="0" stopColor={app.color || "#3E8ED0"} stopOpacity="1" />
+            <Stop offset="1" stopColor={app.color || "#3E8ED0"} stopOpacity="0.8" />
+          </LinearGradient>
+        </Defs>
+        <Rect x="0" y="0" width="180" height="180" fill="url(#g)" />
+        <SvgText x="90" y="118" fontSize="96" textAnchor="middle">
+          {app.emoji || "📱"}
+        </SvgText>
+      </Svg>
+    </View>
+  );
+});
+
+// ---------- the home screen sheet ----------
+
+function HomeScreenSheet({ app, visible, onClose, onAdded }) {
+  const insets = useSafeAreaInsets();
+  const [iconKind, setIconKind] = useState("emoji"); // emoji | original | photo
+  const [photo, setPhoto] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(null); // method used
+  const maker = useRef(null);
+  const method = homeScreenMethod();
+
+  useEffect(() => {
+    if (visible) {
+      setDone(null);
+      setBusy(false);
+    }
+  }, [visible]);
+
+  const pickPhoto = async () => {
+    const r = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.6,
+      base64: true,
+    });
+    if (!r.canceled && r.assets?.[0]?.base64) {
+      setPhoto(r.assets[0]);
+      setIconKind("photo");
+    }
+  };
+
+  const iconBase64 = async () => {
+    if (iconKind === "original") return originalIconBase64();
+    if (iconKind === "photo" && photo?.base64) return photo.base64;
+    return maker.current ? maker.current.capture() : plainIconBase64(app.color);
+  };
+
+  const add = async () => {
+    setBusy(true);
+    try {
+      const r = await addToHomeScreen(app, await iconBase64());
+      setDone(r.method);
+      if (r.ok) onAdded?.();
+      else if (r.method === "pin") Alert.alert("", t("מסך הבית של הטלפון לא מאפשר להוסיף אייקונים. אפשר להשתמש בקיצור דרך במקום."));
+    } catch (e) {
+      Alert.alert(t("שגיאה"), String(e?.message || e));
+    }
+    setBusy(false);
+  };
+
+  const iconChoices = [
+    { key: "emoji", label: t("האימוג'י והצבע") },
+    { key: "original", label: t("האייקון של SalaryApp") },
+    { key: "photo", label: photo ? t("התמונה שבחרתם") : t("תמונה מהגלריה…") },
+  ];
+
+  return (
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+      <View style={[styles.sheet, { paddingBottom: insets.bottom }]}>
+        <View style={styles.header}>
+          <TouchableOpacity onPress={onClose} hitSlop={10}>
+            <Text style={styles.done}>{t("סגירה")}</Text>
+          </TouchableOpacity>
+          <Text style={styles.title}>{t("אייקון למסך הבית")}</Text>
+          <View style={{ width: 50 }} />
+        </View>
+        <ScrollView contentContainerStyle={styles.body}>
+          <View style={[styles.card, { padding: 16, alignItems: "center", gap: 10 }]}>
+            {iconKind === "photo" && photo?.uri ? (
+              <View style={{ width: 72, height: 72, borderRadius: 17, overflow: "hidden" }}>
+                <ImageView uri={photo.uri} />
+              </View>
+            ) : iconKind === "original" ? (
+              <View style={{ width: 72, height: 72, borderRadius: 17, overflow: "hidden" }}>
+                <ImageView uri={`data:image/png;base64,${originalIconBase64()}`} />
+              </View>
+            ) : (
+              <AppTile app={app} size={72} />
+            )}
+            <Text style={{ color: T.text, fontSize: 14 }}>{app.name}</Text>
+          </View>
+          <Field label={t("איזה אייקון")}>
+            <Chips items={iconChoices} selected={iconKind} onSelect={(k) => (k === "photo" ? pickPhoto() : setIconKind(k))} />
+          </Field>
+
+          {method === "needsBuild" ? (
+            <Text style={styles.warn}>
+              {t("הגרסה המותקנת עוד לא יודעת להוסיף אייקונים. אחרי העדכון הבא של האפליקציה זה יעבוד. בינתיים אפשר להוסיף קיצור דרך עם הקישור:")}
+            </Text>
+          ) : null}
+
+          {method !== "needsBuild" ? (
+            <TouchableOpacity style={[styles.bigBtn, busy && { opacity: 0.6 }]} onPress={add} disabled={busy}>
+              <Ionicons name="add-circle" size={20} color="#fff" />
+              <Text style={styles.bigBtnText}>
+                {method === "pin" ? t("הוספה למסך הבית") : method === "profile" ? t("יצירת קובץ האייקון") : t("הורדת קובץ האייקון")}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+
+          {method === "profile" || method === "download" ? (
+            <View style={[styles.card, { padding: 14, gap: 8 }]}>
+              <Text style={styles.cardTitle}>{t("באייפון: התקנת האייקון")}</Text>
+              {PROFILE_STEPS.map((s, i) => (
+                <Text key={i} style={styles.step}>{`${i + 1}. ${t(s)}`}</Text>
+              ))}
+            </View>
+          ) : null}
+          {done === "pin" ? <Text style={styles.ok}>{t("אשרו את ההוספה בחלון של הטלפון. האייקון יופיע במסך הבית.")}</Text> : null}
+
+          {Platform.OS !== "android" || method === "needsBuild" ? (
+            <View style={[styles.card, { padding: 14, gap: 8 }]}>
+              <Text style={styles.cardTitle}>{t("דרך נוספת: אפליקציית קיצורים")}</Text>
+              {SHORTCUTS_STEPS.map((s, i) => (
+                <Text key={i} style={styles.step}>{`${i + 1}. ${t(s)}`}</Text>
+              ))}
+              <Text style={[styles.step, styles.mono]} selectable>{miniAppLink(app.id)}</Text>
+              <View style={flip({ flexDirection: "row-reverse", gap: 16 })}>
+                <TouchableOpacity onPress={() => shareLinkForShortcuts(app)}>
+                  <Text style={styles.link}>{t("העתקת הקישור")}</Text>
+                </TouchableOpacity>
+                {Platform.OS === "ios" ? (
+                  <TouchableOpacity onPress={openShortcutsApp}>
+                    <Text style={styles.link}>{t("פתיחת קיצורים")}</Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+            </View>
+          ) : null}
+        </ScrollView>
+        <IconMaker ref={maker} app={app} />
+      </View>
+    </Modal>
+  );
+}
+
+const ImageView = ({ uri }) => <Image source={{ uri }} style={{ width: "100%", height: "100%" }} />;
+
+// ---------- a code module ----------
+
+function ModuleEditor({ app, mod, onSave, onDelete, onClose }) {
+  const host = useScriptHost();
+  const [name, setName] = useState(mod.name);
+  const [lang, setLang] = useState(mod.lang || "js");
+  const [code, setCode] = useState(mod.code || "");
+  const [status, setStatus] = useState(null); // { ok } | { error, line }
+
+  const others = (app.modules || []).filter((m) => m.name !== mod.name);
+  const check = (text = code, l = lang) =>
+    host
+      ? host.run("", { check: true, modules: [...others, { name: cleanModuleName(name) || "module", lang: l, code: text }] })
+      : Promise.resolve({ ok: true });
+
+  // Checks the syntax a moment after each change.
+  useEffect(() => {
+    let live = true;
+    const timer = setTimeout(() => {
+      check().then((r) => {
+        if (live) setStatus(r.ok ? { ok: true } : { error: r.error, line: r.line, module: r.module });
+      });
+    }, 500);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [code, lang]);
+
+  const save = async () => {
+    const clean = cleanModuleName(name);
+    if (!clean) return Alert.alert("", t("צריך שם למודול"));
+    if (others.some((m) => m.name === clean)) return Alert.alert("", t("כבר יש מודול בשם הזה"));
+    const r = await check();
+    const doSave = () => onSave({ name: clean, lang, code }, mod.name);
+    if (!r.ok) {
+      Alert.alert(t("יש שגיאת תחביר"), r.line ? t("שורה {0}: {1}", r.line, r.error) : r.error, [
+        { text: t("תיקון"), style: "cancel" },
+        { text: t("שמירה בכל זאת"), onPress: doSave },
+      ]);
+      return;
+    }
+    doSave();
+  };
+
+  return (
+    <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+      <View style={flip({ flexDirection: "row-reverse", justifyContent: "space-between", alignItems: "center" })}>
+        <TouchableOpacity onPress={onClose} hitSlop={10}>
+          <Text style={styles.link}>{t("חזרה")}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity onPress={save} style={styles.saveBtn}>
+          <Text style={styles.saveText}>{t("שמירת המודול")}</Text>
+        </TouchableOpacity>
+      </View>
+      <Field label={t("שם המודול")} hint={t("בסקריפטים: api.require(\"{0}\")", cleanModuleName(name) || "name")}>
+        <TextInput style={[styles.input, styles.ltrInput]} value={name} onChangeText={setName} autoCapitalize="none" autoCorrect={false} />
+      </Field>
+      <Field label={t("שפה")}>
+        <Chips
+          items={CODE_LANGS.map((l) => ({ key: l.id, label: l.label }))}
+          selected={lang}
+          onSelect={(l) => {
+            setLang(l);
+            if (!code.trim()) setCode(EXAMPLE_MODULES[l].replace(/\{name\}/g, cleanModuleName(name) || "name"));
+          }}
+        />
+      </Field>
+      <View style={[styles.status, status?.error ? styles.statusBad : styles.statusOk]}>
+        <Ionicons name={status?.error ? "alert-circle" : "checkmark-circle"} size={18} color={status?.error ? T.red : T.green} />
+        <Text style={[styles.statusText, { color: status?.error ? T.red : T.green }]} selectable>
+          {status === null
+            ? t("בודק תחביר…")
+            : status.error
+              ? status.line
+                ? t("שגיאת תחביר בשורה {0}: {1}", status.line, status.error)
+                : t("שגיאה: {0}", status.error)
+              : t("התחביר תקין ✓")}
+        </Text>
+      </View>
+      <CodeEditor
+        value={code}
+        lang={lang}
+        onCommit={setCode}
+        onCheck={host ? (text) => check(text) : null}
+        inputStyle={styles.input}
+        previewStyle={styles.hint}
+      />
+      {onDelete ? (
+        <TouchableOpacity
+          onPress={() =>
+            Alert.alert(t("מחיקת המודול"), t("למחוק את {0}?", mod.name), [
+              { text: t("ביטול"), style: "cancel" },
+              { text: t("מחיקה"), style: "destructive", onPress: onDelete },
+            ])
+          }
+          style={{ alignSelf: "center", padding: 12 }}
+        >
+          <Text style={{ color: T.red, fontWeight: "700" }}>{t("מחיקת המודול")}</Text>
+        </TouchableOpacity>
+      ) : null}
+    </ScrollView>
+  );
+}
+
+// ---------- one app ----------
+
+function AppDetail({ draft, setDraft, dirty, onSave, onDelete, onOpen, onEditScreens, onHomeScreen, store, onClearStore, onBack }) {
+  const [moduleOpen, setModuleOpen] = useState(null); // module being edited, or {new:true}
+  const theme = cleanTheme(draft.theme);
+  const behavior = draft.behavior || {};
+  const setTheme = (patch) => setDraft({ ...draft, theme: { ...theme, ...patch } });
+  const setBehavior = (patch) => setDraft({ ...draft, behavior: { ...behavior, ...patch } });
+  const preview = themeOverrideOf(theme, draft.id)?.colors || {};
+  const pages = draft.layout?.tabs || [];
+
+  if (moduleOpen) {
+    const isNew = !!moduleOpen.isNew;
+    return (
+      <ModuleEditor
+        app={draft}
+        mod={moduleOpen}
+        onClose={() => setModuleOpen(null)}
+        onDelete={isNew ? null : () => {
+          setDraft(removeModule(draft, moduleOpen.name));
+          setModuleOpen(null);
+        }}
+        onSave={(mod, oldName) => {
+          const base = oldName && oldName !== mod.name ? removeModule(draft, oldName) : draft;
+          setDraft(setModule(base, mod));
+          setModuleOpen(null);
+        }}
+      />
+    );
+  }
+
+  const newModuleName = () => {
+    let n = 1;
+    while ((draft.modules || []).some((m) => m.name === `module${n}`)) n += 1;
+    return `module${n}`;
+  };
+
+  return (
+    <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+      <View style={flip({ flexDirection: "row-reverse", justifyContent: "space-between", alignItems: "center" })}>
+        <TouchableOpacity onPress={onBack} hitSlop={10}>
+          <Text style={styles.link}>{t("כל האפליקציות")}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity onPress={onSave} style={[styles.saveBtn, !dirty && { opacity: 0.5 }]}>
+          <Text style={styles.saveText}>{t("שמירה")}</Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={[styles.card, { padding: 14, gap: 12 }]}>
+        <View style={flip({ flexDirection: "row-reverse", alignItems: "center", gap: 12 })}>
+          <AppTile app={draft} size={56} />
+          <TextInput
+            style={[styles.input, { flex: 1, fontSize: 18, fontWeight: "700" }]}
+            value={draft.name}
+            onChangeText={(name) => setDraft({ ...draft, name: name.slice(0, 40) })}
+            placeholder={t("שם האפליקציה")}
+            placeholderTextColor={T.textPlaceholder}
+          />
+        </View>
+        <Chips items={MINI_APP_EMOJIS.map((e) => ({ key: e, label: e }))} selected={draft.emoji} onSelect={(emoji) => setDraft({ ...draft, emoji })} />
+        <ColorDots colors={MINI_APP_COLORS} selected={draft.color} onSelect={(color) => setDraft({ ...draft, color })} />
+        <View style={flip({ flexDirection: "row-reverse", gap: 10 })}>
+          <TouchableOpacity style={[styles.smallBtn, { flex: 1 }]} onPress={onOpen}>
+            <Ionicons name="play" size={16} color="#fff" />
+            <Text style={styles.smallBtnText}>{t("פתיחה")}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={[styles.smallBtn, styles.smallBtnAlt, { flex: 1 }]} onPress={onHomeScreen}>
+            <Ionicons name="phone-portrait-outline" size={16} color={T.accent} />
+            <Text style={[styles.smallBtnText, { color: T.accent }]}>{t("למסך הבית")}</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      <Text style={styles.groupTitle}>{t("מסכים")}</Text>
+      <View style={styles.card}>
+        <Row icon="color-wand-outline" label={t("עריכת המסכים ({0})", pages.length)} onPress={onEditScreens} last />
+      </View>
+
+      <Text style={styles.groupTitle}>{t("עיצוב")}</Text>
+      <View style={[styles.card, { padding: 14, gap: 14 }]}>
+        <View style={[styles.preview, { backgroundColor: preview.bg || T.bg, borderRadius: (preview.radiusMd ?? T.radiusMd) + 4 }]}>
+          <View style={{ backgroundColor: preview.cardBg || T.cardBg, borderRadius: preview.radiusMd ?? T.radiusMd, padding: 12, gap: 6 }}>
+            <Text style={{ color: preview.text || T.text, fontWeight: "700", fontSize: 15 * theme.textScale, fontFamily: fontOf(theme.font) }}>
+              {t("כך ייראה כרטיס")}
+            </Text>
+            <Text style={{ color: preview.textSecondary || T.textSecondary, fontSize: 13 * theme.textScale, fontFamily: fontOf(theme.font) }}>
+              {t("טקסט משני, מספרים ₪1,234")}
+            </Text>
+            <View style={{ alignSelf: "flex-start", backgroundColor: preview.accent || T.accent, borderRadius: preview.radiusSm ?? T.radiusSm, paddingHorizontal: 12, paddingVertical: 6 }}>
+              <Text style={{ color: preview.onAccent || "#fff", fontWeight: "700", fontSize: 13 * theme.textScale, fontFamily: fontOf(theme.font) }}>{t("כפתור")}</Text>
+            </View>
+          </View>
+        </View>
+        <Field label={t("מצב תצוגה")}>
+          <Chips
+            items={[
+              { key: "app", label: t("כמו האפליקציה") },
+              { key: "light", label: t("בהיר") },
+              { key: "dark", label: t("כהה") },
+            ]}
+            selected={theme.mode}
+            onSelect={(mode) => setTheme({ mode })}
+          />
+        </Field>
+        <Field label={t("צבע ראשי")}>
+          <ColorDots colors={THEME_COLORS} selected={theme.accent} onSelect={(accent) => setTheme({ accent })} allowNone />
+        </Field>
+        <Field label={t("רקע")}>
+          <ColorDots colors={THEME_COLORS} selected={theme.bg} onSelect={(bg) => setTheme({ bg })} allowNone />
+        </Field>
+        <Field label={t("כרטיסים")}>
+          <ColorDots colors={THEME_COLORS} selected={theme.card} onSelect={(card) => setTheme({ card })} allowNone />
+        </Field>
+        <Field label={t("טקסט")}>
+          <ColorDots colors={THEME_COLORS} selected={theme.text} onSelect={(text) => setTheme({ text })} allowNone />
+        </Field>
+        <Field label={t("גופן")}>
+          <Chips items={FONTS.map((f) => ({ key: f.id, label: t(f.label), fontFamily: fontOf(f.id) }))} selected={theme.font} onSelect={(font) => setTheme({ font })} />
+        </Field>
+        <Field label={t("גודל טקסט")}>
+          <Chips
+            items={[
+              { key: 0.9, label: t("קטן") },
+              { key: 1, label: t("רגיל") },
+              { key: 1.15, label: t("גדול") },
+              { key: 1.3, label: t("ענק") },
+            ]}
+            selected={theme.textScale}
+            onSelect={(textScale) => setTheme({ textScale })}
+          />
+        </Field>
+        <Field label={t("פינות")}>
+          <Chips
+            items={[
+              { key: "sharp", label: t("חדות") },
+              { key: "normal", label: t("רגילות") },
+              { key: "round", label: t("עגולות") },
+            ]}
+            selected={theme.corners}
+            onSelect={(corners) => setTheme({ corners })}
+          />
+        </Field>
+      </View>
+
+      <Text style={styles.groupTitle}>{t("התנהגות")}</Text>
+      <View style={styles.card}>
+        <Row
+          label={t("שורת כותרת")}
+          right={<Switch value={behavior.header !== false} onValueChange={(v) => setBehavior({ header: v })} trackColor={{ true: T.accent }} />}
+        />
+        <Row
+          label={t("סרגל לשוניות (כשיש כמה מסכים)")}
+          right={<Switch value={behavior.tabBar !== "hidden"} onValueChange={(v) => setBehavior({ tabBar: v ? "auto" : "hidden" })} trackColor={{ true: T.accent }} />}
+        />
+        <View style={{ padding: 12, gap: 6 }}>
+          <Text style={styles.fieldLabel}>{t("נפתחת במסך")}</Text>
+          <Chips
+            items={pages.map((id) => ({ key: id, label: draft.layout.pages[id]?.tabLabel || draft.layout.pages[id]?.title || id }))}
+            selected={behavior.startPage && pages.includes(behavior.startPage) ? behavior.startPage : pages[0]}
+            onSelect={(startPage) => setBehavior({ startPage })}
+          />
+        </View>
+      </View>
+
+      <Text style={styles.groupTitle}>{t("מודולי קוד")}</Text>
+      <Text style={styles.hint}>{t("קבצי קוד משותפים לכל הסקריפטים של האפליקציה. התחביר נבדק בכל שינוי.")}</Text>
+      <View style={styles.card}>
+        {(draft.modules || []).map((m) => (
+          <Row
+            key={m.name}
+            icon="document-text-outline"
+            label={`${m.name} · ${langLabel(m.lang)}`}
+            onPress={() => setModuleOpen(m)}
+          />
+        ))}
+        <Row
+          icon="add-circle"
+          label={t("מודול חדש")}
+          onPress={() => {
+            const name = newModuleName();
+            setModuleOpen({ isNew: true, name, lang: "js", code: EXAMPLE_MODULES.js.replace(/\{name\}/g, name) });
+          }}
+          last
+        />
+      </View>
+
+      <Text style={styles.groupTitle}>{t("נתונים")}</Text>
+      <View style={styles.card}>
+        <Row
+          icon="server-outline"
+          label={t("{0} ערכים שמורים (api.store)", Object.keys(store || {}).length)}
+          right={
+            Object.keys(store || {}).length ? (
+              <TouchableOpacity
+                onPress={() =>
+                  Alert.alert(t("מחיקת הנתונים"), t("למחוק את כל מה שהאפליקציה שמרה? המשמרות לא ייפגעו."), [
+                    { text: t("ביטול"), style: "cancel" },
+                    { text: t("מחיקה"), style: "destructive", onPress: onClearStore },
+                  ])
+                }
+              >
+                <Text style={{ color: T.red, fontWeight: "700" }}>{t("מחיקה")}</Text>
+              </TouchableOpacity>
+            ) : (
+              <View />
+            )
+          }
+          last
+        />
+      </View>
+
+      <Text style={styles.groupTitle}>{t("קבצים")}</Text>
+      <View style={styles.card}>
+        <Row icon="share-outline" label={t("שיתוף האפליקציה בקובץ")} onPress={() => shareMiniAppFile(draft).catch((e) => Alert.alert(t("שגיאה"), String(e?.message || e)))} />
+        <Row
+          icon="trash-outline"
+          color={T.red}
+          label={t("מחיקת האפליקציה")}
+          onPress={() =>
+            Alert.alert(t("מחיקת האפליקציה"), t("למחוק את {0} ואת הנתונים שלה? אייקון שהוספתם למסך הבית יפסיק לעבוד.", draft.name), [
+              { text: t("ביטול"), style: "cancel" },
+              { text: t("מחיקה"), style: "destructive", onPress: onDelete },
+            ])
+          }
+          last
+        />
+      </View>
+    </ScrollView>
+  );
+}
+
+const fontOf = (id) => {
+  const f = FONTS.find((x) => x.id === id);
+  if (!f) return undefined;
+  return (Platform.OS === "android" ? f.android : Platform.OS === "ios" ? f.ios : null) || undefined;
+};
+
+// ---------- the sheet ----------
+
+export default function MiniAppsManager({
+  visible,
+  onClose,
+  apps,
+  stores,
+  initialAppId,
+  onSaveApp,
+  onDeleteApp,
+  onClearStore,
+  onOpenApp,
+  onEditScreens,
+  onAddApps,
+}) {
+  const insets = useSafeAreaInsets();
+  const [draft, setDraft] = useState(null);
+  const [homeFor, setHomeFor] = useState(null);
+  const [message, setMessage] = useState(null);
+  const saved = useMemo(() => (draft ? apps.find((a) => a.id === draft.id) : null), [apps, draft?.id]);
+  const dirty = !!draft && JSON.stringify(draft) !== JSON.stringify(saved || null);
+
+  useEffect(() => {
+    if (!visible) return;
+    setMessage(null);
+    const a = initialAppId ? apps.find((x) => x.id === initialAppId) : null;
+    setDraft(a ? JSON.parse(JSON.stringify(a)) : null);
+  }, [visible, initialAppId]);
+  // The screens were edited elsewhere (layout editor): keep the draft's other edits.
+  useEffect(() => {
+    if (draft && saved && JSON.stringify(saved.layout) !== JSON.stringify(draft.layout)) {
+      setDraft((d) => ({ ...d, layout: saved.layout, tabsShown: saved.tabsShown }));
+    }
+  }, [saved?.layout, saved?.tabsShown]);
+
+  const save = (andThen) => {
+    if (!draft) return;
+    const app = { ...draft, name: draft.name.trim() || t("אפליקציה חדשה"), savedAt: Date.now() };
+    onSaveApp(app);
+    setDraft(app);
+    if (andThen) return andThen(app);
+    if (!app.homeIconAdded) {
+      Alert.alert(t("נשמר"), t("להוסיף את {0} למסך הבית של הטלפון?", app.name), [
+        { text: t("לא עכשיו"), style: "cancel" },
+        { text: t("הוספה למסך הבית"), onPress: () => setHomeFor(app) },
+      ]);
+    } else {
+      setMessage(t("נשמר"));
+    }
+  };
+
+  const leave = (next) => {
+    if (!dirty) return next();
+    Alert.alert(t("יש שינויים שלא נשמרו"), "", [
+      { text: t("ביטול"), style: "cancel" },
+      { text: t("בלי לשמור"), style: "destructive", onPress: next },
+      { text: t("שמירה"), onPress: () => save(() => next()) },
+    ]);
+  };
+
+  const newApp = () => {
+    const app = createMiniApp({ name: t("אפליקציה חדשה"), emoji: MINI_APP_EMOJIS[(apps.length + 1) % MINI_APP_EMOJIS.length], color: MINI_APP_COLORS[apps.length % MINI_APP_COLORS.length] });
+    app.layout.pages.home.title = t(app.layout.pages.home.title);
+    app.layout.pages.home.tabLabel = t(app.layout.pages.home.tabLabel);
+    app.layout.pages.home.root.children[0].props.text = t(app.layout.pages.home.root.children[0].props.text);
+    onSaveApp(app);
+    setDraft(app);
+  };
+
+  // Loads app files (shared .salaryapp.json) and code files (.js .ts .py .lua).
+  const openFiles = async () => {
+    setMessage(null);
+    let files;
+    try {
+      files = await pickTextFiles();
+    } catch (e) {
+      setMessage({ error: true, text: String(e?.message || e) });
+      return;
+    }
+    if (!files.length) return;
+    const added = [];
+    const problems = [];
+    let target = draft;
+    let modulesAdded = 0;
+    for (const f of files) {
+      const lang = langFromFileName(f.name);
+      if (lang) {
+        if (!target) {
+          problems.push(t("{0}: קובץ קוד נטען לתוך אפליקציה. פתחו קודם אפליקציה.", f.name));
+          continue;
+        }
+        target = setModule(target, { name: cleanModuleName(f.name), lang, code: f.text });
+        modulesAdded += 1;
+        continue;
+      }
+      try {
+        const { app } = parseMiniAppFile(f.text, isKnownBlockType, Date.now() + added.length);
+        added.push(app);
+      } catch (e) {
+        problems.push(`${f.name}: ${e instanceof MiniAppFileError ? t(e.message) : t("הקובץ לא נקרא")}`);
+      }
+    }
+    if (added.length) onAddApps(added);
+    if (modulesAdded && target) setDraft(target);
+    const parts = [];
+    if (added.length) parts.push(added.length === 1 ? t("נטענה האפליקציה {0}", added[0].name) : t("נטענו {0} אפליקציות", added.length));
+    if (modulesAdded) parts.push(t("נוספו {0} מודולי קוד (שמרו כדי לשמור אותם)", modulesAdded));
+    setMessage({ error: !!problems.length && !parts.length, text: [...parts, ...problems].join("\n") });
+  };
+
+  const store = draft ? stores[draft.id] || {} : {};
+
+  return (
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => leave(onClose)}>
+      <View style={[styles.sheet, { paddingBottom: insets.bottom }]}>
+        <View style={styles.header}>
+          <TouchableOpacity onPress={() => leave(onClose)} hitSlop={10}>
+            <Text style={styles.done}>{t("סגירה")}</Text>
+          </TouchableOpacity>
+          <Text style={styles.title}>{t("האפליקציות שלי")}</Text>
+          <View style={{ width: 50 }} />
+        </View>
+        {message ? (
+          <Text style={[styles.message, message.error && { color: T.red }]}>{typeof message === "string" ? message : message.text}</Text>
+        ) : null}
+        {draft ? (
+          <AppDetail
+            draft={draft}
+            setDraft={setDraft}
+            dirty={dirty}
+            store={store}
+            onBack={() => leave(() => setDraft(null))}
+            onSave={() => save()}
+            onOpen={() => leave(() => onOpenApp(draft.id))}
+            onEditScreens={() => leave(() => onEditScreens(draft.id))}
+            onHomeScreen={() => leave(() => setHomeFor(saved || draft))}
+            onClearStore={() => onClearStore(draft.id)}
+            onDelete={() => {
+              onDeleteApp(draft.id);
+              setDraft(null);
+            }}
+          />
+        ) : (
+          <ScrollView contentContainerStyle={styles.body}>
+            <Text style={styles.hint}>
+              {t("בונים אפליקציות שלמות בתוך SalaryApp: מסכים, עיצוב, נתונים וקוד. כל אפליקציה יכולה לקבל אייקון משלה במסך הבית. הכל נשמר בטלפון, בלי אינטרנט.")}
+            </Text>
+            <View style={styles.card}>
+              {apps.map((a) => (
+                <View key={a.id} style={[styles.row, styles.rowBorder]}>
+                  <AppTile app={a} size={40} />
+                  <TouchableOpacity style={{ flex: 1 }} onPress={() => setDraft(JSON.parse(JSON.stringify(a)))}>
+                    <Text style={styles.rowLabel} numberOfLines={1}>{a.name}</Text>
+                    <Text style={styles.sub}>
+                      {t("{0} מסכים · {1} מודולים", a.layout?.tabs?.length || 0, (a.modules || []).length)}
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={() => onOpenApp(a.id)} hitSlop={8} accessibilityLabel={t("פתיחה")}>
+                    <Ionicons name="play-circle" size={30} color={a.color || T.accent} />
+                  </TouchableOpacity>
+                </View>
+              ))}
+              <Row icon="add-circle" label={t("אפליקציה חדשה")} onPress={newApp} />
+              <Row icon="folder-open-outline" label={t("טעינת קבצים")} onPress={openFiles} last />
+            </View>
+            {MINI_APPS_DIR && Platform.OS === "ios" ? (
+              <Text style={styles.hint}>
+                {t("כל אפליקציה נשמרת גם כתיקייה בקבצים ← בטלפון שלי ← SalaryPro ← miniapps. קבצים שמעתיקים לשם נטענים כשהאפליקציה נפתחת.")}
+              </Text>
+            ) : null}
+          </ScrollView>
+        )}
+      </View>
+      {homeFor ? (
+        <HomeScreenSheet
+          app={homeFor}
+          visible={!!homeFor}
+          onClose={() => setHomeFor(null)}
+          onAdded={() => {
+            const a = apps.find((x) => x.id === homeFor.id);
+            if (a && !a.homeIconAdded) onSaveApp({ ...a, homeIconAdded: true });
+            if (draft?.id === homeFor.id) setDraft((d) => ({ ...d, homeIconAdded: true }));
+          }}
+        />
+      ) : null}
+    </Modal>
+  );
+}
+
+const styles = themedStyles(() =>
+  StyleSheet.create({
+    sheet: { flex: 1, backgroundColor: T.bg, paddingTop: 12 },
+    header: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingBottom: 8 },
+    title: { fontSize: 17, fontWeight: "800", color: T.text },
+    done: { fontSize: 16, fontWeight: "700", color: T.accent },
+    body: { padding: 16, gap: 10, paddingBottom: 60 },
+    groupTitle: { fontSize: 13, fontWeight: "700", color: T.textSecondary, textAlign: "right", marginTop: 8 },
+    hint: { fontSize: 12, color: T.textSecondary, textAlign: "right", lineHeight: 17 },
+    warn: { fontSize: 13, color: T.orange, textAlign: "right", lineHeight: 18 },
+    ok: { fontSize: 13, color: T.green, textAlign: "right" },
+    message: { marginHorizontal: 16, marginBottom: 6, fontSize: 13, color: T.green, textAlign: "right" },
+    card: { backgroundColor: T.cardBg, borderRadius: T.radiusMd, borderWidth: 1, borderColor: T.border, overflow: "hidden" },
+    cardTitle: { fontSize: 15, fontWeight: "700", color: T.text, textAlign: "right" },
+    step: { fontSize: 13, color: T.text, textAlign: "right", lineHeight: 19 },
+    mono: { fontFamily: Platform.OS === "android" ? "monospace" : "Menlo", fontSize: 12, textAlign: "left" },
+    row: { flexDirection: "row-reverse", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingVertical: 11, minHeight: 48 },
+    rowBorder: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: T.border },
+    rowLabel: { flex: 1, fontSize: 15, color: T.text, textAlign: "right" },
+    sub: { fontSize: 12, color: T.textSecondary, textAlign: "right" },
+    fieldLabel: { fontSize: 13, fontWeight: "700", color: T.textSecondary, textAlign: "right" },
+    input: { backgroundColor: T.inputBg, borderRadius: 10, padding: 10, color: T.text, fontSize: 15, textAlign: "right" },
+    ltrInput: { textAlign: "left", writingDirection: "ltr" },
+    chips: { gap: 8, flexDirection: "row-reverse", paddingVertical: 2 },
+    chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, backgroundColor: T.inputBg, borderWidth: 1, borderColor: T.border },
+    chipOn: { backgroundColor: T.accent, borderColor: T.accent },
+    chipText: { color: T.text, fontSize: 14 },
+    chipTextOn: { color: "#fff", fontWeight: "700" },
+    dot: { width: 30, height: 30, borderRadius: 15, borderWidth: 1, borderColor: T.border },
+    dotNone: { alignItems: "center", justifyContent: "center", backgroundColor: T.inputBg },
+    dotOn: { borderWidth: 3, borderColor: T.text },
+    preview: { padding: 12 },
+    saveBtn: { backgroundColor: T.accent, paddingHorizontal: 18, paddingVertical: 8, borderRadius: 18 },
+    saveText: { color: "#fff", fontWeight: "800", fontSize: 15 },
+    link: { color: T.accent, fontWeight: "700", fontSize: 15 },
+    smallBtn: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 10, borderRadius: 12, backgroundColor: T.accent },
+    smallBtnAlt: { backgroundColor: T.accentLight },
+    smallBtnText: { color: "#fff", fontWeight: "700", fontSize: 15 },
+    bigBtn: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 14, borderRadius: 14, backgroundColor: T.accent },
+    bigBtnText: { color: "#fff", fontWeight: "800", fontSize: 16 },
+    status: { flexDirection: "row-reverse", alignItems: "center", gap: 6, padding: 10, borderRadius: 10 },
+    statusOk: { backgroundColor: T.greenLight },
+    statusBad: { backgroundColor: T.redLight },
+    statusText: { flex: 1, fontSize: 13, textAlign: "right" },
+  }),
+);

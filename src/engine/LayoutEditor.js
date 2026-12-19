@@ -136,10 +136,15 @@ export default function LayoutEditor({
   onRestoreVersion,
   customFields = [],
   onChangeCustomFields,
+  title,
 }) {
   const scriptHost = useScriptHost();
   const testCode = scriptHost && engine
-    ? (code) => runScriptWith(scriptHost, engine, "editor-test", code)
+    ? (code, lang) => runScriptWith(scriptHost, engine, "editor-test", code, lang ? { lang } : undefined)
+    : null;
+  // Syntax check only (with the mini app's code modules, when editing one).
+  const checkCode = scriptHost
+    ? (code, lang) => scriptHost.run(code, { check: true, lang, modules: engine?.miniApp?.modules })
     : null;
   const insets = useSafeAreaInsets();
   const [pageId, setPageId] = useState(currentPageId);
@@ -372,6 +377,7 @@ export default function LayoutEditor({
               pages={pagesList}
               data={data}
               onTestCode={testCode}
+              onCheckCode={checkCode}
               onChange={(patch) => applyFields(block.id, patch)}
             />
             <TouchableOpacity
@@ -446,7 +452,7 @@ export default function LayoutEditor({
           <TouchableOpacity onPress={() => onClose(pageId)} hitSlop={10} accessibilityLabel={t("סגירה")}>
             <Text style={styles.done}>{t("סיום")}</Text>
           </TouchableOpacity>
-          <Text style={styles.title}>{t("עריכת המסכים")}</Text>
+          <Text style={styles.title}>{title || t("עריכת המסכים")}</Text>
           <TouchableOpacity
             onPress={onUndo}
             disabled={!history.length || !onUndo}

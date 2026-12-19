@@ -229,14 +229,43 @@ export function resolveThemeName(mode, systemScheme) {
   return systemScheme === "dark" ? "dark" : "light";
 }
 
+// A mini app's own look on top of the palette (see engine/miniAppTheme.js):
+// { key, mode?, colors: { accent, bg, ... } }. null = the app's own look.
+let override = null;
+
+const basePalette = () => (currentName === "dark" ? darkPalette : lightPalette);
+const rebuild = () => {
+  current = override ? { ...basePalette(), ...override.colors } : basePalette();
+};
+
 /** Switches the palette. Returns true when it changed. */
 export function setThemeName(name) {
-  const next = name === "dark" ? "dark" : "light";
+  const forced = override?.mode === "light" || override?.mode === "dark" ? override.mode : null;
+  const next = (forced || name) === "dark" ? "dark" : "light";
   if (next === currentName) return false;
   currentName = next;
-  current = next === "dark" ? darkPalette : lightPalette;
+  rebuild();
   return true;
 }
+
+/**
+ * Draws everything with a mini app's colors (or the app's own, for null).
+ * Call before the tree draws, like setThemeName, and re-mount the tree when
+ * the key changes. Returns the key styles are cached under.
+ */
+export function setThemeOverride(next) {
+  const key = next?.key || "";
+  if (key === (override?.key || "")) return key;
+  override = next && next.key ? next : null;
+  rebuild();
+  return key;
+}
+export const getThemeOverrideKey = () => override?.key || "";
+/** { fontFamily, textScale } for a mini app's text, or null. */
+export const getTextOverride = () =>
+  override && (override.fontFamily || (override.textScale && override.textScale !== 1))
+    ? { fontFamily: override.fontFamily || null, textScale: override.textScale || 1 }
+    : null;
 
 /**
  * Makes native controls (date pickers, alerts, keyboard) follow the user's
@@ -311,7 +340,7 @@ function mirrorStyles(sheet) {
 export function themedStyles(factory) {
   const cache = {};
   const get = () => {
-    const key = currentName + ":" + getLanguage();
+    const key = currentName + ":" + getLanguage() + ":" + (override?.key || "");
     if (!cache[key]) cache[key] = mirrorStyles(factory());
     return cache[key];
   };

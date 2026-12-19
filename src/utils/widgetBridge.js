@@ -46,3 +46,21 @@ export function setShiftActivity(activity) {
     return false;
   }
 }
+
+/** True when this build can pin home screen icons (Android 8+, new builds). */
+export const canPinShortcut = () => Platform.OS === "android" && typeof Native?.pinShortcut === "function";
+
+/**
+ * Android: asks the launcher to add a home screen icon that opens `url`.
+ * Returns false where that isn't possible (iOS, older builds, launchers
+ * that can't pin).
+ */
+export function pinShortcut({ id, label, url, iconBase64 }) {
+  if (!canPinShortcut()) return false;
+  try {
+    return !!Native.pinShortcut(String(id), String(label), String(url), iconBase64 || null);
+  } catch (e) {
+    console.warn("shortcut: could not pin", e);
+    return false;
+  }
+}

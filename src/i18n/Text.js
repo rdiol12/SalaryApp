@@ -1,5 +1,6 @@
 import React from "react";
-import { Text as RNText } from "react-native";
+import { Text as RNText, StyleSheet } from "react-native";
+import { getTextOverride } from "../constants/theme.js";
 import { t } from "./index";
 
 /**
@@ -11,10 +12,24 @@ import { t } from "./index";
  */
 const tr = (c) => (typeof c === "string" ? t(c) : c);
 
-const Text = React.forwardRef(function Text({ children, ...props }, ref) {
+// A mini app's font and text size (see engine/miniAppTheme.js).
+const withTextOverride = (style) => {
+  const o = getTextOverride();
+  if (!o) return style;
+  const flat = StyleSheet.flatten(style) || {};
+  const out = { ...flat };
+  if (o.fontFamily && !flat.fontFamily) out.fontFamily = o.fontFamily;
+  if (o.textScale !== 1) {
+    out.fontSize = Math.round((flat.fontSize || 14) * o.textScale * 10) / 10;
+    if (flat.lineHeight) out.lineHeight = Math.round(flat.lineHeight * o.textScale);
+  }
+  return out;
+};
+
+const Text = React.forwardRef(function Text({ children, style, ...props }, ref) {
   const kids = Array.isArray(children) ? children.map(tr) : tr(children);
   return (
-    <RNText ref={ref} {...props}>
+    <RNText ref={ref} style={withTextOverride(style)} {...props}>
       {kids}
     </RNText>
   );

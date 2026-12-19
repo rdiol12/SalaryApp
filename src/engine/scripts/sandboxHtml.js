@@ -9,8 +9,10 @@
  * after SCRIPT_TIMEOUT_MS. Where workers can't start, the script runs in
  * the page itself, and the app reloads the page on timeout instead.
  *
- * Request  { id, code, data, storage }
- * Response { id, ok, result, actions, alerts, storage } or { id, ok: false, error }
+ * Request  { id, code, data, storage, appStore?, lang?, modules?, check? }
+ *   lang: "js" (default), "ts", "python" or "lua"; modules: [{ name, lang, code }];
+ *   check: only compile (syntax check), run nothing.
+ * Response { id, ok, result, actions, alerts, storage, appStore } or { id, ok: false, error }
  */
 import { SCRIPT_TIMEOUT_MS } from "./runtime.js";
 
@@ -66,7 +68,34 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
       return raw != null && off != null && raw - off >= 1 ? raw - off : null;
     }
     function fail(err) {
-      return { id: req.id, ok: false, error: errorText(err), line: errorLine(err, req.code) };
+      var code = (err && err.__code) || req.code;
+      var lang = (err && err.__lang) || req.lang || "js";
+      var line = err && typeof err.__line === "number" ? err.__line : lang === "js" ? errorLine(err, code) : null;
+      return { id: req.id, ok: false, error: errorText(err), line: line, module: (err && err.__module) || null };
+    }
+    // Other languages (TypeScript, Python, Lua) register here when their
+    // runtime is loaded into this worker: { check(code), run(code, api, require) }.
+    var LANGS = (typeof self !== "undefined" && self.__sandboxLangs) || {};
+    function langOf(name) {
+      var lang = name || "js";
+      if (lang === "js" || LANGS[lang]) return lang;
+      throw new Error("השפה " + lang + " לא זמינה בגרסה הזו");
+    }
+    function tag(err, extra) {
+      if (err && typeof err === "object") {
+        for (var k in extra) if (err[k] === undefined) err[k] = extra[k];
+        return err;
+      }
+      var e = new Error(String(err));
+      for (var j in extra) e[j] = extra[j];
+      return e;
+    }
+    function compileJs(code, params) {
+      return new Function(params || "api", PREFIX + code);
+    }
+    function checkCode(lang, code) {
+      if (lang === "js") compileJs(code, "api, module, exports, require");
+      else LANGS[lang].check(code);
     }
     function plain(value) {
       if (value === undefined || typeof value === "function") return null;
@@ -75,6 +104,8 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
     var actions = [];
     var alerts = [];
     var store = Object.assign({}, req.storage || {});
+    // A mini app's store, shared by all its scripts (null outside mini apps).
+    var appStore = req.appStore ? Object.assign({}, req.appStore) : null;
     var data = req.data || {};
     var api = {
       data: data,
@@ -85,6 +116,21 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
       deleteShift: function (date) { api.action("deleteShift", { date: date }); },
       setSetting: function (key, value) { api.action("setSetting", { key: key, value: value }); },
       goTo: function (page) { api.action("goToPage", { page: page }); },
+      haptic: function (style) { api.action("haptic", { style: style || "light" }); },
+      notify: function (title, body, inSeconds) {
+        api.action("notify", { title: title, body: body, inSeconds: inSeconds || 0 });
+      },
+      share: function (text) { api.action("share", { text: String(text) }); },
+      print: function (html) { api.action("print", { html: String(html) }); },
+      saveFile: function (name, text) { api.action("saveFile", { name: String(name), text: String(text) }); },
+      pickImage: function (key) { api.action("pickImage", { key: String(key) }); },
+      openUrl: function (url) { api.action("openUrl", { url: String(url) }); },
+      store: {
+        get: function (key) { return appStore ? appStore[key] : undefined; },
+        set: function (key, value) { if (appStore) appStore[key] = plain(value); },
+        remove: function (key) { if (appStore) delete appStore[key]; },
+        all: function () { return appStore ? plain(appStore) : {}; },
+      },
       alert: function (message) { alerts.push(String(message)); },
       storage: {
         get: function (key) { return store[key]; },
@@ -94,12 +140,59 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
         return { type: type, props: props || {}, children: children || undefined };
       },
     };
+
+    // Code modules of the mini app: api.require("name") gives what the
+    // module puts in module.exports (JavaScript), or its result (others).
+    var modules = {};
+    (req.modules || []).forEach(function (m) { if (m && m.name) modules[m.name] = m; });
+    var loaded = {};
+    function requireModule(name) {
+      name = String(name);
+      if (loaded[name]) return loaded[name].exports;
+      var m = modules[name];
+      if (!m) throw new Error('אין מודול בשם "' + name + '"');
+      var module = { exports: {} };
+      loaded[name] = module;
+      var lang;
+      try {
+        lang = langOf(m.lang);
+        if (lang === "js") {
+          compileJs(m.code, "api, module, exports, require")(api, module, module.exports, requireModule);
+        } else {
+          var out = LANGS[lang].run(m.code, api, requireModule, true);
+          if (out !== undefined) module.exports = out;
+        }
+      } catch (e) {
+        delete loaded[name];
+        throw tag(e, { __module: name, __code: m.code, __lang: lang || m.lang });
+      }
+      return module.exports;
+    }
+    api.require = requireModule;
+
+    // Syntax check only: compile every module and the code, run nothing.
+    if (req.check) {
+      var list = Object.keys(modules).map(function (k) { return modules[k]; });
+      for (var i = 0; i < list.length; i++) {
+        try { checkCode(langOf(list[i].lang), list[i].code); }
+        catch (e) { return Promise.resolve(fail(tag(e, { __module: list[i].name, __code: list[i].code, __lang: list[i].lang || "js" }))); }
+      }
+      if (typeof req.code === "string" && req.code.trim()) {
+        try { checkCode(langOf(req.lang), req.code); }
+        catch (e) { return Promise.resolve(fail(e)); }
+      }
+      return Promise.resolve({ id: req.id, ok: true, checked: true });
+    }
+
     return new Promise(function (resolve) {
       try {
-        var fn = new Function("api", PREFIX + req.code);
+        var lang = langOf(req.lang);
+        var fn = lang === "js"
+          ? compileJs(req.code)
+          : function (a) { return LANGS[lang].run(req.code, a, requireModule, false); };
         Promise.resolve(fn(api)).then(
           function (result) {
-            resolve({ id: req.id, ok: true, result: plain(result), actions: actions, alerts: alerts, storage: store });
+            resolve({ id: req.id, ok: true, result: plain(result), actions: actions, alerts: alerts, storage: store, appStore: appStore });
           },
           function (err) { resolve(fail(err)); }
         );

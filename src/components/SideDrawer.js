@@ -363,6 +363,13 @@ export default function SideDrawer({
                 action="editLayout"
               />
               <Row
+                icon="apps-outline"
+                color={T.accent}
+                tint={T.accentLight}
+                label={t("האפליקציות שלי")}
+                action="miniApps"
+              />
+              <Row
                 icon="grid-outline"
                 color={T.textSecondary}
                 tint={T.tintStrong}

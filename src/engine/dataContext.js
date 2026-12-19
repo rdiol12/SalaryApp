@@ -8,6 +8,10 @@
 import { calculateNetSalary } from "../utils/calculations.js";
 import { formatDateLocal, formatMonthLabel } from "../utils/shiftFilters.js";
 import { monthKeyOf } from "../utils/bonuses.js";
+import { readPath } from "./paths.js";
+import { runFormula } from "./formula.js";
+
+export { readPath };
 
 const lazy = (target, key, compute) => {
   let done = false;
@@ -72,29 +76,18 @@ export function buildDataContext({
   };
 }
 
-/** Reads "a.b.c" from the context; undefined when any step is missing. */
-export function readPath(data, path) {
-  if (typeof path !== "string" || !path) return undefined;
-  let cur = data;
-  for (const part of path.split(".")) {
-    if (cur === null || cur === undefined) return undefined;
-    if (!Object.prototype.hasOwnProperty.call(Object(cur), part)) return undefined;
-    cur = cur[part];
-  }
-  return cur;
-}
-
 /**
- * Resolves a block's props: a string prop written "=month.net" becomes the
- * value at that path. ("==" escapes a literal leading "=".) Phase 4 turns
- * these into full formulas; for now they are plain paths.
+ * Resolves a block's props: a string prop that starts with "=" is a
+ * formula (formula.js), such as "=month.net" or "=month.net - 3000", and
+ * becomes its result; a formula with an error gives undefined. "==" escapes
+ * a literal leading "=".
  */
 export function resolveProps(props, data) {
   if (!props) return {};
   const out = {};
   for (const [key, value] of Object.entries(props)) {
     if (typeof value === "string" && value.startsWith("==")) out[key] = value.slice(1);
-    else if (typeof value === "string" && value.startsWith("=")) out[key] = readPath(data, value.slice(1).trim());
+    else if (typeof value === "string" && value.startsWith("=")) out[key] = runFormula(value.slice(1), data).value;
     else out[key] = value;
   }
   return out;

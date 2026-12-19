@@ -5,7 +5,7 @@
 import { gzipSync, strToU8 } from "fflate";
 import {
   satisfies, pickVersion, parseSpec, untgz, trimPackage, installPackage, removePackage,
-  manifestOf, parsePatches, applyPatch, installManifest, missingFrom, PackageError,
+  manifestOf, parsePatches, applyPatch, installManifest, missingFrom, PackageError, NeedsBuildError, buildListText,
 } from "../packages.js";
 
 // A .tgz like npm's: every file under package/.
@@ -79,8 +79,20 @@ test("a package and its dependency come in, with only the files that are used", 
   expect(removePackage(r.packages, "big-kit")).toEqual({});
 });
 
-test("packages with native code and packages SalaryApp has are refused", async () => {
-  await expect(installPackage("native-thing", {}, get)).rejects.toThrow(/Swift\/Kotlin/);
+test("packages with native code go to the build list; ones in this build need nothing", async () => {
+  const e = await installPackage("native-thing@^1", {}, get).catch((x) => x);
+  expect(e).toBeInstanceOf(NeedsBuildError);
+  expect([e.pkg, e.range]).toEqual(["native-thing", "^1"]);
+  const r = await installPackage("native-thing", {}, get, null, { native: { "native-thing": "1.0.0" } });
+  expect(r).toMatchObject({ name: "native-thing", added: [], native: "1.0.0" });
+  const m = await installManifest({ "native-thing": "^1", "big-kit": "^1.0.0" }, {}, get);
+  expect(m.needsBuild).toEqual({ "native-thing": "^1" });
+  expect(Object.keys(m.packages).sort()).toEqual(["big-kit", "tiny-dep"]);
+  expect(missingFrom({ "native-thing": "^1" }, {}, { "native-thing": "1.0.0" })).toEqual([]);
+  expect(buildListText({ "react-native-maps": "latest", "expo-sensors": "^58" })).toBe("react-native-maps, expo-sensors@^58");
+});
+
+test("packages SalaryApp has are refused", async () => {
   await expect(installPackage("react", {}, get)).rejects.toThrow(/SalaryApp/);
   expect(untgz(tgz({ "a.js": "x" }))["a.js"]).toBeInstanceOf(Uint8Array);
   expect(() => untgz(new Uint8Array([1, 2, 3]))).toThrow(PackageError);

@@ -435,3 +435,27 @@ export default function App() { return <View><Text testID="g">{greet("ron")}</Te
   });
 });
 
+describe("native packages of this build", () => {
+  const native = {
+    "fake-maps": { version: "1.2.3", functions: ["ping"], components: ["default", "Marker"], values: { MAX: 5 }, objects: { Sensors: { functions: ["read"], values: { hz: 60 } } } },
+    gone: { version: "1.0.0", error: "gone failed to load", functions: [], components: [], values: {}, objects: {} },
+  };
+  test("components are drawn by the app, functions ask the app", async () => {
+    start(`import MapView, { Marker, MAX, Sensors, ping } from "fake-maps";
+import { Text } from "react-native";
+export default function App() {
+  return <MapView style={{ flex: 1 }} onRegionChange={() => {}}><Marker coordinate={{ latitude: 32, longitude: 34 }} /><Text testID="v">{MAX + Sensors.hz}</Text></MapView>;
+}
+ping(1, "a"); Sensors.read();`, { native });
+    await wait();
+    const tree = lastTree();
+    expect(out.find((m) => m.type === "error")).toBeUndefined();
+    expect(tree[0].type).toBe("Native:fake-maps:default");
+    expect(tree[0].events).toContain("onRegionChange");
+    expect(find(tree, (n) => n.type === "Native:fake-maps:Marker").props.coordinate).toEqual({ latitude: 32, longitude: 34 });
+    expect(find(tree, (n) => n.props?.testID === "v").children).toEqual(["65"]);
+    const reqs = out.filter((m) => m.type === "request" && m.kind === "native").map((m) => m.args);
+    expect(reqs).toEqual([{ pkg: "fake-maps", path: "ping", args: [1, "a"] }, { pkg: "fake-maps", path: "Sensors.read", args: [] }]);
+  });
+});
+

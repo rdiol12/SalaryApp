@@ -30,6 +30,14 @@ export const MAX_PACKAGE_BYTES = 6 * 1024 * 1024; // per app, all packages toget
 const KEEP = /\.(js|cjs|mjs|jsx|json)$/i;
 
 export class PackageError extends Error {}
+/** A package with Swift / Kotlin: it can only come with a new build. */
+export class NeedsBuildError extends PackageError {
+  constructor(name, range = "latest") {
+    super(t("ב-{0} יש קוד של iPhone או Android (Swift/Kotlin). חבילה כזו צריכה גרסה חדשה של SalaryApp.", name || "החבילה"));
+    this.pkg = name;
+    this.range = range;
+  }
+}
 
 /** "name", "name@1.2", "@scope/name@^2" -> { name, range }. */
 export function parseSpec(spec) {
@@ -230,7 +238,7 @@ export function specifiersIn(code) {
  */
 export function trimPackage(rawFiles, { name, subs = new Set([""]), all = false } = {}) {
   const paths = Object.keys(rawFiles);
-  if (hasNativeCode(paths)) throw new PackageError(t("ב-{0} יש קוד של iPhone או Android (Swift/Kotlin). חבילה כזו צריכה גרסה חדשה של SalaryApp.", name || "החבילה"));
+  if (hasNativeCode(paths)) throw new NeedsBuildError(name);
   const text = {};
   for (const p of paths) if (KEEP.test(p) || p === "package.json") text[p] = typeof rawFiles[p] === "string" ? rawFiles[p] : strFromU8(rawFiles[p]);
   let pj = {};
@@ -383,7 +391,7 @@ export const sizeOf = (pkgs) =>
  * get(name, range) resolves to { version, bytes } of the package's .tgz;
  * for an opened file, pass first: { bytes } and the name is read from it.
  */
-export async function installPackage(spec, installed, get, first = null, { patches = {} } = {}) {
+export async function installPackage(spec, installed, get, first = null, { patches = {}, native = {} } = {}) {
   const out = { ...(installed || {}) };
   const patched = [];
   // A package with a patch file gets it before anything is traced.
@@ -419,6 +427,8 @@ export async function installPackage(spec, installed, get, first = null, { patch
     want.set(top, { range: parseSpec(spec).range, subs: new Set([""]), user: true });
   }
   if (PROVIDED.includes(top)) throw new PackageError(t("{0} כבר כלולה ב-SalaryApp", top));
+  // A native package this build was compiled with: nothing to download.
+  if (native[top]) return { packages: out, name: top, added: [], patched, native: native[top] };
   const added = [];
   for (let guard = 0; guard < 500; guard++) {
     const next = [...want.keys()].find((n) => {
@@ -434,11 +444,18 @@ export async function installPackage(spec, installed, get, first = null, { patch
       continue;
     }
     if (!raw.has(next)) raw.set(next, readTgz(next, (await get(next, w.range)).bytes));
-    const pkg = trimPackage(raw.get(next), { name: next, subs: w.subs, all: w.user });
+    let pkg;
+    try {
+      pkg = trimPackage(raw.get(next), { name: next, subs: w.subs, all: w.user });
+    } catch (e) {
+      if (e instanceof NeedsBuildError) e.range = w.range;
+      throw e;
+    }
     out[next] = { version: pkg.version, main: pkg.main, files: pkg.files, deps: Object.keys(pkg.deps), user: w.user || !!have?.user };
     if (!added.includes(next)) added.push(next);
     done.set(next, new Set(w.subs));
     for (const [d, info] of Object.entries(pkg.deps)) {
+      if (native[d]) continue; // compiled into this build
       const cur = want.get(d);
       if (cur) info.subs.forEach((x) => cur.subs.add(x));
       else want.set(d, { range: info.range, subs: new Set(info.subs), user: false });
@@ -454,26 +471,35 @@ export async function installPackage(spec, installed, get, first = null, { patch
  * Installs everything an app's package.json lists that isn't there yet
  * (or doesn't fit the range). Returns { packages, added, failed: [{ name, error }] }.
  */
-export async function installManifest(manifest, installed, get, { patches = {} } = {}) {
+export async function installManifest(manifest, installed, get, { patches = {}, native = {} } = {}) {
   let pkgs = { ...(installed || {}) };
   const added = [];
   const failed = [];
+  const needsBuild = {};
   for (const [name, range] of Object.entries(manifest || {})) {
+    if (native[name]) continue;
     if (pkgs[name]?.user && satisfies(pkgs[name].version, range) && !patches[name]) continue;
     try {
-      const r = await installPackage(`${name}@${range}`, pkgs, get, null, { patches });
+      const r = await installPackage(`${name}@${range}`, pkgs, get, null, { patches, native });
       pkgs = r.packages;
       added.push(...r.added);
     } catch (e) {
-      failed.push({ name, error: String(e?.message || e) });
+      if (e instanceof NeedsBuildError) needsBuild[e.pkg || name] = e.pkg === name || !e.pkg ? range : e.range;
+      else failed.push({ name, error: String(e?.message || e) });
     }
   }
-  return { packages: pkgs, added, failed };
+  return { packages: pkgs, added, failed, needsBuild };
 }
 
 /** What still has to be installed for the app's package.json: [name]. */
-export const missingFrom = (manifest, installed) =>
-  Object.entries(manifest || {}).filter(([n, r]) => !installed?.[n] || !satisfies(installed[n].version, r)).map(([n]) => n);
+export const missingFrom = (manifest, installed, native = {}) =>
+  Object.entries(manifest || {}).filter(([n, r]) => !native[n] && (!installed?.[n] || !satisfies(installed[n].version, r))).map(([n]) => n);
+
+/** The text for the build's "native_packages" box: "name@range, ...". */
+export const buildListText = (needed) =>
+  Object.entries(needed || {})
+    .map(([n, r]) => (r && r !== "latest" ? `${n}@${r}` : n))
+    .join(", ");
 
 /** Removes a package (dependencies no other package uses go too). */
 export function removePackage(installed, name) {

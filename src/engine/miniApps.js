@@ -232,6 +232,7 @@ export function parseMiniAppFile(text, isKnownType, now = Date.now()) {
       behavior: isObject(src.behavior) ? src.behavior : null,
       modules,
       packages: cleanManifest(src.packages),
+      nativePackages: cleanManifest(src.nativePackages),
       patches: cleanPatches(src.patches),
     },
     problems,

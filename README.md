@@ -233,6 +233,7 @@ export default function App() {
 | גרפים | `BarChart`, `LineChart` ו-`ProgressRing` מ-`salaryapp`, ציור SVG אמיתי. |
 | מסד נתונים | SQLite אמיתי לכל אפליקציה: `db.run("INSERT ...", [ערכים])`, `db.all("SELECT ...")`, `db.transaction(...)`, ו-`useQuery("SELECT ...")` שמצייר מחדש כשהנתונים משתנים. נשמר כקובץ ‎`data.sqlite` של האפליקציה ונכלל בגיבוי. רץ בתוך האפליקציה, בלי אינטרנט. |
 | חבילות npm | בדף של האפליקציה ← "חבילות": כותבים שם (`date-fns`, `zod`, `chess.js`) ולוחצים "התקנה". SalaryApp מורידה רק אז, שומרת רק את הקבצים שבשימוש, מקמפלת לבד (import/export ו-JSX), ואחר כך `import` עובד בלי אינטרנט. `package.json` בקובץ ‎.zip אומר מה להתקין, וקובצי ‎`.patch` (כמו patch-package) מתקנים חבילות לפני השימוש. רק JavaScript: חבילה עם Swift או Kotlin צריכה גרסה חדשה של SalaryApp. |
+| חבילות עם Swift/Kotlin | נכנסות בבנייה: האפליקציה מוסיפה אותן לרשימה ("העתקת הרשימה לבנייה"), מדביקים בתיבה `native_packages` כשמתחילים בנייה (או מוסיפים ל-`native-packages.json`), והבנייה מתקינה ומקמפלת אותן (`scripts/native-packages.js`). אחרי זה `import MapView from "react-native-maps"` עובד: רכיבים מצוירים על ידי SalaryApp, ופונקציות נקראות דרכה ומחזירות ערכים פשוטים. |
 | חבילות | `lodash`, `dayjs` ו-`zustand` כלולות באפליקציה. קוד ארוז משלכם (קובץ ‎.js) נטען כמודול. |
 | תגיות HTML | `div`, `span`, `p`, `h1`–`h6`, `img`, `button`, `input` (גם checkbox), `textarea` הופכות לרכיבים של הטלפון, ו-`"12px"` הופך ל-12. |
 | עבודה כבדה | `await api.longTask(fn, args, seconds)` מריץ את `fn` בנפרד (עד דקה), בלי לתקוע את המסך. |

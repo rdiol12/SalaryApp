@@ -132,6 +132,11 @@ export async function handleAppRequest(kind, args = {}, ctx = {}) {
       await Clipboard.setStringAsync(String(args.text ?? ""));
       return true;
     }
+    case "native": {
+      // A native package compiled into this build (see engine/native).
+      const { callNative } = require("./native/nativeBridge.js");
+      return callNative(String(args.pkg || ""), String(args.path || ""), Array.isArray(args.args) ? args.args : []);
+    }
     default:
       throw new Error(t("בקשה לא מוכרת: {0}", kind));
   }

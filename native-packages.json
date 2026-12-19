@@ -1,0 +1,4 @@
+{
+  "_about": "npm packages with native code (Swift, Kotlin) that apps in 'האפליקציות שלי' can use. They are compiled in by the next build (scripts/native-packages.js). Add them here, or type them in the build's 'native_packages' box.",
+  "packages": {}
+}

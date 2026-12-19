@@ -641,7 +641,7 @@ const JSX = String.raw`
         shouldSetTextContent: function () { return false; },
         createInstance: function (type, props) {
           var tr = translate(type, pressStyle(props));
-          if (typeof tr.type !== "string" || COMPONENTS.indexOf(tr.type) < 0) {
+          if (typeof tr.type !== "string" || (COMPONENTS.indexOf(tr.type) < 0 && tr.type.indexOf("Native:") !== 0)) {
             throw new Error("אין רכיב בשם " + type + ". אפשר: " + COMPONENTS.join(", ") + ", או תגיות כמו div, span, p, img, button, input");
           }
           return { id: nextId++, type: tr.type, web: type, props: tr.props, children: [] };
@@ -797,6 +797,31 @@ const JSX = String.raw`
         return React.createElement(type, p);
       };
       builtins["react/jsx-runtime"] = builtins["react/jsx-dev-runtime"] = { jsx: jsxRt, jsxs: jsxRt, jsxDEV: jsxRt, Fragment: React.Fragment };
+
+      // ---- native packages compiled into this build (engine/native) ----
+      // Functions ask the app (they return promises); components are drawn by the app.
+      var NATIVE = start.native || {};
+      Object.keys(NATIVE).forEach(function (pkg) {
+        var d = NATIVE[pkg];
+        var call = function (path) { return function () { return api.native(pkg, path, [].slice.call(arguments)); }; };
+        var m = { __esModule: true };
+        if (d.error) {
+          var fail = function () { throw new Error(d.error); };
+          builtins[pkg] = new Proxy({}, { get: function () { return fail; } });
+          return;
+        }
+        (d.functions || []).forEach(function (f) { m[f] = call(f); });
+        (d.components || []).forEach(function (c) { if (c !== "default") m[c] = "Native:" + pkg + ":" + c; });
+        Object.keys(d.values || {}).forEach(function (k) { m[k] = d.values[k]; });
+        Object.keys(d.objects || {}).forEach(function (o) {
+          var obj = Object.assign({}, d.objects[o].values || {});
+          d.objects[o].functions.forEach(function (f) { obj[f] = call(o + "." + f); });
+          m[o] = obj;
+        });
+        if ((d.components || []).indexOf("default") >= 0) m.default = "Native:" + pkg + ":default";
+        else if (typeof m.default !== "function") m.default = m;
+        builtins[pkg] = m;
+      });
 
       // ---- npm packages the user installed (packages.js has the same rules) ----
       var PK = start.packages || {};

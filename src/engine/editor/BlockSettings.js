@@ -11,6 +11,7 @@ import { darkTheme as T, themedStyles } from "../../constants/theme.js";
 import { DATA_FIELDS, FORMATS, COLORS, ICONS, formatValue } from "../fields.js";
 import { runFormula, FUNCTION_NAMES } from "../formula.js";
 import { t, isRTL } from "../../i18n";
+import CodeEditor from "./CodeEditor.js";
 
 const ACTION_CHOICES = [
   { action: "openAddShift", label: "הוספת משמרת" },
@@ -95,61 +96,6 @@ const CommitInput = ({ value, onCommit, numeric, data, format, formulaOnly }) =>
   );
 };
 
-/**
- * A code field: saves when editing ends, and "הרצת בדיקה" runs the code once
- * without applying anything it asks for, listing those requests instead.
- */
-const CodeInput = ({ value, onCommit, onTest }) => {
-  const [draft, setDraft] = useState(value ?? "");
-  const [test, setTest] = useState(null);
-  useEffect(() => setDraft(value ?? ""), [value]);
-  const commit = () => {
-    if (draft !== value) onCommit(draft);
-  };
-  const runTest = async () => {
-    commit();
-    setTest({ running: true });
-    const answer = await onTest(draft);
-    if (!answer.ok) return setTest({ error: answer.error });
-    const result = answer.result === null || answer.result === undefined ? "—" : JSON.stringify(answer.result);
-    const asks = (answer.actions || []).map((a) => a.action);
-    setTest({
-      text:
-        t("תוצאה: {0}", result.length > 300 ? `${result.slice(0, 300)}…` : result) +
-        (asks.length ? t("\nבלחיצה היה מבצע: {0}", asks.join(", ")) : "") +
-        (answer.alerts?.length ? t("\nהודעות: {0}", answer.alerts.join(" | ")) : ""),
-    });
-  };
-  return (
-    <View style={{ gap: 6 }}>
-      <TextInput
-        style={[styles.input, styles.formulaInput, styles.code]}
-        value={String(draft)}
-        onChangeText={setDraft}
-        onEndEditing={commit}
-        onBlur={commit}
-        multiline
-        autoCapitalize="none"
-        autoCorrect={false}
-        spellCheck={false}
-        textAlign="left"
-        textAlignVertical="top"
-      />
-      {onTest ? (
-        <TouchableOpacity style={styles.testBtn} onPress={runTest} disabled={test?.running}>
-          <Ionicons name="play-outline" size={16} color={T.accent} />
-          <Text style={{ color: T.accent, fontWeight: "700" }}>{test?.running ? t("רץ…") : t("הרצת בדיקה")}</Text>
-        </TouchableOpacity>
-      ) : null}
-      {test?.text ? <Text style={styles.preview} selectable>{test.text}</Text> : null}
-      {test?.error ? <Text style={[styles.preview, { color: T.red }]} selectable>{t("שגיאה: {0}", test.error)}</Text> : null}
-      <Text style={styles.hint}>
-        {"api.data · api.shifts · api.saveShift(date, shift) · api.deleteShift(date) · api.setSetting(key, value) · api.goTo(page) · api.alert(text) · api.storage.get/set · api.block(type, props, children)"}
-      </Text>
-    </View>
-  );
-};
-
 const isPlainField = (v) => typeof v === "string" && DATA_FIELDS.some((d) => `=${d.path}` === v);
 
 export default function BlockSettings({ block, def, pages, data, onChange, onTestCode }) {
@@ -163,7 +109,15 @@ export default function BlockSettings({ block, def, pages, data, onChange, onTes
       case "text":
         return <CommitInput value={value} data={data} onCommit={(v) => onChange({ [f.key]: v })} />;
       case "code":
-        return <CodeInput value={value} onCommit={(v) => onChange({ [f.key]: v })} onTest={onTestCode} />;
+        return (
+          <CodeEditor
+            value={value}
+            onCommit={(v) => onChange({ [f.key]: v })}
+            onTest={onTestCode}
+            inputStyle={[styles.input, styles.formulaInput]}
+            previewStyle={styles.preview}
+          />
+        );
       case "number":
         return <CommitInput numeric value={value} data={data} onCommit={(v) => onChange({ [f.key]: v })} />;
       case "boolean":
@@ -280,7 +234,7 @@ export default function BlockSettings({ block, def, pages, data, onChange, onTes
 
   return (
     <View style={styles.form}>
-      {fields.map((f) => (
+      {fields.filter((f) => !f.showIf || f.showIf(props)).map((f) => (
         <View key={f.key} style={styles.field}>
           <Text style={styles.label}>{f.label}</Text>
           {control(f)}
@@ -296,7 +250,6 @@ const styles = themedStyles(() => StyleSheet.create({
   field: { gap: 6, alignItems: "stretch" },
   label: { fontSize: 12, fontWeight: "700", color: T.textSecondary, textAlign: "right" },
   hint: { fontSize: 11, color: T.textSecondary, textAlign: "right", opacity: 0.8 },
-  code: { minHeight: 180, fontSize: 13, writingDirection: "ltr" },
   testBtn: { flexDirection: "row-reverse", alignItems: "center", gap: 6, alignSelf: "flex-end", paddingVertical: 4 },
   preview: { fontSize: 12, color: T.textSecondary, textAlign: "right" },
   formulaInput: { fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace", fontSize: 14 },

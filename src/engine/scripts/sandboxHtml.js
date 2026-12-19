@@ -35,6 +35,39 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
     function errorText(err) {
       return String((err && err.message) || err || "שגיאה");
     }
+    var PREFIX = '"use strict";\\n';
+    // The line in the user's code where an error happened, when the
+    // browser tells us (Safari sets err.line; Chrome has it in the stack).
+    function rawLine(e) {
+      if (e && typeof e.line === "number") return e.line;
+      var m = String((e && e.stack) || "").match(/<anonymous>:(\\d+):\\d+/);
+      return m ? Number(m[1]) : null;
+    }
+    function lineOffset() {
+      try { new Function("api", PREFIX + "throw new Error('p')")(); } catch (e) {
+        var r = rawLine(e);
+        return r == null ? null : r - 1;
+      }
+      return null;
+    }
+    var INCOMPLETE = /end of (input|script)|unterminated|unexpected eof|expected .*(\\}|\\))|missing \\}/i;
+    function errorLine(err, code) {
+      if (err && err.name === "SyntaxError") {
+        // Compile longer and longer starts of the code: the first one that
+        // fails for a reason other than "it isn't finished" holds the error.
+        var lines = String(code).split("\\n");
+        for (var k = 1; k <= lines.length; k++) {
+          try { new Function("api", PREFIX + lines.slice(0, k).join("\\n")); }
+          catch (e) { if (!INCOMPLETE.test(String(e.message))) return k; }
+        }
+      }
+      var raw = rawLine(err);
+      var off = lineOffset();
+      return raw != null && off != null && raw - off >= 1 ? raw - off : null;
+    }
+    function fail(err) {
+      return { id: req.id, ok: false, error: errorText(err), line: errorLine(err, req.code) };
+    }
     function plain(value) {
       if (value === undefined || typeof value === "function") return null;
       try { return JSON.parse(JSON.stringify(value)); } catch (e) { return String(value); }
@@ -46,6 +79,7 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
     var api = {
       data: data,
       shifts: data.shifts || {},
+      event: data.event || null,
       action: function (name, args) { actions.push({ action: String(name), args: plain(args) || {} }); },
       saveShift: function (date, shift) { api.action("saveShift", { date: date, shift: shift }); },
       deleteShift: function (date) { api.action("deleteShift", { date: date }); },
@@ -62,15 +96,15 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
     };
     return new Promise(function (resolve) {
       try {
-        var fn = new Function("api", '"use strict";\\n' + req.code);
+        var fn = new Function("api", PREFIX + req.code);
         Promise.resolve(fn(api)).then(
           function (result) {
             resolve({ id: req.id, ok: true, result: plain(result), actions: actions, alerts: alerts, storage: store });
           },
-          function (err) { resolve({ id: req.id, ok: false, error: errorText(err) }); }
+          function (err) { resolve(fail(err)); }
         );
       } catch (err) {
-        resolve({ id: req.id, ok: false, error: errorText(err) });
+        resolve(fail(err));
       }
     });
   }

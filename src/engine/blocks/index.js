@@ -19,6 +19,7 @@ import ListView from "../../components/ListView.js";
 import AdvancedStats, { MONTHLY_SECTIONS } from "../../components/AdvancedStats.js";
 import YearlyStats, { YEARLY_SECTIONS } from "../../components/YearlyStats.js";
 import MonthNavigator from "../../components/MonthNavigator.js";
+import { newBlockId } from "./basic.js";
 
 // ---------- Layout blocks ----------
 
@@ -37,21 +38,28 @@ function StackBlock({ children, ...props }) {
 }
 
 // Rows run right to left, like the rest of the Hebrew UI.
+// Each child gets an equal share of the width.
 function RowBlock({ children, ...props }) {
-  return <View style={[{ flexDirection: "row-reverse" }, boxStyle(props)]}>{children}</View>;
+  return (
+    <View style={[{ flexDirection: "row-reverse", gap: 12 }, boxStyle(props)]}>
+      {React.Children.map(children, (child) => (child ? <View style={{ flex: 1 }}>{child}</View> : null))}
+    </View>
+  );
 }
 
 function SpacerBlock({ size = 12 }) {
   return <View style={{ height: size, width: size }} />;
 }
 
-function TextBlock({ text = "", size = 15, weight = "400", secondary = false, onPress }) {
+const TEXT_SIZES = { small: 13, normal: 15, big: 20, title: 26 };
+
+function TextBlock({ text = "", size = 15, weight = "400", bold = false, secondary = false, onPress }) {
   const label = (
     <Text
       style={{
         color: secondary ? T.textSecondary : T.text,
-        fontSize: size,
-        fontWeight: String(weight),
+        fontSize: TEXT_SIZES[size] || Number(size) || 15,
+        fontWeight: bold ? "700" : String(weight),
         textAlign: "right",
       }}
     >
@@ -61,10 +69,44 @@ function TextBlock({ text = "", size = 15, weight = "400", secondary = false, on
   return onPress ? <TouchableOpacity onPress={onPress}>{label}</TouchableOpacity> : label;
 }
 
-registerBlock("stack", { component: StackBlock, container: true, group: "layout", label: "עמודה" });
-registerBlock("row", { component: RowBlock, container: true, group: "layout", label: "שורה" });
-registerBlock("spacer", { component: SpacerBlock, group: "layout", label: "רווח" });
-registerBlock("text", { component: TextBlock, group: "basic", label: "טקסט" });
+registerBlock("stack", { component: StackBlock, container: true, group: "layout", label: "עמודה", hiddenFromPalette: true });
+registerBlock("row", {
+  component: RowBlock,
+  container: true,
+  group: "layout",
+  label: "שורה (זה לצד זה)",
+  create: () => ({ id: newBlockId(), type: "row", children: [] }),
+});
+registerBlock("spacer", {
+  component: SpacerBlock,
+  group: "layout",
+  label: "רווח",
+  fields: [{ key: "size", label: "גודל", type: "number" }],
+  create: () => ({ id: newBlockId(), type: "spacer", props: { size: 16 } }),
+});
+registerBlock("text", {
+  component: TextBlock,
+  group: "basic",
+  label: "טקסט",
+  describe: (b) => `טקסט · ${String(b.props?.text || "").slice(0, 24)}`,
+  fields: [
+    { key: "text", label: "טקסט", type: "text" },
+    {
+      key: "size",
+      label: "גודל",
+      type: "select",
+      options: [
+        { value: "small", label: "קטן" },
+        { value: "normal", label: "רגיל" },
+        { value: "big", label: "גדול" },
+        { value: "title", label: "כותרת" },
+      ],
+    },
+    { key: "bold", label: "מודגש", type: "boolean" },
+    { key: "secondary", label: "אפור", type: "boolean" },
+  ],
+  create: () => ({ id: newBlockId(), type: "text", props: { text: "טקסט חדש", size: "normal" } }),
+});
 
 // ---------- Screen blocks (the app's existing screens) ----------
 
@@ -155,8 +197,13 @@ function MonthNavigatorBlock({ engine }) {
   return <MonthNavigator displayDate={a.displayDate} onChangeMonth={a.setDisplayDate} />;
 }
 
-registerBlock("calendar", { component: CalendarBlock, group: "screen", label: "לוח שנה", sections: CALENDAR_SECTIONS });
-registerBlock("shiftList", { component: ShiftListBlock, group: "screen", label: "רשימת משמרות" });
-registerBlock("monthlyStats", { component: MonthlyStatsBlock, group: "screen", label: "סיכום חודשי", sections: MONTHLY_SECTIONS });
-registerBlock("yearlyStats", { component: YearlyStatsBlock, group: "screen", label: "סיכום שנתי", sections: YEARLY_SECTIONS });
-registerBlock("monthNavigator", { component: MonthNavigatorBlock, group: "screen", label: "בחירת חודש" });
+registerBlock("calendar", { component: CalendarBlock, group: "screen", hiddenFromPalette: true, label: "לוח שנה", sections: CALENDAR_SECTIONS });
+registerBlock("shiftList", { component: ShiftListBlock, group: "screen", hiddenFromPalette: true, label: "רשימת משמרות" });
+registerBlock("monthlyStats", { component: MonthlyStatsBlock, group: "screen", hiddenFromPalette: true, label: "סיכום חודשי", sections: MONTHLY_SECTIONS });
+registerBlock("yearlyStats", { component: YearlyStatsBlock, group: "screen", hiddenFromPalette: true, label: "סיכום שנתי", sections: YEARLY_SECTIONS });
+registerBlock("monthNavigator", {
+  component: MonthNavigatorBlock,
+  group: "screen",
+  label: "בחירת חודש",
+  create: () => ({ id: newBlockId(), type: "monthNavigator" }),
+});

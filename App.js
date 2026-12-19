@@ -714,7 +714,16 @@ export default function App() {
             />
             <LayoutEditor
               visible={layoutEditorOpen}
-              onClose={() => setLayoutEditorOpen(false)}
+              onClose={(editedPageId) => {
+                setLayoutEditorOpen(false);
+                // Show the page that was being edited.
+                if (layout.pages[editedPageId] && (config.enabledModules || {})[editedPageId] !== false) {
+                  setViewMode(editedPageId);
+                }
+              }}
+              onPageDeleted={(id) => {
+                if (id === viewMode) setViewMode(layout.tabs.find((t) => t !== id) || "calendar");
+              }}
               layout={layout}
               currentPageId={viewMode}
               enabledModules={config.enabledModules}

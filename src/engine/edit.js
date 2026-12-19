@@ -96,3 +96,69 @@ export function resetPage(layout, defaultLayout, pageId) {
   if (!defaultLayout.pages[pageId]) return layout;
   return { ...layout, pages: { ...layout.pages, [pageId]: clone(defaultLayout.pages[pageId]) } };
 }
+
+// ---------- Pages and blocks users add (phase 3) ----------
+
+/** True for the pages the app ships with; those can be hidden, not deleted. */
+export const isBuiltInPage = (defaultLayout, pageId) => !!defaultLayout.pages[pageId];
+
+/** Adds an empty page at the end of the tabs. Returns { layout, pageId }. */
+export function addPage(layout, { id, title = "מסך חדש", icon = "apps-outline" } = {}) {
+  const pageId = id || `p${Date.now().toString(36)}`;
+  const page = {
+    title,
+    tabLabel: title,
+    icon,
+    activeIcon: icon.replace(/-outline$/, ""),
+    root: { id: `${pageId}-root`, type: "scroll", children: [] },
+  };
+  return {
+    pageId,
+    layout: { ...layout, pages: { ...layout.pages, [pageId]: page }, tabs: [...layout.tabs, pageId] },
+  };
+}
+
+export function deletePage(layout, pageId) {
+  if (!layout.pages[pageId] || layout.tabs.length <= 1) return layout;
+  const { [pageId]: _gone, ...pages } = layout.pages;
+  return { ...layout, pages, tabs: layout.tabs.filter((id) => id !== pageId) };
+}
+
+/** Changes a page's title, tab label or icon. */
+export function updatePage(layout, pageId, patch) {
+  return withPage(layout, pageId, (page) => {
+    Object.assign(page, patch);
+    if (patch.icon) page.activeIcon = patch.icon.replace(/-outline$/, "");
+  });
+}
+
+/** Adds a block at the end of a container (the page's root by default). */
+export function addBlock(layout, pageId, parentId, block) {
+  return withPage(layout, pageId, (page) => {
+    const parent = parentId ? findBlock(page.root, parentId) : page.root;
+    if (!parent) return;
+    parent.children = [...(parent.children || []), clone(block)];
+  });
+}
+
+export function deleteBlock(layout, pageId, blockId) {
+  return withPage(layout, pageId, (page) => {
+    const parent = findParent(page.root, blockId);
+    if (!parent) return;
+    parent.children = parent.children.filter((c) => c.id !== blockId);
+  });
+}
+
+/** Sets one setting: a prop, or "@onPress" for the block's tap action. */
+export function setBlockField(layout, pageId, blockId, key, value) {
+  return withPage(layout, pageId, (page) => {
+    const block = findBlock(page.root, blockId);
+    if (!block) return;
+    if (key === "@onPress") {
+      if (value) block.onPress = value;
+      else delete block.onPress;
+      return;
+    }
+    block.props = { ...(block.props || {}), [key]: value };
+  });
+}

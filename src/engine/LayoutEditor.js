@@ -1,7 +1,13 @@
 /**
- * The layout editor ("עריכת המסכים", from the side menu): reorder and hide
- * the tabs, and the blocks and cards of each page. Every change is saved
- * at once, and the screen behind the sheet redraws with it.
+ * The layout editor ("עריכת המסכים", from the side menu).
+ *
+ * - Tabs: reorder, show or hide, add a new page.
+ * - A page: rename, pick an icon, delete it (pages users added).
+ * - Its blocks: reorder, hide, open a block's settings, delete it, add new
+ *   blocks from the palette into the page or into a card or row.
+ * - Cards inside the built-in screens (sections): reorder and hide.
+ *
+ * Every change is saved at once, and the screen behind the sheet redraws.
  */
 import React, { useEffect, useState } from "react";
 import {
@@ -13,13 +19,16 @@ import {
   Switch,
   StyleSheet,
   Alert,
+  TextInput,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { darkTheme as T, themedStyles } from "../constants/theme.js";
-import { getBlockDef } from "./registry.js";
+import { getBlockDef, listBlockTypes } from "./registry.js";
 import { DEFAULT_LAYOUT } from "./layout.js";
 import { allSectionsInOrder } from "./sections.js";
+import { ICONS } from "./fields.js";
+import BlockSettings from "./editor/BlockSettings.js";
 import {
   moveTab,
   moveBlock,
@@ -27,6 +36,13 @@ import {
   moveSection,
   setSectionHidden,
   resetPage,
+  addPage,
+  deletePage,
+  updatePage,
+  addBlock,
+  deleteBlock,
+  setBlockField,
+  isBuiltInPage,
 } from "./edit.js";
 
 const ArrowButtons = ({ onUp, onDown, canUp, canDown }) => (
@@ -52,12 +68,19 @@ const ArrowButtons = ({ onUp, onDown, canUp, canDown }) => (
   </View>
 );
 
-const EditRow = ({ label, icon, shown, onToggle, canHide = true, arrows, nested, last }) => (
-  <View style={[styles.row, nested && styles.nestedRow, !last && styles.rowBorder]}>
+const EditRow = ({ label, icon, shown = true, onToggle, canHide = true, arrows, depth = 0, onPress, open, last }) => (
+  <View style={[styles.row, depth > 0 && { paddingRight: 12 + depth * 20, backgroundColor: T.bg }, !last && styles.rowBorder]}>
     {icon ? <Ionicons name={icon} size={18} color={shown ? T.accent : T.textSecondary} /> : null}
-    <Text style={[styles.rowLabel, !shown && styles.hiddenLabel]} numberOfLines={1}>
-      {label}
-    </Text>
+    <TouchableOpacity style={{ flex: 1 }} onPress={onPress} disabled={!onPress} accessibilityLabel={label}>
+      <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 6 }}>
+        <Text style={[styles.rowLabel, !shown && styles.hiddenLabel]} numberOfLines={1}>
+          {label}
+        </Text>
+        {onPress ? (
+          <Ionicons name={open ? "chevron-down" : "chevron-back"} size={14} color={T.textSecondary} />
+        ) : null}
+      </View>
+    </TouchableOpacity>
     {arrows}
     {onToggle ? (
       <Switch
@@ -70,13 +93,7 @@ const EditRow = ({ label, icon, shown, onToggle, canHide = true, arrows, nested,
   </View>
 );
 
-/** The blocks the editor lists for a page: the root's children, or the root. */
-const pageBlocks = (page) =>
-  Array.isArray(page?.root?.children) && page.root.children.length
-    ? page.root.children.map((b, i, all) => ({ block: b, index: i, count: all.length, movable: true }))
-    : page?.root
-      ? [{ block: page.root, index: 0, count: 1, movable: false }]
-      : [];
+const PALETTE = () => listBlockTypes().filter((d) => d.create && !d.hiddenFromPalette);
 
 export default function LayoutEditor({
   visible,
@@ -87,34 +104,198 @@ export default function LayoutEditor({
   onChangeLayout,
   onToggleTab,
   onResetAll,
+  onPageDeleted,
 }) {
   const insets = useSafeAreaInsets();
   const [pageId, setPageId] = useState(currentPageId);
+  const [openBlock, setOpenBlock] = useState(null);
+  const [paletteFor, setPaletteFor] = useState(null);
+  const [nameDraft, setNameDraft] = useState("");
+
   useEffect(() => {
     if (visible) setPageId(layout.pages[currentPageId] ? currentPageId : layout.tabs[0]);
   }, [visible]);
+  // A deleted page: go to the first one left.
+  useEffect(() => {
+    if (!layout.pages[pageId]) setPageId(layout.tabs[0]);
+  }, [layout, pageId]);
 
   const page = layout.pages[pageId];
-  const shownTabs = layout.tabs.filter((id) => enabledModules[id] !== false);
+  useEffect(() => {
+    setNameDraft(page?.title || "");
+    setOpenBlock(null);
+    setPaletteFor(null);
+  }, [pageId]);
 
-  const confirmReset = (title, message, onYes) =>
+  const shownTabs = layout.tabs.filter((id) => enabledModules[id] !== false);
+  const pagesList = layout.tabs.map((id) => ({ id, title: layout.pages[id]?.title }));
+  const builtIn = isBuiltInPage(DEFAULT_LAYOUT, pageId);
+
+  const confirm = (title, message, yesText, onYes) =>
     Alert.alert(title, message, [
       { text: "ביטול", style: "cancel" },
-      { text: "איפוס", style: "destructive", onPress: onYes },
+      { text: yesText, style: "destructive", onPress: onYes },
     ]);
 
+  const commitName = () => {
+    const title = nameDraft.trim();
+    if (!title || title === page?.title) return;
+    onChangeLayout(updatePage(layout, pageId, { title, tabLabel: title }));
+  };
+
+  const addNewPage = () => {
+    const { layout: next, pageId: id } = addPage(layout);
+    onChangeLayout(next);
+    setPageId(id);
+  };
+
+  const applyFields = (blockId, patch) => {
+    let next = layout;
+    for (const [key, value] of Object.entries(patch)) {
+      next = setBlockField(next, pageId, blockId, key, value);
+    }
+    onChangeLayout(next);
+  };
+
+  const palette = (parentId, depth) => (
+    <View style={[styles.palette, { marginRight: 12 + depth * 20 }]}>
+      {PALETTE().map((def) => (
+        <TouchableOpacity
+          key={def.type}
+          style={styles.paletteItem}
+          onPress={() => {
+            const block = def.create();
+            onChangeLayout(addBlock(layout, pageId, parentId, block));
+            setPaletteFor(null);
+            if (def.fields?.length) setOpenBlock(block.id);
+          }}
+        >
+          <Text style={styles.paletteText}>{def.label}</Text>
+        </TouchableOpacity>
+      ))}
+    </View>
+  );
+
+  const addRow = (parentId, depth) => (
+    <View key={`add-${parentId}`}>
+      <TouchableOpacity
+        style={[styles.row, styles.rowBorder, { paddingRight: 12 + depth * 20 }]}
+        onPress={() => setPaletteFor(paletteFor === parentId ? null : parentId)}
+      >
+        <Ionicons name="add-circle" size={20} color={T.accent} />
+        <Text style={[styles.rowLabel, { color: T.accent }]}>
+          {depth === 0 ? "הוסף רכיב למסך" : "הוסף רכיב לכאן"}
+        </Text>
+      </TouchableOpacity>
+      {paletteFor === parentId ? palette(parentId, depth) : null}
+    </View>
+  );
+
+  // One block, its settings, its cards (sections), and its children.
+  const renderBlock = (block, siblings, index, depth, isRoot) => {
+    const def = getBlockDef(block.type);
+    const label = def?.describe ? def.describe(block) : def?.label || block.type;
+    const sectionIds = (def?.sections || []).map((s) => s.id);
+    const order = allSectionsInOrder(sectionIds, block.props?.sections);
+    const hiddenSections = new Set(block.props?.sections?.hidden || []);
+    const isOpen = openBlock === block.id;
+    const canEdit = !isRoot && (def?.fields?.length || def?.create);
+    const childDepth = isRoot ? depth : depth + 1;
+
+    return (
+      <View key={block.id || index}>
+        {!isRoot || !def?.container ? (
+          <EditRow
+            label={label}
+            depth={depth}
+            shown={!block.hidden}
+            onToggle={isRoot ? null : (v) => onChangeLayout(setBlockHidden(layout, pageId, block.id, !v))}
+            onPress={canEdit ? () => setOpenBlock(isOpen ? null : block.id) : null}
+            open={isOpen}
+            arrows={
+              isRoot ? null : (
+                <ArrowButtons
+                  canUp={index > 0}
+                  canDown={index < siblings - 1}
+                  onUp={() => onChangeLayout(moveBlock(layout, pageId, block.id, -1))}
+                  onDown={() => onChangeLayout(moveBlock(layout, pageId, block.id, 1))}
+                />
+              )
+            }
+          />
+        ) : null}
+
+        {isOpen ? (
+          <View style={[styles.settings, { marginRight: 12 + depth * 20 }]}>
+            <BlockSettings
+              block={block}
+              def={def}
+              pages={pagesList}
+              onChange={(patch) => applyFields(block.id, patch)}
+            />
+            <TouchableOpacity
+              style={styles.deleteBlock}
+              onPress={() =>
+                confirm("מחיקת רכיב", `למחוק את "${label}"?`, "מחק", () => {
+                  onChangeLayout(deleteBlock(layout, pageId, block.id));
+                  setOpenBlock(null);
+                })
+              }
+            >
+              <Ionicons name="trash-outline" size={16} color={T.red} />
+              <Text style={{ color: T.red, fontWeight: "600" }}>מחק רכיב</Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
+
+        {order.map((sid, si) => {
+          const meta = def.sections.find((s) => s.id === sid);
+          return (
+            <EditRow
+              key={sid}
+              depth={childDepth}
+              label={meta?.label || sid}
+              shown={!hiddenSections.has(sid)}
+              onToggle={(v) => onChangeLayout(setSectionHidden(layout, pageId, block.id, sid, !v))}
+              arrows={
+                <ArrowButtons
+                  canUp={si > 0}
+                  canDown={si < order.length - 1}
+                  onUp={() => onChangeLayout(moveSection(layout, pageId, block.id, sectionIds, sid, -1))}
+                  onDown={() => onChangeLayout(moveSection(layout, pageId, block.id, sectionIds, sid, 1))}
+                />
+              }
+            />
+          );
+        })}
+
+        {def?.container ? (
+          <>
+            {(block.children || []).map((child, ci, all) =>
+              renderBlock(child, all.length, ci, childDepth, false),
+            )}
+            {addRow(block.id, childDepth)}
+          </>
+        ) : null}
+      </View>
+    );
+  };
+
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => onClose(pageId)}>
       <View style={[styles.sheet, { paddingTop: 12 }]}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={onClose} hitSlop={10} accessibilityLabel="סגירה">
+          <TouchableOpacity onPress={() => onClose(pageId)} hitSlop={10} accessibilityLabel="סגירה">
             <Text style={styles.done}>סיום</Text>
           </TouchableOpacity>
           <Text style={styles.title}>עריכת המסכים</Text>
           <View style={{ width: 40 }} />
         </View>
 
-        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32 }}>
+        <ScrollView
+          contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32 }}
+          keyboardShouldPersistTaps="handled"
+        >
           <Text style={styles.groupTitle}>לשוניות</Text>
           <Text style={styles.hint}>הסדר בסרגל התחתון, מימין לשמאל.</Text>
           <View style={styles.card}>
@@ -129,7 +310,6 @@ export default function LayoutEditor({
                   shown={shown}
                   canHide={shownTabs.length > 1}
                   onToggle={(v) => onToggleTab(id, v)}
-                  last={i === layout.tabs.length - 1}
                   arrows={
                     <ArrowButtons
                       canUp={i > 0}
@@ -141,6 +321,10 @@ export default function LayoutEditor({
                 />
               );
             })}
+            <TouchableOpacity style={styles.row} onPress={addNewPage}>
+              <Ionicons name="add-circle" size={20} color={T.accent} />
+              <Text style={[styles.rowLabel, { color: T.accent }]}>מסך חדש</Text>
+            </TouchableOpacity>
           </View>
 
           <Text style={styles.groupTitle}>מה מופיע בכל מסך</Text>
@@ -159,74 +343,70 @@ export default function LayoutEditor({
           </ScrollView>
 
           {page ? (
-            <View style={styles.card}>
-              {pageBlocks(page).map(({ block, index, count, movable }, bi, list) => {
-                const def = getBlockDef(block.type);
-                const sectionIds = (def?.sections || []).map((s) => s.id);
-                const order = allSectionsInOrder(sectionIds, block.props?.sections);
-                const hiddenSections = new Set(block.props?.sections?.hidden || []);
-                const lastBlock = bi === list.length - 1;
-                return (
-                  <View key={block.id || bi}>
-                    <EditRow
-                      label={def?.label || block.type}
-                      shown={!block.hidden}
-                      onToggle={movable ? (v) => onChangeLayout(setBlockHidden(layout, pageId, block.id, !v)) : null}
-                      last={lastBlock && !order.length}
-                      arrows={
-                        movable ? (
-                          <ArrowButtons
-                            canUp={index > 0}
-                            canDown={index < count - 1}
-                            onUp={() => onChangeLayout(moveBlock(layout, pageId, block.id, -1))}
-                            onDown={() => onChangeLayout(moveBlock(layout, pageId, block.id, 1))}
-                          />
-                        ) : null
-                      }
-                    />
-                    {order.map((sid, si) => {
-                      const meta = def.sections.find((s) => s.id === sid);
-                      return (
-                        <EditRow
-                          key={sid}
-                          nested
-                          label={meta?.label || sid}
-                          shown={!hiddenSections.has(sid)}
-                          onToggle={(v) =>
-                            onChangeLayout(setSectionHidden(layout, pageId, block.id, sid, !v))
-                          }
-                          last={lastBlock && si === order.length - 1}
-                          arrows={
-                            <ArrowButtons
-                              canUp={si > 0}
-                              canDown={si < order.length - 1}
-                              onUp={() => onChangeLayout(moveSection(layout, pageId, block.id, sectionIds, sid, -1))}
-                              onDown={() => onChangeLayout(moveSection(layout, pageId, block.id, sectionIds, sid, 1))}
-                            />
-                          }
-                        />
-                      );
-                    })}
-                  </View>
-                );
-              })}
-            </View>
+            <>
+              <View style={[styles.card, { padding: 12, gap: 10, marginBottom: 12 }]}>
+                <Text style={styles.fieldLabel}>שם המסך</Text>
+                <TextInput
+                  style={styles.input}
+                  value={nameDraft}
+                  onChangeText={setNameDraft}
+                  onEndEditing={commitName}
+                  onBlur={commitName}
+                  textAlign="right"
+                />
+                <Text style={styles.fieldLabel}>סמל</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+                  {ICONS.map((icon) => (
+                    <TouchableOpacity
+                      key={icon}
+                      onPress={() => onChangeLayout(updatePage(layout, pageId, { icon }))}
+                      style={[styles.iconChip, page.icon === icon && styles.chipActive]}
+                    >
+                      <Ionicons name={icon} size={20} color={page.icon === icon ? "#fff" : T.text} />
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              </View>
+
+              <View style={styles.card}>
+                {renderBlock(page.root, 1, 0, 0, true)}
+              </View>
+            </>
           ) : null}
 
+          {builtIn ? (
+            <TouchableOpacity
+              style={styles.resetBtn}
+              onPress={() =>
+                confirm("איפוס המסך", "להחזיר את המסך הזה למצב המקורי?", "איפוס", () =>
+                  onChangeLayout(resetPage(layout, DEFAULT_LAYOUT, pageId)),
+                )
+              }
+            >
+              <Text style={styles.resetText}>איפוס המסך הזה</Text>
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              style={styles.resetBtn}
+              onPress={() =>
+                confirm("מחיקת מסך", `למחוק את "${page?.title}" וכל מה שבו?`, "מחק", () => {
+                  onChangeLayout(deletePage(layout, pageId));
+                  onPageDeleted?.(pageId);
+                })
+              }
+            >
+              <Text style={[styles.resetText, { color: T.red }]}>מחיקת המסך הזה</Text>
+            </TouchableOpacity>
+          )}
           <TouchableOpacity
             style={styles.resetBtn}
             onPress={() =>
-              confirmReset("איפוס המסך", "להחזיר את המסך הזה למצב המקורי?", () =>
-                onChangeLayout(resetPage(layout, DEFAULT_LAYOUT, pageId)),
+              confirm(
+                "איפוס הכל",
+                "להחזיר את כל המסכים והלשוניות למצב המקורי? מסכים שהוספת יימחקו.",
+                "איפוס",
+                onResetAll,
               )
-            }
-          >
-            <Text style={styles.resetText}>איפוס המסך הזה</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.resetBtn}
-            onPress={() =>
-              confirmReset("איפוס הכל", "להחזיר את כל המסכים והלשוניות למצב המקורי?", onResetAll)
             }
           >
             <Text style={[styles.resetText, { color: T.red }]}>איפוס כל המסכים</Text>
@@ -271,9 +451,8 @@ const styles = themedStyles(() => StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
-  nestedRow: { paddingRight: 32, backgroundColor: T.bg },
   rowBorder: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: T.border },
-  rowLabel: { flex: 1, fontSize: 15, color: T.text, textAlign: "right" },
+  rowLabel: { flexShrink: 1, fontSize: 15, color: T.text, textAlign: "right" },
   hiddenLabel: { color: T.textSecondary, textDecorationLine: "line-through" },
   arrows: { flexDirection: "row", gap: 4 },
   arrowBtn: {
@@ -294,9 +473,52 @@ const styles = themedStyles(() => StyleSheet.create({
     borderColor: T.border,
     backgroundColor: T.cardBg,
   },
+  iconChip: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: T.border,
+    backgroundColor: T.cardBg,
+  },
   chipActive: { backgroundColor: T.accent, borderColor: T.accent },
   chipText: { fontSize: 14, color: T.text },
   chipTextActive: { color: "#fff", fontWeight: "700" },
+  fieldLabel: { fontSize: 12, fontWeight: "700", color: T.textSecondary, textAlign: "right" },
+  input: {
+    borderWidth: 1,
+    borderColor: T.border,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    fontSize: 15,
+    color: T.text,
+    backgroundColor: T.cardBg,
+  },
+  settings: {
+    paddingHorizontal: 12,
+    paddingBottom: 8,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: T.border,
+  },
+  deleteBlock: { flexDirection: "row-reverse", alignItems: "center", gap: 6, paddingVertical: 8 },
+  palette: {
+    flexDirection: "row-reverse",
+    flexWrap: "wrap",
+    gap: 8,
+    padding: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: T.border,
+  },
+  paletteItem: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: T.accentLight,
+  },
+  paletteText: { fontSize: 14, fontWeight: "600", color: T.accent },
   resetBtn: { marginTop: 16, alignItems: "center", paddingVertical: 12 },
   resetText: { fontSize: 15, fontWeight: "600", color: T.accent },
 }));

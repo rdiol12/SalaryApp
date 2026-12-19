@@ -1,0 +1,204 @@
+/**
+ * Basic blocks users place on their own pages. Each lists `fields`, which
+ * the block settings form in the layout editor is built from, and
+ * `create()`, the block a new one starts as.
+ *
+ * Field types: text, number, boolean, select (options), data (a live value
+ * from DATA_FIELDS, stored as "=path"), format, color, icon, action.
+ */
+import React from "react";
+import { View, Text, ScrollView, TouchableOpacity, Platform } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { registerBlock } from "../registry.js";
+import { darkTheme as T } from "../../constants/theme.js";
+import { formatValue, dataFieldLabel } from "../fields.js";
+
+const colorOf = (name) => (name && T[name]) || T.accent;
+
+const cardStyle = () => ({
+  backgroundColor: T.cardBg,
+  borderRadius: T.radiusMd,
+  borderWidth: 1,
+  borderColor: T.border,
+  padding: 16,
+});
+
+// ---------- Containers ----------
+
+function ScrollBlock({ children }) {
+  const insets = useSafeAreaInsets();
+  // Room for the floating tab bar, like the built-in screens.
+  const bottomPad = (Platform.OS === "ios" ? insets.bottom || 20 : 20) + 68;
+  return (
+    <ScrollView
+      style={{ flex: 1, backgroundColor: T.bg }}
+      contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: bottomPad }}
+      showsVerticalScrollIndicator={false}
+    >
+      {children}
+    </ScrollView>
+  );
+}
+
+function CardBlock({ title, children }) {
+  return (
+    <View style={[cardStyle(), { gap: 10 }]}>
+      {title ? (
+        <Text style={{ color: T.textSecondary, fontSize: 13, fontWeight: "700", textAlign: "right" }}>
+          {title}
+        </Text>
+      ) : null}
+      {children}
+    </View>
+  );
+}
+
+// ---------- Basic ----------
+
+function StatCardBlock({ label, value, format = "number", icon, color }) {
+  const c = colorOf(color);
+  return (
+    <View style={[cardStyle(), { alignItems: "flex-end", gap: 6 }]}>
+      <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 6 }}>
+        {icon ? <Ionicons name={icon} size={16} color={c} /> : null}
+        <Text style={{ color: T.textSecondary, fontSize: 13, fontWeight: "600" }}>{label}</Text>
+      </View>
+      <Text style={{ color: c === T.text ? T.text : c, fontSize: 26, fontWeight: "800" }}>
+        {formatValue(value, format)}
+      </Text>
+    </View>
+  );
+}
+
+function ProgressBlock({ label, value, max, color }) {
+  const v = Number(value) || 0;
+  const m = Number(max) || 0;
+  const ratio = m > 0 ? Math.min(Math.max(v / m, 0), 1) : 0;
+  const done = m > 0 && v >= m;
+  const c = done ? T.green : colorOf(color);
+  return (
+    <View style={{ gap: 8 }}>
+      <View style={{ flexDirection: "row-reverse", justifyContent: "space-between" }}>
+        <Text style={{ color: T.text, fontSize: 14, fontWeight: "600" }}>{label}</Text>
+        <Text style={{ color: c, fontSize: 14, fontWeight: "700" }}>{Math.round(ratio * 100)}%</Text>
+      </View>
+      <View style={{ height: 10, borderRadius: 5, backgroundColor: T.tintStrong, overflow: "hidden" }}>
+        <View style={{ width: `${ratio * 100}%`, height: "100%", borderRadius: 5, backgroundColor: c }} />
+      </View>
+    </View>
+  );
+}
+
+function ButtonBlock({ label, icon, color, onPress }) {
+  const c = colorOf(color);
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      disabled={!onPress}
+      activeOpacity={0.7}
+      style={{
+        flexDirection: "row-reverse",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 8,
+        paddingVertical: 14,
+        borderRadius: T.radiusMd,
+        backgroundColor: c,
+        opacity: onPress ? 1 : 0.6,
+      }}
+    >
+      {icon ? <Ionicons name={icon} size={18} color="#fff" /> : null}
+      <Text style={{ color: "#fff", fontSize: 16, fontWeight: "700" }}>{label}</Text>
+    </TouchableOpacity>
+  );
+}
+
+function DividerBlock() {
+  return <View style={{ height: 1, backgroundColor: T.border, marginVertical: 4 }} />;
+}
+
+// ---------- Registration ----------
+
+let counter = 0;
+/** A new block id; unique on this phone. */
+export const newBlockId = () => `b${Date.now().toString(36)}${(counter++).toString(36)}`;
+
+registerBlock("scroll", {
+  component: ScrollBlock,
+  container: true,
+  group: "layout",
+  label: "מסך גלילה",
+  hiddenFromPalette: true,
+});
+
+registerBlock("card", {
+  component: CardBlock,
+  container: true,
+  group: "layout",
+  label: "כרטיס",
+  fields: [{ key: "title", label: "כותרת", type: "text" }],
+  create: () => ({ id: newBlockId(), type: "card", props: { title: "כרטיס חדש" }, children: [] }),
+});
+
+registerBlock("statCard", {
+  component: StatCardBlock,
+  group: "basic",
+  label: "מספר",
+  describe: (b) => `${b.props?.label || "מספר"} · ${dataFieldLabel(String(b.props?.value || "").slice(1))}`,
+  fields: [
+    { key: "label", label: "כותרת", type: "text" },
+    { key: "value", label: "ערך", type: "data" },
+    { key: "format", label: "תצוגה", type: "format" },
+    { key: "icon", label: "סמל", type: "icon" },
+    { key: "color", label: "צבע", type: "color" },
+  ],
+  create: () => ({
+    id: newBlockId(),
+    type: "statCard",
+    props: { label: "נטו החודש", value: "=month.net", format: "currency", icon: "cash-outline", color: "accent" },
+  }),
+});
+
+registerBlock("progress", {
+  component: ProgressBlock,
+  group: "basic",
+  label: "פס התקדמות",
+  fields: [
+    { key: "label", label: "כותרת", type: "text" },
+    { key: "value", label: "ערך", type: "data" },
+    { key: "max", label: "מתוך", type: "data" },
+    { key: "color", label: "צבע", type: "color" },
+  ],
+  create: () => ({
+    id: newBlockId(),
+    type: "progress",
+    props: { label: "התקדמות ליעד", value: "=month.net", max: "=goal.target", color: "accent" },
+  }),
+});
+
+registerBlock("button", {
+  component: ButtonBlock,
+  group: "basic",
+  label: "כפתור",
+  describe: (b) => `כפתור · ${b.props?.label || ""}`,
+  fields: [
+    { key: "label", label: "טקסט", type: "text" },
+    { key: "@onPress", label: "מה קורה בלחיצה", type: "action" },
+    { key: "icon", label: "סמל", type: "icon" },
+    { key: "color", label: "צבע", type: "color" },
+  ],
+  create: () => ({
+    id: newBlockId(),
+    type: "button",
+    props: { label: "הוסף משמרת", icon: "add-circle-outline", color: "accent" },
+    onPress: { action: "openAddShift" },
+  }),
+});
+
+registerBlock("divider", {
+  component: DividerBlock,
+  group: "basic",
+  label: "קו מפריד",
+  create: () => ({ id: newBlockId(), type: "divider" }),
+});

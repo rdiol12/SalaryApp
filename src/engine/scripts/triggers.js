@@ -88,7 +88,7 @@ export function useScriptTriggers(getState) {
     if (!host || !engine) return;
     const answer = await run(host, engine, block.id, block.props.code, { event: { name: event, ...payload } });
     if (!answer.ok) {
-      await writeLog(block.id, { at: Date.now(), event, ok: false, error: answer.error });
+      await writeLog(block.id, { at: Date.now(), event, ok: false, error: answer.error, line: answer.line });
       return;
     }
     host.saveStorage(block.id, answer.storage);

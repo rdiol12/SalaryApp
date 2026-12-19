@@ -69,10 +69,11 @@ export async function runScriptWith(host, engine, blockId, code, extra) {
   return host.run(code, { data: { ...scriptDataOf(engine), ...extra }, storage: host.getStorage(blockId) });
 }
 
-function ErrorText({ error }) {
+function ErrorText({ error, line }) {
+  const head = line ? t("שגיאה בסקריפט (שורה {0})", line) : t("שגיאה בסקריפט");
   return (
     <Text style={flip({ color: T.red, fontSize: 13, textAlign: "right" })} selectable>
-      {t("שגיאה בסקריפט: {0}", error)}
+      {`${head}: ${error}`}
     </Text>
   );
 }
@@ -112,7 +113,7 @@ function EventScriptStatus({ block, engine, on }) {
         {entry ? t("רץ לאחרונה: {0}", describeWhen(entry.at)) : t("עוד לא רץ")}
         {entry?.result ? ` · ${entry.result}` : ""}
       </Text>
-      {entry && !entry.ok && entry.error ? <ErrorText error={entry.error} /> : null}
+      {entry && !entry.ok && entry.error ? <ErrorText error={entry.error} line={entry.line} /> : null}
       {entry?.backup ? (
         <TouchableOpacity onPress={undo} style={flip({ flexDirection: "row-reverse", alignItems: "center", gap: 6 })}>
           <Ionicons name="arrow-undo" size={16} color={T.accent} />
@@ -134,7 +135,7 @@ function RunnableScript({ block, engine, code = "", mode = "show", buttonLabel =
   const dataKey = dataKeyOf(engine);
 
   const show = (answer) => {
-    if (!answer.ok) return setState({ running: false, result: null, error: answer.error });
+    if (!answer.ok) return setState({ running: false, result: null, error: answer.error, line: answer.line });
     setState({
       running: false,
       result: resultToBlock(answer.result, isKnownBlockType, `${block.id}-out`),
@@ -254,7 +255,7 @@ function RunnableScript({ block, engine, code = "", mode = "show", buttonLabel =
           <Text style={{ color: T.accent, fontSize: 14, fontWeight: "600" }}>{t("ביטול מה שהסקריפט שינה")}</Text>
         </TouchableOpacity>
       ) : null}
-      {state.error ? <ErrorText error={state.error} /> : null}
+      {state.error ? <ErrorText error={state.error} line={state.line} /> : null}
       {state.result ? <BlockView block={state.result} /> : null}
     </>
   );

@@ -34,6 +34,7 @@ import {
 } from "./src/utils/shiftColors.js";
 import FloatingButton from "./src/components/FloatingButton.js";
 import SideDrawer from "./src/components/SideDrawer.js";
+import { ABOUT_SMOKE, smokeLog, SmokeOverlay } from "./src/debug/drawerSmoke.js";
 import { pickAndRestoreBackup } from "./src/components/settings/DataManagement.js";
 import BottomTabs from "./src/components/BottomTabs.js";
 import ShiftClockBar from "./src/components/ShiftClockBar.js";
@@ -136,7 +137,7 @@ export default function App() {
 
   useEffect(() => {
     AsyncStorage.getItem("onboarding_done").then((val) => {
-      setOnboardingDone(!!val);
+      setOnboardingDone(ABOUT_SMOKE ? true : !!val);
     });
   }, []);
 
@@ -174,6 +175,17 @@ export default function App() {
   const [editingData, setEditingData] = useState(null);
   const [lastTappedDate, setLastTappedDate] = useState(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  // CI diagnostics only: keep reopening the About sheet so drags can be tested.
+  useEffect(() => {
+    if (!ABOUT_SMOKE || onboardingDone !== true) return;
+    const t = setInterval(() => {
+      setModals((m) => {
+        if (!m.about) smokeLog("auto-open about");
+        return m.about ? m : { ...m, about: true };
+      });
+    }, 6000);
+    return () => clearInterval(t);
+  }, [onboardingDone]);
 
   // Improved swipe navigation with velocity detection and animations
   // Only include enabled modules in swipe order
@@ -730,6 +742,7 @@ export default function App() {
         {appLockOn && locked && (
           <AuthScreen isEnabled onAuthenticated={() => setLocked(false)} />
         )}
+        <SmokeOverlay />
       </GestureHandlerRootView>
     </SafeAreaProvider>
   );

@@ -1,3 +1,4 @@
+import { smokeLog } from "../debug/drawerSmoke.js";
 import SettingsModal from "./SettingsModal.js";
 import ShiftDetailsModal from "./ShiftDetailsModal.js";
 import AddShiftModal from "./AddShiftModal.js";
@@ -31,7 +32,10 @@ export default function ModalManager({
   const closeQuickAdd = () =>
     setModals((prev) => ({ ...prev, quickAdd: false }));
   const closePayslip = () => setModals((prev) => ({ ...prev, payslip: false }));
-  const closeAbout = () => setModals((prev) => ({ ...prev, about: false }));
+  const closeAbout = () => {
+    smokeLog("closeAbout called");
+    setModals((prev) => ({ ...prev, about: false }));
+  };
 
   return (
     <>

@@ -9,6 +9,7 @@ import {
   Easing,
   useWindowDimensions,
 } from "react-native";
+import { smokeLog } from "../../debug/drawerSmoke.js";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { darkTheme as T } from "../../constants/theme.js";
 
@@ -59,6 +60,7 @@ export default function SwipeSheet({ visible, onClose, children, backgroundColor
   }, [visible]);
 
   const release = (_, g) => {
+    smokeLog("release dy", Math.round(g.dy), "vy", g.vy.toFixed(2));
     if (g.dy > 120 || g.vy > 0.8) {
       onCloseRef.current?.();
     } else {
@@ -75,17 +77,24 @@ export default function SwipeSheet({ visible, onClose, children, backgroundColor
   // finger moves down, so normal scrolling keeps working.
   const contentPan = useRef(
     PanResponder.create({
-      onMoveShouldSetPanResponderCapture: (_, g) =>
-        atTop.current && g.dy > 6 && Math.abs(g.dy) > Math.abs(g.dx) * 1.2,
+      onMoveShouldSetPanResponderCapture: (_, g) => {
+        const r = atTop.current && g.dy > 6 && Math.abs(g.dy) > Math.abs(g.dx) * 1.2;
+        smokeLog("content capture?", r, "atTop", atTop.current, "dy", Math.round(g.dy));
+        return r;
+      },
+      onPanResponderGrant: () => smokeLog("content GRANT"),
       onPanResponderMove: (_, g) => translateY.setValue(Math.max(0, g.dy)),
       onPanResponderRelease: (...a) => release(...a),
-      onPanResponderTerminate: () =>
-        Animated.spring(translateY, { toValue: 0, useNativeDriver: true }).start(),
+      onPanResponderTerminate: () => {
+        smokeLog("TERMINATE");
+        Animated.spring(translateY, { toValue: 0, useNativeDriver: true }).start();
+      },
     }),
   ).current;
 
   const scrollProps = {
     onScroll: (e) => {
+      smokeLog("scroll y", Math.round(e.nativeEvent.contentOffset.y));
       atTop.current = e.nativeEvent.contentOffset.y <= 0;
     },
     scrollEventThrottle: 16,
@@ -95,16 +104,23 @@ export default function SwipeSheet({ visible, onClose, children, backgroundColor
 
   const pan = useRef(
     PanResponder.create({
-      onMoveShouldSetPanResponder: (_, g) => g.dy > 4 && Math.abs(g.dy) > Math.abs(g.dx),
+      onMoveShouldSetPanResponder: (_, g) => {
+        const r = g.dy > 4 && Math.abs(g.dy) > Math.abs(g.dx);
+        smokeLog("header move?", r, "dy", Math.round(g.dy));
+        return r;
+      },
+      onPanResponderGrant: () => smokeLog("header GRANT"),
       onPanResponderMove: (_, g) => translateY.setValue(Math.max(0, g.dy)),
       onPanResponderRelease: (...a) => release(...a),
-      onPanResponderTerminate: () =>
-        Animated.spring(translateY, { toValue: 0, useNativeDriver: true }).start(),
+      onPanResponderTerminate: () => {
+        smokeLog("TERMINATE");
+        Animated.spring(translateY, { toValue: 0, useNativeDriver: true }).start();
+      },
     }),
   ).current;
 
   // Spread on the drag area; kept as a real native view (see below).
-  const dragHandlers = { ...pan.panHandlers, collapsable: false };
+  const dragHandlers = { ...pan.panHandlers, collapsable: false, onLayout: (e) => smokeLog("header layout", e.nativeEvent.layout) };
 
   if (!mounted) return null;
 
@@ -135,7 +151,9 @@ export default function SwipeSheet({ visible, onClose, children, backgroundColor
             native (Fabric), so touches on its empty space land on the parent and
             its pan handlers never see them. Web keeps every View, which is why
             this only failed on phones. */}
-        <View style={styles.content} collapsable={false} {...contentPan.panHandlers}>
+        <View style={styles.content} collapsable={false} {...contentPan.panHandlers}
+          onLayout={(e) => smokeLog("content layout", e.nativeEvent.layout)}
+          onTouchStart={(e) => smokeLog("content touchStart y", Math.round(e.nativeEvent.pageY))}>
           {children({ dragHandlers, scrollProps })}
         </View>
       </Animated.View>

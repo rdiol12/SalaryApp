@@ -194,7 +194,7 @@ export function buildWidgetSnapshot(
     startTime: clockStart ? new Date(clockStart) : null,
     clockJobId,
   }).map((item) => ({
-    // Short labels: "התחל · ממילא" fits the widget better.
+    // Short labels: "התחל · מסעדה" fits the widget better.
     title: item.title.replace("משמרת · ", "· "),
     url: shortcutUrl(APP_SCHEME, item),
   }));

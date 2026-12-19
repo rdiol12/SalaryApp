@@ -27,7 +27,7 @@ const shift = (date, hours = 8) => ({
 const setup = (months = 12) => {
   const full = migrateConfig(base);
   const second = createJob({
-    name: "ממילא",
+    name: "מסעדה",
     settings: {
       hourlyRate: "50",
       travelDaily: "0",

@@ -302,7 +302,7 @@ class SalaryWidgetProvider : AppWidgetProvider() {
           v.setViewVisibility(row.row, View.GONE)
         } else {
           v.setViewVisibility(row.row, View.VISIBLE)
-          // Today's hours right beside the name: "אורט · היום 5:33".
+          // Today's hours right beside the name: "משרד · היום 5:33".
           if (ids.jobToday && job.today > 0) {
             val today = "היום ${Fmt.hours(job.today)}"
             val text = SpannableStringBuilder("${job.name} · $today")

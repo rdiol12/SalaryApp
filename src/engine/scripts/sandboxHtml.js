@@ -361,6 +361,8 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
             set: function (text) { return request("clipboardSet", { text: String(text) }); },
           },
         },
+        // A compiled plugin (Swift / Kotlin) loaded without a new build: api.plugin("name", input).
+        plugin: function (name, input) { return request("plugin", { name: String(name), input: input === undefined ? null : input }); },
         // A native package compiled into this build: pkg.path(...args), answered by the app.
         native: function (pkg, path, args) { return request("native", { pkg: String(pkg), path: String(path), args: args || [] }); },
         // Heavy work, away from the screen: fn runs in its own worker with

@@ -457,5 +457,10 @@ ping(1, "a"); Sensors.read();`, { native });
     const reqs = out.filter((m) => m.type === "request" && m.kind === "native").map((m) => m.args);
     expect(reqs).toEqual([{ pkg: "fake-maps", path: "ping", args: [1, "a"] }, { pkg: "fake-maps", path: "Sensors.read", args: [] }]);
   });
+  test("compiled plugins are asked through the app", async () => {
+    start(`import { api } from "salaryapp";\nexport default function App() { return null; }\napi.plugin("device-info", { method: "battery" });`);
+    await wait();
+    expect(out.find((m) => m.type === "request" && m.kind === "plugin").args).toEqual({ name: "device-info", input: { method: "battery" } });
+  });
 });
 

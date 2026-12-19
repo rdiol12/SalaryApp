@@ -1,0 +1,127 @@
+name: Build native plugin
+
+# Compiles one folder of native-plugins/ (Swift for iPhone, Kotlin for
+# Android) into <name>.salaryplugin, which SalaryApp loads while it runs:
+# no new build of SalaryApp needed. Runs only when started by hand.
+on:
+  workflow_dispatch:
+    inputs:
+      plugin:
+        description: 'Folder name in native-plugins/ (e.g. device-info)'
+        required: true
+        type: string
+
+env:
+  PLUGIN: ${{ inputs.plugin }}
+
+jobs:
+  check-input:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the plugin folder
+        run: |
+          if ! [[ "$PLUGIN" =~ ^[a-z0-9][a-z0-9-]{0,40}$ ]] || [ ! -f "native-plugins/$PLUGIN/plugin.json" ]; then
+            echo "::error::No plugin folder native-plugins/$PLUGIN with a plugin.json"
+            exit 1
+          fi
+
+  ios:
+    needs: check-input
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compile Swift into a .dylib
+        run: |
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          mkdir -p out/ios
+          xcrun swiftc -emit-library -O \
+            -target arm64-apple-ios16.4 -sdk "$SDK" \
+            "native-plugins/$PLUGIN/Plugin.swift" \
+            -module-name "Plugin_${PLUGIN//-/_}" \
+            -Xlinker -install_name -Xlinker "@rpath/$PLUGIN.dylib" \
+            -o out/ios/plugin.dylib
+          file out/ios/plugin.dylib
+      # iOS loads only code signed with the same certificate (Team ID) as
+      # SalaryApp. With the certificate in the repository's secrets it is
+      # signed here; without it, only ad-hoc (iOS won't load that).
+      - name: Sign
+        env:
+          P12: ${{ secrets.IOS_CERT_P12_BASE64 }}
+          PASS: ${{ secrets.IOS_CERT_PASSWORD }}
+        run: |
+          if [ -n "$P12" ]; then
+            KC="$RUNNER_TEMP/plugin.keychain-db"
+            security create-keychain -p tmp "$KC"
+            security set-keychain-settings "$KC"
+            security unlock-keychain -p tmp "$KC"
+            echo "$P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+            security import "$RUNNER_TEMP/cert.p12" -k "$KC" -P "$PASS" -T /usr/bin/codesign
+            security set-key-partition-list -S apple-tool:,apple: -s -k tmp "$KC" >/dev/null
+            security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+            IDENT=$(security find-identity -v -p codesigning "$KC" | head -n 1 | awk '{print $2}')
+            codesign -f -s "$IDENT" --keychain "$KC" --timestamp=none out/ios/plugin.dylib
+            rm -f "$RUNNER_TEMP/cert.p12"
+          else
+            codesign -f -s - out/ios/plugin.dylib
+            echo "::warning::No IOS_CERT_P12_BASE64 secret: the plugin is ad-hoc signed and iOS won't load it."
+          fi
+          codesign -dv out/ios/plugin.dylib 2>&1 | grep -E "Identifier|TeamIdentifier|Signature" || true
+      - uses: actions/upload-artifact@v7
+        with:
+          name: plugin-ios
+          path: out/ios/plugin.dylib
+
+  android:
+    needs: check-input
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.0'
+      - name: Install the Kotlin compiler
+        run: |
+          curl -sSL -o kotlinc.zip https://github.com/JetBrains/kotlin/releases/download/v2.1.21/kotlin-compiler-2.1.21.zip
+          unzip -q kotlinc.zip -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/kotlinc/bin" >> "$GITHUB_PATH"
+      - name: Compile Kotlin into a .jar with classes.dex
+        run: |
+          ANDROID_JAR="$ANDROID_HOME/platforms/android-35/android.jar"
+          STDLIB="$RUNNER_TEMP/kotlinc/lib/kotlin-stdlib.jar"
+          kotlinc "native-plugins/$PLUGIN/Plugin.kt" -cp "$ANDROID_JAR" -jvm-target 17 -d classes.jar
+          mkdir -p dex out/android
+          "$ANDROID_HOME/build-tools/35.0.0/d8" --release --min-api 24 --lib "$ANDROID_JAR" --classpath "$STDLIB" --output dex classes.jar
+          (cd dex && zip -q ../out/android/plugin.jar classes.dex)
+          unzip -l out/android/plugin.jar
+      - uses: actions/upload-artifact@v7
+        with:
+          name: plugin-android
+          path: out/android/plugin.jar
+
+  package:
+    needs: [ios, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: plugin-ios
+          path: pkg/ios
+      - uses: actions/download-artifact@v8
+        with:
+          name: plugin-android
+          path: pkg/android
+      - name: Make <name>.salaryplugin
+        run: |
+          cp "native-plugins/$PLUGIN/plugin.json" pkg/
+          (cd pkg && zip -qr "../$PLUGIN.salaryplugin" plugin.json ios android)
+          unzip -l "$PLUGIN.salaryplugin"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.plugin }}-plugin
+          path: ${{ inputs.plugin }}.salaryplugin

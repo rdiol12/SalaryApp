@@ -39,6 +39,8 @@ import { FONTS, THEME_COLORS, cleanTheme, themeOverrideOf } from "./miniAppTheme
 import { shareMiniAppFile, pickTextFiles, pickPackageFiles, MINI_APPS_DIR } from "./miniAppFiles.js";
 import { installPackage, installManifest, removePackage, parsePatches, missingFrom, npmGetter, parseSpec, sizeOf, NeedsBuildError, buildListText } from "./packages.js";
 import { nativeVersions } from "./native/nativeBridge.js";
+import { pluginsSupported, pluginsUnsupportedReason, listPlugins, installPluginFile, removePlugin, pluginSignature, loadPlugin, callPlugin } from "./native/pluginStore.js";
+import { pickPluginFiles } from "./miniAppFiles.js";
 import { loadAppPackages, saveAppPackages, packageList } from "./appPackages.js";
 import { cleanPatches } from "./miniApps.js";
 import {
@@ -575,6 +577,98 @@ const safePatches = (text) => {
   }
 };
 
+// ---------- compiled plugins (Swift / Kotlin) ----------
+
+/**
+ * Plugins SalaryApp loads while it runs, without a new build: a Swift
+ * .dylib on iPhone (signed with the same certificate as SalaryApp) or a
+ * Kotlin .jar on Android. Apps call them with api.plugin(name, input).
+ */
+function PluginsScreen({ onBack }) {
+  const [list, setList] = useState([]);
+  const [note, setNote] = useState(null);
+  const [results, setResults] = useState({});
+  const refresh = () => listPlugins().then(setList, () => setList([]));
+  useEffect(() => {
+    refresh();
+  }, []);
+  const add = async () => {
+    setNote(null);
+    try {
+      const files = await pickPluginFiles();
+      const done = [];
+      for (const f of files) done.push((await installPluginFile(f.bytes)).name);
+      if (done.length) setNote({ ok: t("נוסף: {0}", done.join(", ")) });
+      refresh();
+    } catch (e) {
+      setNote({ error: String(e?.message || e) });
+    }
+  };
+  const tryIt = async (p) => {
+    setResults((r) => ({ ...r, [p.name]: "…" }));
+    try {
+      const { info } = await loadPlugin(p.name);
+      const method = info?.methods?.[0];
+      const out = await callPlugin(p.name, method ? { method } : {});
+      setResults((r) => ({ ...r, [p.name]: JSON.stringify(out, null, 1) }));
+    } catch (e) {
+      setResults((r) => ({ ...r, [p.name]: { error: String(e?.message || e) } }));
+    }
+  };
+  const supported = pluginsSupported();
+  return (
+    <ScrollView contentContainerStyle={styles.body}>
+      <TouchableOpacity onPress={onBack} hitSlop={8}>
+        <Text style={styles.done}>{t("חזרה")}</Text>
+      </TouchableOpacity>
+      <Text style={styles.hint}>
+        {t("קוד מקומפל ב-Swift (iPhone) או Kotlin (Android) שנטען בלי גרסה חדשה של SalaryApp. אפליקציות קוראות לו עם api.plugin(\"שם\", ערכים). ב-iPhone התוסף צריך להיות חתום באותה תעודה כמו SalaryApp, כמו ב-LiveContainer.")}
+      </Text>
+      {!supported ? <Text style={[styles.hint, { color: T.red }]}>{pluginsUnsupportedReason()}</Text> : null}
+      <View style={styles.card}>
+        {list.map((p) => {
+          const sig = pluginSignature(p.path);
+          const res = results[p.name];
+          return (
+            <View key={p.name} style={[styles.rowBorder, { padding: 12, gap: 6 }]}>
+              <View style={flip({ flexDirection: "row-reverse", alignItems: "center", gap: 10 })}>
+                <Ionicons name="hardware-chip-outline" size={22} color={T.accent} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.rowLabel}>{`${p.name} ${p.version}`}</Text>
+                  {p.description ? <Text style={styles.sub}>{p.description}</Text> : null}
+                  <Text style={[styles.sub, { color: sig.check === "ok" ? T.green : sig.check === "unknown" ? T.textSecondary : T.red }]}>
+                    {sig.check === "ok"
+                      ? t("חתום כמו SalaryApp")
+                      : sig.check === "otherTeam"
+                        ? t("חתום בתעודה אחרת ({0}, SalaryApp: {1})", sig.fileTeam, sig.appTeam)
+                        : sig.check === "unsigned"
+                          ? t("לא חתום: iPhone לא יטען אותו")
+                          : t("אי אפשר לבדוק את החתימה")}
+                  </Text>
+                </View>
+                <TouchableOpacity onPress={() => tryIt(p)} hitSlop={8} accessibilityLabel={t("ניסיון")}>
+                  <Ionicons name="play-circle" size={28} color={T.accent} />
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => removePlugin(p.name).then(refresh)} hitSlop={8} accessibilityLabel={t("הסרת {0}", p.name)}>
+                  <Ionicons name="trash-outline" size={20} color={T.textMuted} />
+                </TouchableOpacity>
+              </View>
+              {res ? (
+                <Text style={[styles.sub, { textAlign: "left", fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace", color: res.error ? T.red : T.text }]}>
+                  {res.error || res}
+                </Text>
+              ) : null}
+            </View>
+          );
+        })}
+        <Row icon="folder-open-outline" label={t("הוספת תוסף (.salaryplugin)")} onPress={add} last />
+      </View>
+      {note ? <Text style={[styles.hint, { color: note.error ? T.red : T.green, marginTop: 6 }]}>{note.error || note.ok}</Text> : null}
+      <Text style={styles.hint}>{t("תוספים נבנים מהתיקייה native-plugins במאגר, בפעולה \"Build native plugin\" ב-GitHub.")}</Text>
+    </ScrollView>
+  );
+}
+
 // ---------- a code module ----------
 
 function ModuleEditor({ app, mod, onSave, onDelete, onClose }) {
@@ -983,6 +1077,7 @@ export default function MiniAppsManager({
   onAddApps,
 }) {
   const [showExamples, setShowExamples] = useState(false);
+  const [showPlugins, setShowPlugins] = useState(false);
   const insets = useSafeAreaInsets();
   const [draft, setDraft] = useState(null);
   const [homeFor, setHomeFor] = useState(null);
@@ -1097,7 +1192,9 @@ export default function MiniAppsManager({
         {message ? (
           <Text style={[styles.message, message.error && { color: T.red }]}>{typeof message === "string" ? message : message.text}</Text>
         ) : null}
-        {showExamples && !draft ? (
+        {showPlugins && !draft ? (
+          <PluginsScreen onBack={() => setShowPlugins(false)} />
+        ) : showExamples && !draft ? (
           <ScrollView contentContainerStyle={styles.body}>
             <TouchableOpacity onPress={() => setShowExamples(false)} hitSlop={8}>
               <Text style={styles.done}>{t("חזרה")}</Text>
@@ -1174,7 +1271,8 @@ export default function MiniAppsManager({
               <Row icon="add-circle" label={t("אפליקציה חדשה")} onPress={() => newApp(false)} />
               <Row icon="logo-react" label={t("אפליקציה חדשה בקוד React")} onPress={() => newApp(true)} />
               <Row icon="sparkles-outline" label={t("דוגמאות מוכנות")} onPress={() => setShowExamples(true)} />
-              <Row icon="folder-open-outline" label={t("טעינת קבצים")} onPress={openFiles} last />
+              <Row icon="folder-open-outline" label={t("טעינת קבצים")} onPress={openFiles} />
+              <Row icon="hardware-chip-outline" label={t("תוספים (Swift / Kotlin)")} onPress={() => setShowPlugins(true)} last />
             </View>
             <Text style={styles.hint}>
               {t("אפשר לטעון קובץ אפליקציה, קובצי קוד (.js .ts .py .lua .jsx .tsx), או קובץ ‎.zip עם App.jsx. אפשר גם לפתוח קובץ כזה מכל אפליקציה אחרת עם \"פתיחה ב-SalaryPro\".")}

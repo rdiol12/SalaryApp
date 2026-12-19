@@ -1,0 +1,9 @@
+{
+  "name": "native-plugins",
+  "version": "1.0.0",
+  "description": "Loads compiled plugins (Swift .dylib on iOS, Kotlin .jar on Android) while SalaryApp runs",
+  "private": true,
+  "license": "MIT",
+  "author": "SalaryPro",
+  "homepage": "https://github.com/rdiol12/SalaryApp"
+}

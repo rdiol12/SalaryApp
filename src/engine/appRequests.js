@@ -132,6 +132,11 @@ export async function handleAppRequest(kind, args = {}, ctx = {}) {
       await Clipboard.setStringAsync(String(args.text ?? ""));
       return true;
     }
+    case "plugin": {
+      // A compiled plugin (Swift / Kotlin) loaded while SalaryApp runs.
+      const { callPlugin } = require("./native/pluginStore.js");
+      return callPlugin(String(args.name || ""), args.input ?? null);
+    }
     case "native": {
       // A native package compiled into this build (see engine/native).
       const { callNative } = require("./native/nativeBridge.js");

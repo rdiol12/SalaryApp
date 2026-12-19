@@ -102,7 +102,7 @@ export default function MiniAppScreen({ app, layout, miniEngine, pageId, setPage
             <Ionicons name="close-circle" size={28} color={T.textSecondary} />
           </TouchableOpacity>
         </View>
-      ) : (
+      ) : behavior.closeButton === false ? null : (
         <TouchableOpacity
           onPress={onClose}
           hitSlop={10}

@@ -11,6 +11,7 @@ import { Platform } from "react-native";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import * as DocumentPicker from "expo-document-picker";
+import { unzipSync, strFromU8 } from "fflate";
 import { appFileOf, moduleFileName, langFromFileName, cleanModuleName, buildMiniAppFile, miniAppFileName } from "./miniApps.js";
 import { t } from "../i18n";
 
@@ -119,7 +120,7 @@ export async function shareMiniAppFile(app) {
 /** Lets the user pick files. Resolves with [{ name, text }], or [] if canceled. */
 export async function pickTextFiles() {
   const result = await DocumentPicker.getDocumentAsync({
-    type: ["application/json", "public.json", "text/plain", "*/*"],
+    type: ["application/json", "public.json", "text/plain", "application/zip", "*/*"],
     copyToCacheDirectory: true,
     multiple: true,
   });
@@ -127,12 +128,51 @@ export async function pickTextFiles() {
   const assets = result.assets || [result];
   const out = [];
   for (const asset of assets) {
-    let text;
-    if (Platform.OS === "web") text = asset.file?.text ? await asset.file.text() : await (await fetch(asset.uri)).text();
-    else text = await FileSystem.readAsStringAsync(asset.uri);
-    out.push({ name: asset.name || "", text });
+    out.push(await readOutsideFile(asset.uri, asset.name || "", asset.file));
   }
   return out;
+}
+
+const TEXT_FILE = /\.(json|jsx|tsx|js|ts|py|lua|txt|md)$/i;
+const MAX_FILE = 2 * 1024 * 1024;
+
+const base64ToBytes = (b64) => {
+  const bin = globalThis.atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+};
+
+/** The text files inside a .zip: [{ name: path, text }] (folders, Mac extras and big files skipped). */
+export function textFilesInZip(bytes) {
+  const entries = unzipSync(bytes, {
+    filter: (f) => TEXT_FILE.test(f.name) && !/(^|\/)(__MACOSX|\.)/.test(f.name) && f.originalSize <= MAX_FILE,
+  });
+  return Object.keys(entries)
+    .sort()
+    .map((name) => ({ name, text: strFromU8(entries[name]) }));
+}
+
+/**
+ * Reads a file from outside the app (the picker, or "Open with SalaryApp").
+ * A .zip gives { name, zip: true, files: [{ name, text }] }; others { name, text }.
+ */
+export async function readOutsideFile(uri, name = "", webFile = null) {
+  const fileName = name || decodeURIComponent(String(uri).split("?")[0].split("/").pop() || "");
+  if (/\.zip$/i.test(fileName)) {
+    let bytes;
+    if (Platform.OS === "web") {
+      const buf = webFile?.arrayBuffer ? await webFile.arrayBuffer() : await (await fetch(uri)).arrayBuffer();
+      bytes = new Uint8Array(buf);
+    } else {
+      bytes = base64ToBytes(await FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.Base64 }));
+    }
+    return { name: fileName, zip: true, files: textFilesInZip(bytes) };
+  }
+  let text;
+  if (Platform.OS === "web") text = webFile?.text ? await webFile.text() : await (await fetch(uri)).text();
+  else text = await FileSystem.readAsStringAsync(uri);
+  return { name: fileName, text };
 }
 
 /** Copies a picked photo into the mini app's folder, so it stays. Returns its uri. */

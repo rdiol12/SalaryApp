@@ -90,7 +90,7 @@ import { ScriptHostProvider, useScriptHost } from "./src/engine/scripts/ScriptHo
 import { ScriptTriggers } from "./src/engine/scripts/triggers.js";
 import { runScriptWith } from "./src/engine/blocks/script.js";
 import MiniAppScreen, { useMiniAppEngine } from "./src/engine/MiniAppScreen.js";
-import MiniAppsManager from "./src/engine/MiniAppsManager.js";
+import MiniAppsManager, { importPicked } from "./src/engine/MiniAppsManager.js";
 import {
   getMiniApps,
   findMiniApp,
@@ -103,7 +103,8 @@ import {
   createMiniApp,
 } from "./src/engine/miniApps.js";
 import { themeOverrideOf, fontFamilyFor } from "./src/engine/miniAppTheme.js";
-import { readMiniAppFiles, writeMiniAppFiles, keepImage } from "./src/engine/miniAppFiles.js";
+import { readMiniAppFiles, writeMiniAppFiles, keepImage, readOutsideFile } from "./src/engine/miniAppFiles.js";
+import { copyOpenedFile } from "./src/utils/widgetBridge.js";
 import useMiniAppLinks from "./src/hooks/useMiniAppLinks.js";
 import { isKnownBlockType } from "./src/engine/registry.js";
 import { runPhoneAction } from "./src/engine/phoneActions.js";
@@ -683,9 +684,31 @@ export default function App() {
     if (miniFilesLoaded) writeMiniAppFiles(miniApps);
   }, [miniFilesLoaded, fullConfig.miniApps]);
   // Opened from a home screen icon.
+  // A file opened with SalaryPro from another app (Files, Mail, a chat):
+  // an app file, code, or a whole app in a .zip.
+  const openOutsideFile = async (url) => {
+    try {
+      const picked = await readOutsideFile(copyOpenedFile(url));
+      const { apps: added, modules, problems } = importPicked([picked]);
+      if (added.length) {
+        updateFullConfig((c) => added.reduce((acc, a) => saveMiniApp(acc, a), c));
+        setOpenMiniId(null);
+        setMiniManager({ appId: added[0].id });
+      }
+      const lines = [];
+      if (added.length) lines.push(added.length === 1 ? tr("נטענה האפליקציה {0}", added[0].name) : tr("נטענו {0} אפליקציות", added.length));
+      if (modules.length) lines.push(tr("קובצי קוד נטענים לתוך אפליקציה. פתחו קודם אפליקציה, או צרפו App.jsx."));
+      lines.push(...problems);
+      if (!added.length && !lines.length) lines.push(tr("לא נמצאה אפליקציה בקבצים"));
+      if (lines.length) Alert.alert(picked.name || "", lines.join("\n"));
+    } catch (e) {
+      Alert.alert("", tr("הקובץ לא נקרא"));
+    }
+  };
   useMiniAppLinks({
     ready: settingsLoaded && miniFilesLoaded && onboardingDone === true,
     onOpen: openMiniAppById,
+    onFile: openOutsideFile,
   });
 
   // Show loading spinner while checking AsyncStorage

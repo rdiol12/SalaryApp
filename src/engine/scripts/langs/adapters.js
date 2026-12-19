@@ -221,5 +221,400 @@ const PYTHON = String.raw`
 })();
 `;
 
-export const LANG_ADAPTERS = { ts: TS, lua: LUA, python: PYTHON };
+
+// React mini apps (JSX / TSX). Code is compiled with sucrase. A React
+// "session" renders the user's App with React's own reconciler into plain
+// objects, and posts the tree to the app after each change; the app draws
+// it with real native components and sends events back.
+const JSX = String.raw`
+(function () {
+  if (self.__installLang) self.__installLang("ts");
+  var S = self.__sucrase;
+  var React = self.__React;
+  var HEAD = "var React = require(\"react\");";
+  function toJs(code, isModule) {
+    try {
+      // Everything stays on the user's first line, so line numbers match.
+      return isModule
+        ? S.transform(HEAD + code, { transforms: ["jsx", "typescript", "imports"], production: true }).code
+        : S.transform("(async function (api, require) {" + HEAD + code + "\n})", { transforms: ["jsx", "typescript"], production: true }).code;
+    } catch (e) {
+      var err = new SyntaxError(String(e.message).replace(/\s*\(\d+:\d+\)\s*$/, ""));
+      if (e.loc) err.__line = e.loc.line;
+      throw err;
+    }
+  }
+  // sucrase doesn't check that JSX tags match, so check that here: walk
+  // the tags (skipping strings, comments and {...}) with a stack.
+  function checkTags(code) {
+    var stack = [];
+    var line = 1;
+    var i = 0;
+    var n = code.length;
+    var BEFORE_TAG = /(^|[(\[{,:?=>&|!;}]|return|\s)\s*$/;
+    function err(msg, at) {
+      var e = new SyntaxError(msg);
+      e.__line = at;
+      throw e;
+    }
+    while (i < n) {
+      var c = code[i];
+      if (c === "\n") { line++; i++; continue; }
+      if (c === "/" && code[i + 1] === "/") { while (i < n && code[i] !== "\n") i++; continue; }
+      if (c === "/" && code[i + 1] === "*") {
+        i += 2;
+        while (i < n && !(code[i] === "*" && code[i + 1] === "/")) { if (code[i] === "\n") line++; i++; }
+        i += 2;
+        continue;
+      }
+      if ((c === '"' || c === "'" || c === "\x60") && !stack.length) {
+        i++;
+        while (i < n && code[i] !== c) { if (code[i] === "\\") i++; else if (code[i] === "\n") line++; i++; }
+        i++;
+        continue;
+      }
+      if (c === "<") {
+        var close = code[i + 1] === "/";
+        var m = /^[A-Za-z][\w.]*/.exec(code.slice(i + (close ? 2 : 1)));
+        var fragment = !m && code[i + (close ? 2 : 1)] === ">";
+        var tagStart = close || BEFORE_TAG.test(code.slice(Math.max(0, i - 8), i)) || stack.length;
+        if ((m || fragment) && tagStart) {
+          var name = m ? m[0] : "";
+          var at = line;
+          // Find the end of this tag, skipping {...} and strings.
+          var j = i + 1;
+          var depth = 0;
+          var q = null;
+          for (; j < n; j++) {
+            var d = code[j];
+            if (d === "\n") line++;
+            if (q) { if (d === q) q = null; continue; }
+            if (d === '"' || d === "'") q = d;
+            else if (d === "{") depth++;
+            else if (d === "}") depth--;
+            else if (d === ">" && depth === 0) break;
+          }
+          var selfClosing = code[j - 1] === "/";
+          if (close) {
+            var top = stack.pop();
+            if (!top) err("</" + name + "> בלי <" + name + "> שנפתח", at);
+            if (top.name !== name) err("<" + top.name + "> משורה " + top.line + " נסגר ב-</" + name + ">", at);
+          } else if (!selfClosing) stack.push({ name: name, line: at });
+          i = j + 1;
+          continue;
+        }
+      }
+      i++;
+    }
+    if (stack.length) err("<" + stack[stack.length - 1].name + "> לא נסגר", stack[stack.length - 1].line);
+  }
+
+  function runModule(code, api, req) {
+    var module = { exports: {} };
+    new Function("api", "module", "exports", "require", toJs(code, true))(api, module, module.exports, req);
+    return module.exports;
+  }
+
+  // What user code gets from "react-native". Components are only names:
+  // the app decides what each one draws.
+  var COMPONENTS = ["View", "Text", "Image", "ScrollView", "TextInput", "Switch", "Pressable",
+    "TouchableOpacity", "Button", "ActivityIndicator", "SafeAreaView", "KeyboardAvoidingView"];
+  function nativeModule(start, api) {
+    var rn = {};
+    COMPONENTS.forEach(function (n) { rn[n] = n; });
+    var flatten = function (s) {
+      if (!Array.isArray(s)) return s || {};
+      return s.reduce(function (a, x) { return Object.assign(a, flatten(x)); }, {});
+    };
+    rn.StyleSheet = {
+      create: function (x) { return x; },
+      flatten: flatten,
+      compose: function (a, b) { return [a, b]; },
+      hairlineWidth: 0.5,
+      absoluteFill: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0 },
+      absoluteFillObject: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0 },
+    };
+    rn.Platform = {
+      OS: start.os || "ios",
+      select: function (o) { return o[start.os] !== undefined ? o[start.os] : o.default; },
+    };
+    rn.Dimensions = { get: function () { return start.window || { width: 390, height: 844 }; } };
+    rn.useWindowDimensions = function () { return start.window || { width: 390, height: 844 }; };
+    rn.useColorScheme = function () { return start.scheme || "light"; };
+    rn.Alert = { alert: function (title, message) { api.alert([title, message].filter(Boolean).join("\n")); } };
+    rn.Vibration = { vibrate: function () { api.haptic("medium"); } };
+    rn.Share = { share: function (o) { api.share((o && (o.message || o.url)) || ""); return Promise.resolve({}); } };
+    return rn;
+  }
+
+  self.__sandboxLangs.jsx = {
+    check: function (code, isModule) {
+      // A React page is a module (export default function App).
+      isModule = isModule || /\bexport\b/.test(code);
+      var js = toJs(code, isModule);
+      checkTags(String(code));
+      // Plain JavaScript mistakes sucrase lets through.
+      try { new Function("api", "module", "exports", "require", js); }
+      catch (e) { if (e instanceof SyntaxError) throw e; }
+    },
+    run: function (code, api, req, isModule) {
+      if (isModule || /\bexport\b/.test(code)) return runModule(code, api, req);
+      return new Function("return " + toJs(code, false))()(api, req);
+    },
+    // start: { code, modules, data, appStore, os, window, scheme }.
+    // post(msg): { type: "tree", tree } | { type: "actions", actions }
+    //   | { type: "store", appStore } | { type: "alert", message } | { type: "error", ... }
+    session: function (start, post, makeApi) {
+      var Reconciler = self.__Reconciler;
+      var C = self.__ReconcilerConstants;
+      var data = start.data || {};
+      var appStore = Object.assign({}, start.appStore || {});
+      var dataListeners = [];
+      var storeListeners = [];
+      var api = makeApi({
+        data: function () { return data; },
+        store: function () { return appStore; },
+        storeChanged: function () {
+          post({ type: "store", appStore: appStore });
+          storeListeners.forEach(function (f) { f(); });
+        },
+      });
+
+      // ---- the renderer: instances are plain objects ----
+      var nextId = 1;
+      var container = { children: [] };
+      function remove(list, child) { var i = list.indexOf(child); if (i >= 0) list.splice(i, 1); }
+      function insert(list, child, before) {
+        remove(list, child);
+        var i = list.indexOf(before);
+        if (i < 0) list.push(child); else list.splice(i, 0, child);
+      }
+      var priority = C.DefaultEventPriority;
+      var scheduled = false;
+      function schedulePost() {
+        if (scheduled) return;
+        scheduled = true;
+        Promise.resolve().then(function () { scheduled = false; post({ type: "tree", tree: serialize() }); });
+      }
+      var host = {
+        supportsMutation: true,
+        supportsPersistence: false,
+        supportsHydration: false,
+        supportsMicrotasks: true,
+        scheduleMicrotask: function (f) { Promise.resolve().then(f); },
+        isPrimaryRenderer: true,
+        noTimeout: -1,
+        scheduleTimeout: setTimeout,
+        cancelTimeout: clearTimeout,
+        rendererPackageName: "salaryapp-mini",
+        rendererVersion: "1",
+        getRootHostContext: function () { return {}; },
+        getChildHostContext: function (ctx) { return ctx; },
+        getPublicInstance: function (i) { return i; },
+        shouldSetTextContent: function () { return false; },
+        createInstance: function (type, props) {
+          if (typeof type !== "string" || COMPONENTS.indexOf(type) < 0) {
+            throw new Error("אין רכיב בשם " + type + ". אפשר: " + COMPONENTS.join(", "));
+          }
+          return { id: nextId++, type: type, props: props, children: [] };
+        },
+        createTextInstance: function (text) { return { id: nextId++, text: String(text) }; },
+        appendInitialChild: function (p, c) { p.children.push(c); },
+        finalizeInitialChildren: function () { return false; },
+        prepareForCommit: function () { return null; },
+        resetAfterCommit: function () { schedulePost(); },
+        preparePortalMount: function () {},
+        appendChild: function (p, c) { remove(p.children, c); p.children.push(c); },
+        appendChildToContainer: function (p, c) { remove(p.children, c); p.children.push(c); },
+        insertBefore: function (p, c, b) { insert(p.children, c, b); },
+        insertInContainerBefore: function (p, c, b) { insert(p.children, c, b); },
+        removeChild: function (p, c) { remove(p.children, c); },
+        removeChildFromContainer: function (p, c) { remove(p.children, c); },
+        clearContainer: function (p) { p.children.length = 0; },
+        commitUpdate: function (inst, type, oldProps, newProps) { inst.props = newProps; },
+        commitTextUpdate: function (inst, oldText, text) { inst.text = String(text); },
+        commitMount: function () {},
+        resetTextContent: function () {},
+        hideInstance: function (i) { i.hidden = true; },
+        unhideInstance: function (i) { i.hidden = false; },
+        hideTextInstance: function (i) { i.hidden = true; },
+        unhideTextInstance: function (i) { i.hidden = false; },
+        detachDeletedInstance: function () {},
+        getInstanceFromNode: function () { return null; },
+        beforeActiveInstanceBlur: function () {},
+        afterActiveInstanceBlur: function () {},
+        prepareScopeUpdate: function () {},
+        getInstanceFromScope: function () { return null; },
+        setCurrentUpdatePriority: function (p) { priority = p; },
+        getCurrentUpdatePriority: function () { return priority; },
+        resolveUpdatePriority: function () { return priority || C.DefaultEventPriority; },
+        trackSchedulerEvent: function () {},
+        resolveEventType: function () { return null; },
+        resolveEventTimeStamp: function () { return -1.1; },
+        shouldAttemptEagerTransition: function () { return false; },
+        requestPostPaintCallback: function () {},
+        maySuspendCommit: function () { return false; },
+        maySuspendCommitOnUpdate: function () { return false; },
+        maySuspendCommitInSyncRender: function () { return false; },
+        preloadInstance: function () { return true; },
+        startSuspendingCommit: function () {},
+        suspendInstance: function () {},
+        waitForCommitToBeReady: function () { return null; },
+        getSuspendedCommitReason: function () { return null; },
+        NotPendingTransition: null,
+        HostTransitionContext: React.createContext(null),
+        resetFormInstance: function () {},
+        bindToConsole: function (fn) { return fn; },
+      };
+      var R = Reconciler(host);
+
+      // ---- the tree the app draws; functions become handler ids ----
+      var handlers = {};
+      function plainValue(v, depth) {
+        if (v == null || typeof v === "number" || typeof v === "string" || typeof v === "boolean") return v;
+        if (depth > 8 || typeof v === "function" || typeof v === "symbol") return undefined;
+        if (Array.isArray(v)) return v.map(function (x) { return plainValue(x, depth + 1); });
+        if (typeof v === "object") {
+          var o = {};
+          for (var k in v) if (Object.prototype.hasOwnProperty.call(v, k)) o[k] = plainValue(v[k], depth + 1);
+          return o;
+        }
+        return undefined;
+      }
+      function node(inst) {
+        if (inst.hidden) return null;
+        if (inst.text !== undefined) return inst.text;
+        var props = {};
+        var ev = [];
+        for (var k in inst.props) {
+          if (k === "children" || k === "key" || k === "ref") continue;
+          var v = inst.props[k];
+          if (typeof v === "function") {
+            handlers[inst.id + ":" + k] = inst;
+            ev.push(k);
+          } else props[k] = plainValue(v, 0);
+        }
+        var kids = inst.children.map(node).filter(function (x) { return x !== null; });
+        var out = { id: inst.id, type: inst.type, props: props };
+        if (ev.length) out.events = ev;
+        if (kids.length) out.children = kids;
+        return out;
+      }
+      function serialize() {
+        handlers = {};
+        return container.children.map(node).filter(function (x) { return x !== null; });
+      }
+
+      // ---- errors ----
+      function report(err, where) {
+        post({ type: "error", error: String((err && err.message) || err), line: (err && err.__line) || null,
+          module: (err && err.__module) || null, where: where || null });
+      }
+      var root = R.createContainer(container, C.ConcurrentRoot, null, false, null, "",
+        function (e) { report(e, "render"); }, function (e) { report(e, "render"); }, function () {}, function () {});
+
+      // ---- modules and imports ----
+      var modules = {};
+      (start.modules || []).forEach(function (m) { if (m && m.name) modules[m.name] = m; });
+      var loaded = {};
+      var LANGS = self.__sandboxLangs;
+      var useData = function () {
+        var st = React.useState(0);
+        React.useEffect(function () {
+          var f = function () { st[1](function (n) { return n + 1; }); };
+          dataListeners.push(f);
+          return function () { dataListeners.splice(dataListeners.indexOf(f), 1); };
+        }, []);
+        return data;
+      };
+      // A value kept in the mini app's store: it is still there next time.
+      var useStore = function (key, initial) {
+        var st = React.useState(0);
+        React.useEffect(function () {
+          var f = function () { st[1](function (n) { return n + 1; }); };
+          storeListeners.push(f);
+          return function () { storeListeners.splice(storeListeners.indexOf(f), 1); };
+        }, []);
+        var value = appStore[key] === undefined ? initial : appStore[key];
+        return [value, function (next) {
+          var v = typeof next === "function" ? next(appStore[key] === undefined ? initial : appStore[key]) : next;
+          api.store.set(key, v);
+        }];
+      };
+      var builtins = {
+        react: React,
+        "react-native": nativeModule(start, api),
+        salaryapp: { api: api, useData: useData, useStore: useStore },
+      };
+      function req(name) {
+        name = String(name).replace(/^\.\//, "").replace(/\.(jsx|tsx|js|ts)$/, "");
+        if (builtins[name]) return builtins[name];
+        if (loaded[name]) return loaded[name].exports;
+        var m = modules[name];
+        if (!m) throw new Error('אין מודול בשם "' + name + '"');
+        var module = { exports: {} };
+        loaded[name] = module;
+        try {
+          var lang = m.lang || "js";
+          if (lang === "jsx") module.exports = runModule(m.code, api, req);
+          else if (lang === "js") new Function("api", "module", "exports", "require", '"use strict";\n' + m.code)(api, module, module.exports, req);
+          else {
+            if (!LANGS[lang] && self.__installLang) self.__installLang(lang);
+            var out = LANGS[lang].run(m.code, api, req, true, start.modules || []);
+            if (out !== undefined) module.exports = out;
+          }
+        } catch (e) {
+          delete loaded[name];
+          if (!e.__module) e.__module = name;
+          throw e;
+        }
+        return module.exports;
+      }
+
+      // ---- the app's code: it exports (or defines) App ----
+      var App;
+      try {
+        var mainExports = runModule(start.code, api, req);
+        App = typeof mainExports === "function" ? mainExports
+          : mainExports && (mainExports.default || mainExports.App);
+        if (typeof App !== "function") throw new Error("הקוד צריך export default function App() { ... }");
+      } catch (e) {
+        report(e, "start");
+        return { event: function () {}, data: function () {}, stop: function () {} };
+      }
+      function render() {
+        R.updateContainer(React.createElement(App, null), root, null, null);
+      }
+      render();
+
+      return {
+        event: function (handlerId, args) {
+          var inst = handlers[handlerId];
+          var prop = handlerId.slice(handlerId.indexOf(":") + 1);
+          var fn = inst && inst.props && inst.props[prop];
+          if (typeof fn !== "function") return;
+          var prev = priority;
+          priority = C.DiscreteEventPriority;
+          try {
+            var r = fn.apply(null, args || []);
+            if (r && typeof r.then === "function") r.then(null, function (e) { report(e, "event"); });
+          } catch (e) {
+            report(e, "event");
+          } finally {
+            priority = prev;
+          }
+        },
+        data: function (nextData, nextStore) {
+          if (nextData) data = nextData;
+          if (nextStore) appStore = Object.assign({}, nextStore);
+          dataListeners.concat(storeListeners).forEach(function (f) { f(); });
+        },
+        stop: function () { R.updateContainer(null, root, null, null); },
+      };
+    },
+  };
+})();
+`;
+
+export const LANG_ADAPTERS = { ts: TS, lua: LUA, python: PYTHON, jsx: JSX };
 export const EXTRA_LANGS = Object.keys(LANG_ADAPTERS);

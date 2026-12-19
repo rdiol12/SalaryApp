@@ -19,7 +19,7 @@ async function bundle(contents, resolveDir) {
     platform: "browser",
     target: ["safari15", "chrome90"],
     write: false,
-    define: { "import.meta.url": "self.location.href" },
+    define: { "import.meta.url": "self.location.href", "process.env.NODE_ENV": '"production"' },
     logLevel: "silent",
   });
   return out.outputFiles[0].text;
@@ -57,12 +57,19 @@ async function bundle(contents, resolveDir) {
   const py = `(function(){${mp}\n;self.__loadMicroPython = loadMicroPython;})();`;
   const wasm = fs.readFileSync(path.join(mpDir, "micropython.wasm")).toString("base64");
   const python = `${py}\n;self.__mpWasmUrl = "data:application/wasm;base64,${wasm}";`;
-  const versions = ["sucrase", "fengari-web", "@micropython/micropython-webassembly-pyscript"]
+  // React and its reconciler, for React mini apps (JSX): the tree they
+  // build is sent to the app, which draws it with real native components.
+  const jsx = await bundle(
+    'import * as React from "react"; import Reconciler from "react-reconciler"; import * as C from "react-reconciler/constants";' +
+      " self.__React = React; self.__Reconciler = Reconciler; self.__ReconcilerConstants = C;",
+    root,
+  );
+  const versions = ["sucrase", "fengari-web", "@micropython/micropython-webassembly-pyscript", "react", "react-reconciler"]
     .map((p) => `${p} ${require(mod(`${p}/package.json`)).version}`)
     .join(", ");
   const file =
     `// Made by scripts/build-sandbox-langs.js (${versions}). Do not edit.\n` +
-    `export const LANG_RUNTIMES = ${JSON.stringify({ ts, lua, python })};\n`;
+    `export const LANG_RUNTIMES = ${JSON.stringify({ ts, lua, python, jsx })};\n`;
   fs.writeFileSync(path.join(root, "src/engine/scripts/langs/runtimes.generated.js"), file);
-  console.log(`runtimes: ts ${ts.length}, lua ${lua.length}, python ${python.length} bytes`);
+  console.log(`runtimes: ts ${ts.length}, lua ${lua.length}, python ${python.length}, jsx ${jsx.length} bytes`);
 })();

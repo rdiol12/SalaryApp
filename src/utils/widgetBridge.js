@@ -64,3 +64,18 @@ export function pinShortcut({ id, label, url, iconBase64 }) {
     return false;
   }
 }
+
+/**
+ * iPhone: a file opened with "Open with SalaryPro" from the Files app may
+ * need security-scoped access: copy it to the app's caches and return the
+ * copy's uri. Elsewhere (or on older builds), the uri as it is.
+ */
+export function copyOpenedFile(uri) {
+  if (Platform.OS !== "ios" || typeof Native?.copyOpenedFile !== "function") return uri;
+  try {
+    return Native.copyOpenedFile(String(uri)) || uri;
+  } catch (e) {
+    console.warn("open file: could not copy", e);
+    return uri;
+  }
+}

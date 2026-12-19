@@ -72,6 +72,7 @@
     "esbuild": "^0.28.2",
     "fengari-web": "^0.1.4",
     "jest": "~30.5.2",
+    "react-reconciler": "0.34.0",
     "sucrase": "^3.35.1"
   },
   "private": true,

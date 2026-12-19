@@ -180,3 +180,63 @@ describe("html block", () => {
     expect(htmlMessageToAction("nope")).toBeNull();
   });
 });
+
+describe("files from outside", () => {
+  const { appsFromFiles, createMiniApp: create, buildMiniAppFile: build } = require("../miniApps.js");
+  const known = () => true;
+
+  test("App.jsx with other code files becomes a React app with modules", () => {
+    const files = [
+      { name: "my-app/App.jsx", text: "export default () => null;" },
+      { name: "my-app/Card.tsx", text: "export default () => null;" },
+      { name: "my-app/math.ts", text: "export const a = 1;" },
+      { name: "my-app/README.md", text: "hi" },
+    ];
+    const { apps, modules, problems } = appsFromFiles(files, { name: "Tips", isKnownType: known, now: 1000 });
+    expect(problems).toEqual([]);
+    expect(modules).toEqual([]);
+    expect(apps).toHaveLength(1);
+    const app = apps[0];
+    expect(app.name).toBe("Tips");
+    expect(app.behavior).toEqual({ header: false });
+    const block = app.layout.pages.home.root.children[0];
+    expect(block).toMatchObject({ type: "react", props: { code: "export default () => null;", height: 0, lang: "jsx" } });
+    expect(app.modules.map((m) => [m.name, m.lang])).toEqual([
+      ["Card", "jsx"],
+      ["math", "ts"],
+    ]);
+  });
+
+  test("an app file with code next to it gets the code as modules", () => {
+    const app = { ...create({ name: "A", now: 5 }), modules: [] };
+    const files = [
+      { name: "a/app.json", text: JSON.stringify(build(app)) },
+      { name: "a/modules/tips.py", text: "result = 1" },
+    ];
+    const r = appsFromFiles(files, { isKnownType: known, now: 9 });
+    expect(r.apps).toHaveLength(1);
+    expect(r.apps[0].name).toBe("A");
+    expect(r.apps[0].modules).toEqual([{ name: "tips", lang: "python", code: "result = 1" }]);
+  });
+
+  test("code with no main file is left as modules; bad app files are reported", () => {
+    const r = appsFromFiles(
+      [
+        { name: "x.js", text: "1" },
+        { name: "y.jsx", text: "2" },
+        { name: "z.jsx", text: "3" },
+        { name: "bad.json", text: "{" },
+      ],
+      { isKnownType: known },
+    );
+    expect(r.apps).toEqual([]);
+    expect(r.modules.map((m) => m.name)).toEqual(["x", "y", "z"]);
+    expect(r.problems).toEqual([{ file: "bad.json", message: "הקובץ לא נקרא" }]);
+  });
+
+  test(".tsx files are React", () => {
+    const { langFromFileName } = require("../miniApps.js");
+    expect(langFromFileName("App.tsx")).toBe("jsx");
+    expect(langFromFileName("Card.jsx")).toBe("jsx");
+  });
+});

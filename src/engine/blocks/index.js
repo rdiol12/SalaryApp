@@ -25,6 +25,7 @@ import "./script.js";
 import "./chart.js";
 import "./media.js";
 import "./rule.js";
+import "./reactApp.js";
 import { t } from "../../i18n";
 
 // ---------- Layout blocks ----------

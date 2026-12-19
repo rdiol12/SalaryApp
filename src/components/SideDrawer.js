@@ -5,7 +5,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   Dimensions,
-  Pressable,
   Animated,
   Easing,
   I18nManager,
@@ -167,15 +166,21 @@ export default function SideDrawer({
     // bottom of the menu.
     <View
       style={[StyleSheet.absoluteFill, styles.layer]}
-      pointerEvents={isOpen ? "box-none" : "none"}
+      // The layer itself takes touches beside the menu: on the phone the
+      // backdrop got no height, so those taps reached the screen behind.
+      // Kept as a real native view so it is never flattened away.
+      pointerEvents={isOpen ? "auto" : "none"}
+      collapsable={false}
       {...(isOpen ? pan.panHandlers : {})}
     >
       {mounted && (
       <>
       {/* Backdrop */}
-      <Animated.View style={[styles.backdrop, { opacity: progress }]}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-      </Animated.View>
+      {/* Dim only; taps beside the menu are handled by the layer above. */}
+      <Animated.View
+        pointerEvents="none"
+        style={[styles.backdrop, { opacity: progress }]}
+      />
 
       {/* Drawer Content */}
       <Animated.View
@@ -408,7 +413,12 @@ const styles = themedStyles(() => StyleSheet.create({
     elevation: 20,
   },
   backdrop: {
-    ...StyleSheet.absoluteFillObject,
+    // Explicit size: absoluteFillObject left it 0 high on the phone.
+    position: "absolute",
+    top: 0,
+    left: 0,
+    width: "100%",
+    height: "100%",
     backgroundColor: "rgba(0,0,0,0.4)",
   },
   drawer: {

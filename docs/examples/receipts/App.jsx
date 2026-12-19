@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { View, Text, Pressable, ScrollView, Modal, TextInput, Image } from "react-native";
-import { useStore, api, Icon, AnimatedView, BarChart } from "salaryapp";
+import { db, useQuery, api, Icon, AnimatedView, BarChart } from "salaryapp";
 import dayjs from "dayjs";
 import _ from "lodash";
 
 // Work expenses with a photo of each receipt, ready to send to the boss
-// for a refund, as a table file.
+// for a refund, as a table file. Kept in the app's own SQLite database,
+// so thousands of receipts are fine.
 const C = { bg: "#F7F7F5", ink: "#1A1A1A", soft: "#77756F", line: "#E8E6E1", accent: "#0066FF", paid: "#14A44D" };
 const KINDS = {
   travel: { name: "נסיעות", icon: "bus", color: "#0066FF" },
@@ -13,21 +14,24 @@ const KINDS = {
   gear: { name: "ציוד", icon: "construct", color: "#8B5CF6" },
   other: { name: "אחר", icon: "pricetag", color: "#77756F" },
 };
-const SEED = [
-  { id: 1, kind: "travel", amount: 42, note: "מונית לפגישה", date: "2026-12-16", photo: null, refunded: false },
-  { id: 2, kind: "food", amount: 68, note: "ארוחה במשמרת כפולה", date: "2026-12-14", photo: null, refunded: false },
-  { id: 3, kind: "gear", amount: 129, note: "נעלי עבודה", date: "2026-12-09", photo: null, refunded: true },
-  { id: 4, kind: "travel", amount: 23.5, note: "רב-קו", date: "2026-12-03", photo: null, refunded: true },
-];
+db.exec(`CREATE TABLE IF NOT EXISTS receipts (
+  id INTEGER PRIMARY KEY, kind TEXT, amount REAL, note TEXT, date TEXT, photo TEXT, refunded INTEGER DEFAULT 0)`);
+if (!db.get("SELECT id FROM receipts LIMIT 1")) {
+  db.transaction(() => {
+    [["travel", 42, "מונית לפגישה", "2026-12-16", 0], ["food", 68, "ארוחה במשמרת כפולה", "2026-12-14", 0],
+     ["gear", 129, "נעלי עבודה", "2026-12-09", 1], ["travel", 23.5, "רב-קו", "2026-12-03", 1]]
+      .forEach((r) => db.run("INSERT INTO receipts (kind, amount, note, date, refunded) VALUES (?, ?, ?, ?, ?)", r));
+  });
+}
 
 export default function App() {
-  const [list, setList] = useStore("receipts", SEED);
   const [draft, setDraft] = useState(null);
   const [show, setShow] = useState("open");
-  const open = list.filter((r) => !r.refunded);
+  const shown = useQuery(`SELECT * FROM receipts ${show === "open" ? "WHERE refunded = 0" : ""} ORDER BY date DESC, id DESC`);
+  const open = useQuery("SELECT * FROM receipts WHERE refunded = 0");
   const owed = _.sumBy(open, "amount");
-  const shown = _.orderBy(show === "open" ? open : list, "date", "desc");
-  const byKind = Object.keys(KINDS).map((k) => ({ label: KINDS[k].name, value: _.sumBy(list.filter((r) => r.kind === k), "amount"), color: KINDS[k].color }));
+  const sums = useQuery("SELECT kind, SUM(amount) AS total FROM receipts GROUP BY kind");
+  const byKind = Object.keys(KINDS).map((k) => ({ label: KINDS[k].name, value: (sums.find((r) => r.kind === k) || {}).total || 0, color: KINDS[k].color }));
 
   const snap = async () => {
     try {
@@ -40,7 +44,8 @@ export default function App() {
   const save = () => {
     const amount = Number(draft.amount);
     if (!amount) return;
-    setList([{ id: Date.now(), kind: draft.kind, amount, note: draft.note, photo: draft.photo, date: dayjs().format("YYYY-MM-DD"), refunded: false }, ...list]);
+    db.run("INSERT INTO receipts (kind, amount, note, photo, date) VALUES (?, ?, ?, ?, ?)",
+      [draft.kind, amount, draft.note, draft.photo, dayjs().format("YYYY-MM-DD")]);
     setDraft(null);
     api.haptic("success");
   };
@@ -48,7 +53,7 @@ export default function App() {
     const rows = [["תאריך", "סוג", "פירוט", "סכום"], ...open.map((r) => [r.date, KINDS[r.kind].name, r.note, r.amount])];
     api.saveFile(`הוצאות-${dayjs().format("YYYY-MM")}.csv`, "\uFEFF" + rows.map((r) => r.join(",")).join("\n"));
   };
-  const toggle = (id) => { setList(list.map((r) => (r.id === id ? { ...r, refunded: !r.refunded } : r))); api.haptic("light"); };
+  const toggle = (id) => { db.run("UPDATE receipts SET refunded = 1 - refunded WHERE id = ?", [id]); api.haptic("light"); };
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>

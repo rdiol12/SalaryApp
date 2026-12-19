@@ -746,6 +746,15 @@ const JSX = String.raw`
       (start.modules || []).forEach(function (m) { if (m && m.name) modules[m.name] = m; });
       var loaded = {};
       var LANGS = self.__sandboxLangs;
+      // The app's own SQLite database (opened before the first render).
+      var noDb = function () { throw new Error("אין מסד נתונים: יש לייבא את db או useQuery מ-salaryapp"); };
+      var appDb = start.__db || { all: noDb, get: noDb, run: noDb, exec: noDb, transaction: noDb, subscribe: function () { return function () {}; }, flush: function () {} };
+      // Rows that redraw when the database changes: useQuery("SELECT ...", [params]).
+      var useQuery = function (sql, params) {
+        var st = React.useState(0);
+        React.useEffect(function () { return appDb.subscribe(function () { st[1](function (n) { return n + 1; }); }); }, []);
+        return appDb.all(sql, params);
+      };
       var useData = function () {
         var st = React.useState(0);
         React.useEffect(function () {
@@ -772,7 +781,7 @@ const JSX = String.raw`
       var builtins = {
         react: React,
         "react-native": nativeModule(start, api),
-        salaryapp: Object.assign({ api: api, useData: useData, useStore: useStore, Icon: Icon, Stack: makeStack(start), useNav: useNav, AnimatedView: AnimatedView }, makeCharts(start)),
+        salaryapp: Object.assign({ api: api, useData: useData, useStore: useStore, db: appDb, useQuery: useQuery, Icon: Icon, Stack: makeStack(start), useNav: useNav, AnimatedView: AnimatedView }, makeCharts(start)),
         "react-native-svg": SVG,
         "expo-linear-gradient": { LinearGradient: "LinearGradient" },
         "@expo/vector-icons": { Ionicons: Icon },
@@ -859,5 +868,78 @@ const JSX = String.raw`
 })();
 `;
 
-export const LANG_ADAPTERS = { ts: TS, lua: LUA, python: PYTHON, jsx: JSX };
+
+// ---- SQLite for apps (sql.js, runs in the sandbox) ----
+// open(base64 or null, onSave) resolves to the app's database. Every change
+// is saved a moment later as one base64 file, through onSave.
+const SQL = String.raw`
+(function () {
+  function fromB64(b64) {
+    var bin = atob(b64), out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function toB64(bytes) {
+    var s = "";
+    for (var i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(s);
+  }
+  var lib = null;
+  self.__sandboxLangs = self.__sandboxLangs || {};
+  self.__sandboxLangs.sql = {
+    open: function (b64, onSave) {
+      lib = lib || self.__initSqlJs({ wasmBinary: fromB64(self.__sqlWasm) });
+      return lib.then(function (SQL) {
+        var raw;
+        try { raw = b64 ? new SQL.Database(fromB64(b64)) : new SQL.Database(); }
+        catch (e) { raw = new SQL.Database(); }
+        var listeners = [];
+        var timer = null;
+        function changed() {
+          listeners.slice().forEach(function (f) { try { f(); } catch (e) {} });
+          clearTimeout(timer);
+          timer = setTimeout(function () { timer = null; onSave(toB64(raw.export())); }, 300);
+        }
+        function args(p) { return p === undefined || p === null ? [] : p; }
+        function all(sql, params) {
+          var st = raw.prepare(String(sql));
+          try {
+            st.bind(args(params));
+            var out = [];
+            while (st.step()) out.push(st.getAsObject());
+            return out;
+          } finally { st.free(); }
+        }
+        var inTx = 0;
+        var db = {
+          all: all,
+          get: function (sql, params) { return all(sql, params)[0] || null; },
+          run: function (sql, params) {
+            raw.run(String(sql), args(params));
+            var res = { changes: raw.getRowsModified(), lastId: (all("SELECT last_insert_rowid() AS id")[0] || {}).id };
+            if (!inTx) changed();
+            return res;
+          },
+          exec: function (sql) { raw.exec(String(sql)); if (!inTx) changed(); },
+          transaction: function (fn) {
+            raw.exec("BEGIN");
+            inTx++;
+            try { var r = fn(db); inTx--; raw.exec("COMMIT"); changed(); return r; }
+            catch (e) { inTx--; try { raw.exec("ROLLBACK"); } catch (x) {} throw e; }
+          },
+          subscribe: function (f) {
+            listeners.push(f);
+            return function () { var i = listeners.indexOf(f); if (i >= 0) listeners.splice(i, 1); };
+          },
+          // Saves now (the app also saves a moment after each change).
+          flush: function () { if (timer) { clearTimeout(timer); timer = null; onSave(toB64(raw.export())); } },
+        };
+        return db;
+      });
+    },
+  };
+})();
+`;
+
+export const LANG_ADAPTERS = { ts: TS, lua: LUA, python: PYTHON, jsx: JSX, sql: SQL };
 export const EXTRA_LANGS = Object.keys(LANG_ADAPTERS);

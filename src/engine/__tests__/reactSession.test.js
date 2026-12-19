@@ -216,8 +216,9 @@ describe("the example apps", () => {
     const [main, ...rest] = ex.files;
     expect(main.name).toBe("App.jsx");
     const modules = rest.map((f) => ({ name: f.name.replace(/\.\w+$/, ""), lang: "jsx", code: f.text }));
-    start(main.text, { modules, data });
-    await wait(120);
+    const wantsDb = [main, ...rest].some((f) => /\b(useQuery|db)\b/.test(f.text) && /salaryapp/.test(f.text));
+    start(main.text, { modules, data, wantsDb, db: null });
+    await wait(wantsDb ? 400 : 120);
     expect(out.filter((m) => m.type === "error")).toEqual([]);
     expect(lastTree().length).toBeGreaterThan(0);
   });
@@ -362,5 +363,29 @@ export default function App() {
     send({ type: "event", h: `${pad.id}:onTouchMove`, args: [{ pageX: 120, locationX: 3, locationY: 0, pageY: 0 }] });
     await wait();
     expect(find(lastTree(), (n) => n.type === "Text").children).toEqual(["123"]);
+  });
+
+  test("an app's SQLite database: queries, redraws on change, and is saved", async () => {
+    const code = `import { Text, Pressable } from "react-native";
+import { db, useQuery } from "salaryapp";
+db.exec("CREATE TABLE IF NOT EXISTS tips (id INTEGER PRIMARY KEY, amount REAL)");
+export default function App() {
+  const rows = useQuery("SELECT COUNT(*) AS n, SUM(amount) AS total FROM tips");
+  return <Pressable testID="add" onPress={() => db.run("INSERT INTO tips (amount) VALUES (?)", [25])}><Text>{rows[0].n}:{rows[0].total}</Text></Pressable>;
+}`;
+    start(code, { wantsDb: true, db: null });
+    await wait(400);
+    expect(out.filter((m) => m.type === "error")).toEqual([]);
+    expect(find(lastTree(), (n) => n.type === "Text").children).toEqual(["0", ":"]);
+    send({ type: "event", h: `${find(lastTree(), (n) => n.props?.testID === "add").id}:onPress`, args: [] });
+    await wait(500);
+    expect(find(lastTree(), (n) => n.type === "Text").children).toEqual(["1", ":", "25"]);
+    const saved = [...out].reverse().find((m) => m.type === "db");
+    expect(saved.data.length).toBeGreaterThan(100);
+    // Opened again from the saved bytes, the row is still there.
+    globalThis.onmessage({ data: { type: "stop" } });
+    start(code, { wantsDb: true, db: saved.data });
+    await wait(400);
+    expect(find(lastTree(), (n) => n.type === "Text").children).toEqual(["1", ":", "25"]);
   });
 });

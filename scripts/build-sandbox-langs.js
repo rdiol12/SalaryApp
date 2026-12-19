@@ -67,12 +67,18 @@ async function bundle(contents, resolveDir) {
       " self.__sandboxPackages = { lodash: lodash, dayjs: dayjs, zustand: zustand };",
     root,
   );
-  const versions = ["sucrase", "fengari-web", "@micropython/micropython-webassembly-pyscript", "react", "react-reconciler", "lodash", "dayjs", "zustand"]
+  // SQLite (sql.js) for apps that keep a database: compiled to wasm, so it
+  // runs offline inside the sandbox.
+  const sqlDir = mod("sql.js");
+  const sqlSrc = fs.readFileSync(path.join(sqlDir, "dist/sql-wasm-browser.js"), "utf8");
+  const sqlWasm = fs.readFileSync(path.join(sqlDir, "dist/sql-wasm-browser.wasm")).toString("base64");
+  const sql = `(function(){var module, exports, define;\n${sqlSrc}\n;self.__initSqlJs = initSqlJs;})();\nself.__sqlWasm = "${sqlWasm}";`;
+  const versions = ["sql.js", "sucrase", "fengari-web", "@micropython/micropython-webassembly-pyscript", "react", "react-reconciler", "lodash", "dayjs", "zustand"]
     .map((p) => `${p} ${require(mod(`${p}/package.json`)).version}`)
     .join(", ");
   const file =
     `// Made by scripts/build-sandbox-langs.js (${versions}). Do not edit.\n` +
-    `export const LANG_RUNTIMES = ${JSON.stringify({ ts, lua, python, jsx })};\n`;
+    `export const LANG_RUNTIMES = ${JSON.stringify({ ts, lua, python, jsx, sql })};\n`;
   fs.writeFileSync(path.join(root, "src/engine/scripts/langs/runtimes.generated.js"), file);
-  console.log(`runtimes: ts ${ts.length}, lua ${lua.length}, python ${python.length}, jsx ${jsx.length} bytes`);
+  console.log(`runtimes: ts ${ts.length}, lua ${lua.length}, python ${python.length}, jsx ${jsx.length}, sql ${sql.length} bytes`);
 })();

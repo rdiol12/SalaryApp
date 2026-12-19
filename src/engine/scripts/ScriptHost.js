@@ -113,8 +113,14 @@ export function ScriptHostProvider({ children }) {
       return {
         send: (msg) => post({ ...msg, session: sid }),
         stop: () => {
-          sessions.current.delete(sid);
+          // A closing app may still save its database: only that gets
+          // through, for a moment.
+          entry.restart = null;
+          entry.onMessage = (msg) => (msg.type === "db" ? onMessage(msg) : undefined);
           post({ session: sid, type: "stop" });
+          setTimeout(() => {
+            if (sessions.current.get(sid) === entry) sessions.current.delete(sid);
+          }, 3000);
         },
       };
     },

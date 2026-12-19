@@ -92,3 +92,13 @@ describe("backup", () => {
     ).toBe(false);
   });
 });
+
+describe("app databases in backups", () => {
+  test("are written when there are some, and read back", () => {
+    const file = JSON.stringify(buildBackup({ jobs: [] }, {}, 1, { m1: "U1FMaXRl", "../x": "bad" }));
+    const back = parseBackup(file);
+    expect(back.appDbs).toEqual({ m1: "U1FMaXRl" });
+    expect(JSON.parse(JSON.stringify(buildBackup({ jobs: [] }, {}, 1, {}))).appDbs).toBeUndefined();
+    expect(parseBackup(JSON.stringify(buildBackup({ jobs: [] }, {}, 1))).appDbs).toBeNull();
+  });
+});

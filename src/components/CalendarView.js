@@ -86,9 +86,10 @@ export default function CalendarView({
     const isToday = dateStr === formatDateLocal(new Date());
     const isDisabled = state === "disabled";
     const inCycle = isDateInSalaryCycle(dateStr);
+    const customColor = shift ? getShiftCustomColor(shift) : null;
     const dayColor = isDisabled
       ? T.textPlaceholder
-      : isSelected
+      : isSelected || customColor
         ? "#fff"
         : T.text;
     const hasOvertime =
@@ -99,11 +100,13 @@ export default function CalendarView({
               Number(shift.totalHours || 0) > Number(t.from || 0),
           )
         : false;
-    const customColor = shift ? getShiftCustomColor(shift) : null;
-    const dotColor = shift
-      ? customColor ||
-        (hasOvertime ? T.orange : getTypeColor(shift.type, T))
-      : "transparent";
+    // A day with the user's own color is filled with it, so it needs no dot.
+    const dotColor =
+      shift && !customColor
+        ? hasOvertime
+          ? T.orange
+          : getTypeColor(shift.type, T)
+        : "transparent";
     const hours = shift ? Number(shift.totalHours || 0).toFixed(1) : "";
 
     return (
@@ -125,19 +128,16 @@ export default function CalendarView({
             isToday && styles.dayToday,
             isSelected && styles.daySelected,
             isDisabled && styles.dayDisabled,
-            // A shift with its own color tints its day.
-            customColor && !isSelected && { backgroundColor: `${customColor}2E` },
+            customColor && {
+              backgroundColor: customColor,
+              borderColor: customColor,
+            },
+            customColor && isSelected && styles.daySelectedCustom,
           ]}
         >
           <Text style={[styles.dayText, { color: dayColor }]}>{date.day}</Text>
         </View>
-        <View
-          style={[
-            styles.dayDot,
-            customColor && styles.dayDotCustom,
-            { backgroundColor: dotColor },
-          ]}
-        />
+        <View style={[styles.dayDot, { backgroundColor: dotColor }]} />
         {shift ? (
           <Text style={styles.dayHours}>{hours}</Text>
         ) : (
@@ -350,10 +350,9 @@ const styles = themedStyles(() => StyleSheet.create({
     borderRadius: 3,
     marginTop: 2,
   },
-  dayDotCustom: {
-    width: 14,
-    height: 4,
-    borderRadius: 2,
+  daySelectedCustom: {
+    borderWidth: 2.5,
+    borderColor: T.text,
   },
   dayHours: {
     fontSize: 9,

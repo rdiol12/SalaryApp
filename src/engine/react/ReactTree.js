@@ -56,7 +56,15 @@ const touch = (e) => {
   // The web gives raw touch events: the finger is in touches[0].
   const n = ne.pageX === undefined ? ne.touches?.[0] || ne.changedTouches?.[0] || ne : ne;
   const num = (v) => (typeof v === "number" && Number.isFinite(v) ? Math.round(v * 10) / 10 : 0);
-  return [{ locationX: num(n.locationX), locationY: num(n.locationY), pageX: num(n.pageX), pageY: num(n.pageY) }];
+  let lx = n.locationX;
+  let ly = n.locationY;
+  // Raw web touches have no position inside the view: work it out from the box.
+  const box = lx === undefined && typeof e?.currentTarget?.getBoundingClientRect === "function" ? e.currentTarget.getBoundingClientRect() : null;
+  if (box && typeof n.clientX === "number") {
+    lx = n.clientX - box.left;
+    ly = n.clientY - box.top;
+  }
+  return [{ locationX: num(lx), locationY: num(ly), pageX: num(n.pageX), pageY: num(n.pageY) }];
 };
 const EVENT_ARGS = {
   onPress: touch,

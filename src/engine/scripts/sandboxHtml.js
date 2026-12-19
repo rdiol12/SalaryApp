@@ -17,10 +17,15 @@
 import { SCRIPT_TIMEOUT_MS } from "./runtime.js";
 import { LANG_RUNTIMES } from "./langs/runtimes.generated.js";
 import { LANG_ADAPTERS } from "./langs/adapters.js";
+import { EXPO_UI_MODIFIERS } from "./langs/expoUiModifiers.generated.js";
 
 /** Each extra language's code: its runtime, then how the sandbox runs it. */
 export const LANG_SOURCES = Object.fromEntries(
-  Object.keys(LANG_ADAPTERS).map((lang) => [lang, `${LANG_RUNTIMES[lang]}\n;${LANG_ADAPTERS[lang]}`]),
+  Object.keys(LANG_ADAPTERS).map((lang) => [
+    lang,
+    // React apps also get Expo UI's modifiers (SwiftUI / Jetpack Compose).
+    `${LANG_RUNTIMES[lang]}\n;${lang === "jsx" ? `${EXPO_UI_MODIFIERS}\n;` : ""}${LANG_ADAPTERS[lang]}`,
+  ]),
 );
 // JSON that is safe inside a <script> tag.
 const scriptJson = (v) => JSON.stringify(v).replace(/<\//g, "<\\/");
@@ -532,6 +537,41 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
         // The phone's own classes by name (see makeBridge).
         objc: makeBridge("objc"),
         java: makeBridge("java"),
+        // Swift-only Apple frameworks, compiled into SalaryApp once (CryptoKit,
+        // Apple Intelligence). Data is text or { base64 }; bytes come back as base64.
+        swift: (function () {
+          var call = function (name, a) { return request("swift", { name: name, args: a || {} }); };
+          var opt = function (v) { return v === undefined ? null : v; };
+          // Keys, sealed boxes and signatures come back as base64 text: they go back in as is.
+          var raw = function (v) { return typeof v === "string" ? { base64: v } : opt(v); };
+          return {
+            call: call,
+            crypto: {
+              sha256: function (data) { return call("crypto.sha256", { data: data }); },
+              sha384: function (data) { return call("crypto.sha384", { data: data }); },
+              sha512: function (data) { return call("crypto.sha512", { data: data }); },
+              hmac: function (key, data, hash) { return call("crypto.hmac", { key: key, data: data, hash: opt(hash) }); },
+              random: function (count) { return call("crypto.random", { count: count || 32 }); },
+              seal: function (data, key) { return call("crypto.seal", { data: data, key: raw(key) }); },
+              open: function (sealed, key) { return call("crypto.open", { sealed: raw(sealed), key: raw(key) }); },
+              chachaSeal: function (data, key) { return call("crypto.chachaSeal", { data: data, key: raw(key) }); },
+              chachaOpen: function (sealed, key) { return call("crypto.chachaOpen", { sealed: raw(sealed), key: raw(key) }); },
+              signingKey: function () { return call("crypto.signingKey"); },
+              sign: function (privateKey, data) { return call("crypto.sign", { privateKey: raw(privateKey), data: data }); },
+              verify: function (publicKey, data, signature) { return call("crypto.verify", { publicKey: raw(publicKey), data: data, signature: raw(signature) }); },
+              agreementKey: function () { return call("crypto.agreementKey"); },
+              agree: function (privateKey, publicKey, o) {
+                o = o || {};
+                return call("crypto.agree", { privateKey: raw(privateKey), publicKey: raw(publicKey), salt: opt(o.salt), info: opt(o.info) });
+              },
+            },
+            // Apple Intelligence on the phone (iOS 26, no network).
+            ai: {
+              status: function () { return call("ai.status"); },
+              respond: function (prompt, instructions) { return call("ai.respond", { prompt: String(prompt), instructions: opt(instructions) }); },
+            },
+          };
+        })(),
         // A native package compiled into this build: pkg.path(...args), answered by the app.
         native: function (pkg, path, args) { return request("native", { pkg: String(pkg), path: String(path), args: args || [] }); },
         // Heavy work, away from the screen: fn runs in its own worker with

@@ -46,8 +46,16 @@ class NativePluginsModule : Module() {
       JavaRuntime.handle(json, ctx, appContext.currentActivity)
     }
 
-    /** 2: callbacks, native views and the crash guard. */
-    Constant("bridgeVersion") { 2 }
+    /** The same calls as the iPhone's SwiftKit (CryptoKit's results and formats). */
+    AsyncFunction("swift") { name: String, args: Map<String, Any?> ->
+      if (name !in SwiftKit.names) throw IllegalArgumentException("Unknown Swift call: $name")
+      SwiftKit.run(name, args)
+    }
+
+    Constant("swiftNames") { SwiftKit.names }
+
+    /** 2: callbacks, native views and the crash guard. 3: Swift calls. */
+    Constant("bridgeVersion") { 3 }
 
     /** Calls from the phone back into an app (interface proxies made by the bridge). */
     Events("runtimeEvent")

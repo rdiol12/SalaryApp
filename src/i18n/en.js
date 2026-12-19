@@ -1249,4 +1249,10 @@ export default {
   "צריך גרסה חדשה של SalaryApp פעם אחת, עם תצוגות של הטלפון": "SalaryApp needs one new version, with phone views",
   "SalaryApp נסגרה בגלל {0}": "SalaryApp closed because of {0}",
   "זה קרה בקריאה ישירה לטלפון ({0}). הגישה הישירה של האפליקציה כובתה. אפשר להפעיל אותה שוב ב\"האפליקציות שלי\".": "It happened in a direct phone call ({0}). The app's direct access was turned off. You can turn it on again in \"My apps\".",
+  "{0} ארוך מדי": "{0} is too long",
+  "{0}: צריך טקסט או { base64 }": "{0}: needs text or { base64 }",
+  "אין קריאת Swift בשם {0}": "There is no Swift call named {0}",
+  "קריאות Swift עובדות רק בטלפון": "Swift calls work only on the phone",
+  "צריך גרסה חדשה של SalaryApp פעם אחת, עם קריאות Swift": "SalaryApp needs one new version, with Swift calls",
+  "Apple Intelligence עובד רק באייפון": "Apple Intelligence works only on the iPhone",
 };

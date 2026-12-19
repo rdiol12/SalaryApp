@@ -145,6 +145,11 @@ export async function handleAppRequest(kind, args = {}, ctx = {}) {
       if (!(await ctx.allowNative?.())) throw new Error(t("לאפליקציה הזו אין גישה ישירה לטלפון"));
       return runRuntime(args, ctx.appId, ctx.onNativeEvent);
     }
+    case "swift": {
+      // Swift-only Apple frameworks (CryptoKit, Apple Intelligence), compiled in once.
+      const { cleanSwiftRequest, runSwift } = require("./native/swiftKit.js");
+      return runSwift(cleanSwiftRequest(args));
+    }
     case "native": {
       // A native package compiled into this build (see engine/native).
       const { callNative } = require("./native/nativeBridge.js");

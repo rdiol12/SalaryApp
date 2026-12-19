@@ -9,7 +9,11 @@
  *  - callNative(pkg, path, args) runs one function and returns a plain value;
  *  - nativeComponent(pkg, name) is the real component for ReactTree.
  */
-import { NATIVE_PACKAGES } from "./nativePackages.generated.js";
+import { NATIVE_PACKAGES as BUILD_PACKAGES } from "./nativePackages.generated.js";
+import { BUILTIN_PACKAGES } from "./builtinPackages.js";
+
+// The packages of every build (Expo UI), then the ones this build added.
+const NATIVE_PACKAGES = { ...BUILTIN_PACKAGES, ...BUILD_PACKAGES };
 import { t } from "../../i18n";
 
 const loaded = {};

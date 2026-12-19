@@ -10,6 +10,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { View, Platform, Dimensions, Alert, TouchableOpacity } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { loadAppPackages } from "../appPackages.js";
 import Text from "../../i18n/Text";
 import { registerBlock } from "../registry.js";
 import { darkTheme as T, flip, getThemeName } from "../../constants/theme.js";
@@ -153,7 +154,7 @@ function ReactAppBlock({ code, height, engine }) {
     const wantsDb = !!appId && usesAppDb(code, mini?.modules);
     let s = null;
     let gone = false;
-    const begin = (db) => {
+    const begin = (db, packages) => {
       if (gone) return;
       s = host.session(
         {
@@ -167,6 +168,7 @@ function ReactAppBlock({ code, height, engine }) {
           rtl: isRTL(),
           wantsDb,
           db,
+          packages: packages || {},
         },
         (msg) => {
           if (msg.type === "tree") {
@@ -184,15 +186,18 @@ function ReactAppBlock({ code, height, engine }) {
       );
       session.current = s;
     };
-    // An app with a database opens it first (it is read from its file).
-    if (wantsDb) loadAppDb(appId).then(begin, () => begin(null));
-    else begin(null);
+    // An app with a database opens it first (it is read from its file),
+    // and its npm packages are read too.
+    Promise.all([
+      wantsDb ? loadAppDb(appId).catch(() => null) : null,
+      appId ? loadAppPackages(appId).catch(() => ({})) : {},
+    ]).then(([db, packages]) => begin(db, packages));
     return () => {
       gone = true;
       s?.stop();
       session.current = null;
     };
-  }, [host, code, modulesKey]);
+  }, [host, code, modulesKey, mini?.packagesAt]);
 
   // New salary values, or a store changed elsewhere: the app redraws.
   const dataKey = dataKeyOf(engine);

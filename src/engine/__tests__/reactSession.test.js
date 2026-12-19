@@ -389,3 +389,49 @@ export default function App() {
     expect(find(lastTree(), (n) => n.type === "Text").children).toEqual(["1", ":", "25"]);
   });
 });
+
+describe("npm packages", () => {
+  const pkgs = {
+    "greet-kit": {
+      version: "1.0.0",
+      main: "dist/index.mjs",
+      user: true,
+      deps: ["tiny-helper"],
+      files: {
+        "package.json": JSON.stringify({ name: "greet-kit", exports: { ".": { import: "./dist/index.mjs" }, "./badge": "./dist/badge.js" } }),
+        "dist/index.mjs": 'import { shout } from "tiny-helper";\nimport data from "./data.json";\nexport const greet = (n) => shout(data.hello + " " + n);\nexport default greet;',
+        "dist/data.json": JSON.stringify({ hello: "shalom" }),
+        "dist/badge.js": 'import { Text } from "react-native";\nexport function Badge({ label }) { return <Text testID="badge">{"[" + label + "]" + process.env.NODE_ENV}</Text>; }',
+      },
+    },
+    "tiny-helper": {
+      version: "2.1.0",
+      main: "index.js",
+      user: false,
+      deps: [],
+      files: {
+        "package.json": JSON.stringify({ name: "tiny-helper", main: "index.js" }),
+        "index.js": 'var jsx = require("react/jsx-runtime");\nexports.shout = function (s) { return require("./lib/up").up(s) + "!"; };\nexports.el = function () { return jsx.jsx("Text", { children: "x" }); };',
+        "lib/up.js": "module.exports.up = function (s) { return s.toUpperCase(); };",
+      },
+    },
+  };
+  test("an installed package is compiled and found by import, with its files and dependencies", async () => {
+    start(`import greet from "greet-kit";
+import { Badge } from "greet-kit/badge";
+import { el } from "tiny-helper";
+import { Text, View } from "react-native";
+export default function App() { return <View><Text testID="g">{greet("ron")}</Text><Badge label="ok" />{el()}</View>; }`, { packages: pkgs });
+    await wait();
+    const tree = lastTree();
+    expect(out.find((m) => m.type === "error")).toBeUndefined();
+    expect(find(tree, (n) => n.props?.testID === "g").children).toEqual(["SHALOM RON!"]);
+    expect(find(tree, (n) => n.props?.testID === "badge").children).toEqual(["[ok]production"]);
+  });
+  test("a package that isn't installed says how to add it", async () => {
+    start(`import confetti from "canvas-confetti";\nexport default function App() { confetti(); return null; }`, { packages: {} });
+    await wait();
+    expect(out.find((m) => m.type === "error").error).toMatch(/canvas-confetti.*חבילות/);
+  });
+});
+

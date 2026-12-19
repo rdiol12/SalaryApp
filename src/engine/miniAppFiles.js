@@ -133,7 +133,7 @@ export async function pickTextFiles() {
   return out;
 }
 
-const TEXT_FILE = /\.(json|jsx|tsx|js|ts|py|lua|txt|md)$/i;
+const TEXT_FILE = /\.(json|jsx|tsx|js|ts|py|lua|txt|md|patch|diff)$/i;
 const MAX_FILE = 2 * 1024 * 1024;
 
 const base64ToBytes = (b64) => {
@@ -146,7 +146,7 @@ const base64ToBytes = (b64) => {
 /** The text files inside a .zip: [{ name: path, text }] (folders, Mac extras and big files skipped). */
 export function textFilesInZip(bytes) {
   const entries = unzipSync(bytes, {
-    filter: (f) => TEXT_FILE.test(f.name) && !/(^|\/)(__MACOSX|\.)/.test(f.name) && f.originalSize <= MAX_FILE,
+    filter: (f) => TEXT_FILE.test(f.name) && !/(^|\/)(__MACOSX|\.|node_modules\/)/.test(f.name) && f.originalSize <= MAX_FILE,
   });
   return Object.keys(entries)
     .sort()
@@ -175,7 +175,29 @@ export async function readOutsideFile(uri, name = "", webFile = null) {
   return { name: fileName, text };
 }
 
-/** Copies a picked photo into the mini app's folder, so it stays. Returns its uri. */
+/**
+ * Picks package files for an app: .tgz (an npm package) as bytes, and
+ * .patch / .diff (fixes for packages) as text. [{ name, bytes } | { name, text }].
+ */
+export async function pickPackageFiles() {
+  const result = await DocumentPicker.getDocumentAsync({ type: "*/*", copyToCacheDirectory: true, multiple: true });
+  if (result.canceled) return [];
+  const out = [];
+  for (const a of result.assets || [result]) {
+    const name = a.name || decodeURIComponent(String(a.uri).split("?")[0].split("/").pop() || "");
+    if (/\.(tgz|tar\.gz)$/i.test(name)) {
+      let bytes;
+      if (Platform.OS === "web") bytes = new Uint8Array(a.file?.arrayBuffer ? await a.file.arrayBuffer() : await (await fetch(a.uri)).arrayBuffer());
+      else bytes = base64ToBytes(await FileSystem.readAsStringAsync(a.uri, { encoding: FileSystem.EncodingType.Base64 }));
+      out.push({ name, bytes });
+    } else if (/\.(patch|diff)$/i.test(name)) {
+      const text = Platform.OS === "web" ? (a.file?.text ? await a.file.text() : await (await fetch(a.uri)).text()) : await FileSystem.readAsStringAsync(a.uri);
+      out.push({ name, text });
+    } else out.push({ name, skipped: true });
+  }
+  return out;
+}
+
 /** Deletes the app's whole folder: app.json, code, database and pictures. */
 export async function deleteMiniAppFolder(id) {
   if (!native || typeof id !== "string" || !/^[\w-]+$/.test(id)) return;
@@ -183,6 +205,7 @@ export async function deleteMiniAppFolder(id) {
   await FileSystem.deleteAsync(`${MINI_APPS_DIR}${id}`, { idempotent: true });
 }
 
+/** Copies a picked photo into the mini app's folder, so it stays. Returns its uri. */
 export async function keepImage(appId, uri) {
   if (!native || !uri) return uri;
   const dir = `${MINI_APPS_DIR}${appId}/images/`;

@@ -16,6 +16,13 @@ import { darkTheme as T, flip } from "../../constants/theme.js";
 import { formatValue, dataFieldLabel } from "../fields.js";
 import { t } from "../../i18n";
 
+/** "נטו החודש" for a plain live value, "נוסחה" for a formula. */
+const valueLabel = (v) => {
+  const path = String(v || "").slice(1);
+  const label = dataFieldLabel(path);
+  return label === path ? t("נוסחה") : label;
+};
+
 const colorOf = (name) => (name && T[name]) || T.accent;
 
 const cardStyle = () => ({
@@ -147,7 +154,7 @@ registerBlock("statCard", {
   component: StatCardBlock,
   group: "basic",
   label: "מספר",
-  describe: (b) => `${b.props?.label || t("מספר")} · ${dataFieldLabel(String(b.props?.value || "").slice(1))}`,
+  describe: (b) => `${b.props?.label || t("מספר")} · ${valueLabel(b.props?.value)}`,
   fields: [
     { key: "label", label: "כותרת", type: "text" },
     { key: "value", label: "ערך", type: "data" },

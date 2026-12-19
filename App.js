@@ -78,6 +78,7 @@ import { createActionRunner } from "./src/engine/actions.js";
 import { EngineContext, PageView } from "./src/engine/Renderer.js";
 import LayoutEditor from "./src/engine/LayoutEditor.js";
 import { t as tr, setLanguage, detectLanguage } from "./src/i18n";
+import { ScriptHostProvider } from "./src/engine/scripts/ScriptHost.js";
 
 /** Time in the background after which the app lock asks again. */
 const LOCK_AFTER_MS = 60 * 1000;
@@ -479,6 +480,18 @@ export default function App() {
     openUrl: ({ url }) => {
       if (url) Linking.openURL(url).catch(() => {});
     },
+    saveShift: ({ date, shift }) => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date)) || !shift || typeof shift !== "object") {
+        throw new Error("saveShift needs a YYYY-MM-DD date and a shift");
+      }
+      handleSaveShift(date, shift);
+    },
+    deleteShift: ({ date }) => {
+      if (date) handleDeleteShift(date);
+    },
+    setSettings: ({ values }) => {
+      if (values && typeof values === "object") saveConfig({ ...config, ...values });
+    },
   });
   const engine = {
     data: buildDataContext({
@@ -538,6 +551,7 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <GestureHandlerRootView style={styles.root}>
+        <ScriptHostProvider>
         <BottomSheetModalProvider>
           {/* Not flattened away (Android), so the floating tab bar's zIndex
               stays inside this view and the bottom sheets draw above it. */}
@@ -738,6 +752,8 @@ export default function App() {
               }}
               layout={layout}
               currentPageId={viewMode}
+              data={engine.data}
+              engine={engine}
               enabledModules={config.enabledModules}
               onChangeLayout={(next) => saveFullConfig({ ...fullConfig, uiLayout: next })}
               onResetAll={() => {
@@ -755,6 +771,7 @@ export default function App() {
             />
           </SafeAreaView>
         </BottomSheetModalProvider>
+        </ScriptHostProvider>
         {appLockOn && locked && (
           <AuthScreen isEnabled onAuthenticated={() => setLocked(false)} />
         )}

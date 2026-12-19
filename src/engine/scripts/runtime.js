@@ -1,0 +1,100 @@
+/**
+ * Plain helpers around user scripts: what a script sees, how its requests
+ * become app actions, and how its result becomes blocks.
+ */
+import { cleanBlock } from "../layout.js";
+import { DATA_FIELDS } from "../fields.js";
+import { readPath } from "../paths.js";
+
+export const SCRIPT_TIMEOUT_MS = 2000;
+
+const setPath = (obj, path, value) => {
+  const parts = path.split(".");
+  let cur = obj;
+  parts.slice(0, -1).forEach((p) => {
+    cur[p] = cur[p] || {};
+    cur = cur[p];
+  });
+  cur[parts.at(-1)] = value;
+};
+
+/**
+ * The plain data a script gets as api.data: every live value from
+ * DATA_FIELDS, the month's shifts, all of this job's shifts by date, the
+ * active job's settings and the list of jobs.
+ */
+export function buildScriptData(data, { shifts = {}, config = {}, jobs = [] } = {}) {
+  const out = {};
+  for (const f of DATA_FIELDS) {
+    const v = readPath(data, f.path);
+    if (v !== undefined) setPath(out, f.path, v);
+  }
+  out.month = { ...(out.month || {}), key: readPath(data, "month.key"), shifts: readPath(data, "month.shifts") || [] };
+  out.today = { ...(out.today || {}), date: readPath(data, "today.date") };
+  out.shift = { ...(readPath(data, "shift") || {}) };
+  out.shifts = shifts;
+  out.settings = config;
+  out.jobs = jobs.map((j) => ({ id: j.id, name: j.name }));
+  return JSON.parse(JSON.stringify(out));
+}
+
+/**
+ * Turns a script's requests into actions for the app's action runner.
+ * All setSetting calls become one setSettings, so none is lost.
+ */
+export function scriptActionsToRun(actions = []) {
+  const out = [];
+  let settings = null;
+  for (const a of actions) {
+    if (!a || typeof a.action !== "string") continue;
+    if (a.action === "setSetting") {
+      if (typeof a.args?.key !== "string" || !a.args.key) continue;
+      settings = settings || {};
+      settings[a.args.key] = a.args.value;
+      continue;
+    }
+    out.push({ action: a.action, args: a.args || {} });
+  }
+  if (settings) out.push({ action: "setSettings", args: { values: settings } });
+  return out;
+}
+
+const tagIds = (block, prefix) => {
+  if (!block) return block;
+  return {
+    ...block,
+    id: `${prefix}`,
+    children: Array.isArray(block.children)
+      ? block.children.map((c, i) => tagIds(c, `${prefix}.${i}`))
+      : undefined,
+  };
+};
+
+/**
+ * What to draw for a script's result:
+ *   null / undefined → nothing
+ *   a block ({ type, props, children }) or a list of blocks → those blocks
+ *   anything else → its text
+ * Unknown block types are dropped (see cleanBlock).
+ */
+export function resultToBlock(result, isKnownType, idPrefix = "script") {
+  if (result === null || result === undefined) return null;
+  const list = Array.isArray(result) ? result : [result];
+  const looksLikeBlocks = list.every((r) => r && typeof r === "object" && typeof r.type === "string");
+  if (!looksLikeBlocks) {
+    const text = typeof result === "object" ? JSON.stringify(result) : String(result);
+    return { id: idPrefix, type: "text", props: { text } };
+  }
+  const problems = [];
+  const children = list
+    .map((b, i) => cleanBlock(tagIds(b, `${idPrefix}.${i}`), isKnownType, problems))
+    .filter(Boolean);
+  // Scripts may not run scripts, or nest whole pages.
+  const strip = (b) =>
+    b.type === "script" || b.type === "scroll"
+      ? null
+      : { ...b, children: b.children ? b.children.map(strip).filter(Boolean) : undefined };
+  const safe = children.map(strip).filter(Boolean);
+  if (!safe.length) return null;
+  return safe.length === 1 ? safe[0] : { id: idPrefix, type: "stack", props: { gap: 12 }, children: safe };
+}

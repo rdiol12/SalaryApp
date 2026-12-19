@@ -29,6 +29,8 @@ import { DEFAULT_LAYOUT } from "./layout.js";
 import { allSectionsInOrder } from "./sections.js";
 import { ICONS } from "./fields.js";
 import BlockSettings from "./editor/BlockSettings.js";
+import { useScriptHost } from "./scripts/ScriptHost.js";
+import { runScriptWith } from "./blocks/script.js";
 import {
   moveTab,
   moveBlock,
@@ -106,7 +108,13 @@ export default function LayoutEditor({
   onToggleTab,
   onResetAll,
   onPageDeleted,
+  data,
+  engine,
 }) {
+  const scriptHost = useScriptHost();
+  const testCode = scriptHost && engine
+    ? (code) => runScriptWith(scriptHost, engine, "editor-test", code)
+    : null;
   const insets = useSafeAreaInsets();
   const [pageId, setPageId] = useState(currentPageId);
   const [openBlock, setOpenBlock] = useState(null);
@@ -233,6 +241,8 @@ export default function LayoutEditor({
               block={block}
               def={def}
               pages={pagesList}
+              data={data}
+              onTestCode={testCode}
               onChange={(patch) => applyFields(block.id, patch)}
             />
             <TouchableOpacity

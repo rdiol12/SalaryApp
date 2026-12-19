@@ -52,6 +52,8 @@ const Preview = ({ formula, data, format }) => {
  * formula: it shows its result (or error) as you type, and is saved only
  * when it works.
  */
+const CONDITIONAL_EXAMPLE = '=if(goal.remaining > 0, "red", "green")';
+
 const CommitInput = ({ value, onCommit, numeric, data, format, formulaOnly }) => {
   const shown = formulaOnly ? String(value ?? "").replace(/^=/, "") : value ?? "";
   const [draft, setDraft] = useState(shown);
@@ -182,14 +184,37 @@ export default function BlockSettings({ block, def, pages, data, onChange, onTes
             onSelect={(it) => onChange({ [f.key]: it.key })}
           />
         );
-      case "color":
+      case "color": {
+        // A color, or "לפי תנאי" for a formula that gives a color name,
+        // such as if(goal.remaining > 0, "red", "green").
+        const conditional = typeof value === "string" && value.startsWith("=");
+        const base = f.background
+          ? [{ key: "", label: t("בלי") }, ...COLORS.filter((o) => o.value !== "text").map((o) => ({ key: o.value, label: o.label }))]
+          : COLORS.map((o) => ({ key: o.value, label: o.label }));
         return (
-          <Chips
-            items={COLORS.map((o) => ({ key: o.value, label: o.label }))}
-            selected={value}
-            onSelect={(it) => onChange({ [f.key]: it.key })}
-          />
+          <View style={{ gap: 6 }}>
+            <Chips
+              items={[...base, { key: "@formula", label: t("לפי תנאי…"), icon: "git-branch-outline" }]}
+              selected={conditional ? "@formula" : value || ""}
+              onSelect={(it) => {
+                if (it.key === "@formula") {
+                  if (!conditional) onChange({ [f.key]: CONDITIONAL_EXAMPLE });
+                  return;
+                }
+                onChange({ [f.key]: it.key || undefined });
+              }}
+            />
+            {conditional ? (
+              <>
+                <CommitInput formulaOnly value={value} data={data} format="text" onCommit={(v) => onChange({ [f.key]: v })} />
+                <Text style={styles.hint}>
+                  {t("התוצאה היא שם צבע: \"green\", \"red\", \"orange\", \"purple\" או \"accent\".")}
+                </Text>
+              </>
+            ) : null}
+          </View>
         );
+      }
       case "icon":
         return (
           <Chips

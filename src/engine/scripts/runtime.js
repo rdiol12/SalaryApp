@@ -29,7 +29,14 @@ export function buildScriptData(data, { shifts = {}, config = {}, jobs = [] } = 
     const v = readPath(data, f.path);
     if (v !== undefined) setPath(out, f.path, v);
   }
-  out.month = { ...(out.month || {}), key: readPath(data, "month.key"), shifts: readPath(data, "month.shifts") || [] };
+  out.month = {
+    ...(out.month || {}),
+    key: readPath(data, "month.key"),
+    shifts: readPath(data, "month.shifts") || [],
+    byWeek: readPath(data, "month.byWeek") || [],
+    byDay: readPath(data, "month.byDay") || [],
+  };
+  out.year = { ...(out.year || {}), byMonth: readPath(data, "year.byMonth") || [] };
   out.today = { ...(out.today || {}), date: readPath(data, "today.date") };
   out.shift = { ...(readPath(data, "shift") || {}) };
   out.shifts = shifts;

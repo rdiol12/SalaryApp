@@ -17,6 +17,14 @@ export const DATA_FIELDS = [
   { path: "goal.progress", label: "התקדמות ליעד (%)", format: "percent" },
   { path: "job.name", label: "שם העבודה", format: "text" },
   { path: "user.name", label: "השם שלי", format: "text" },
+  { path: "year.net", label: "נטו ב-12 החודשים האחרונים", format: "currency" },
+];
+
+/** Lists a chart can draw ([{ label, value }]). */
+export const CHART_SERIES = [
+  { path: "month.byWeek", label: "נטו לפי שבוע", format: "currency" },
+  { path: "month.byDay", label: "שעות לפי יום", format: "hours" },
+  { path: "year.byMonth", label: "נטו לפי חודש (שנה)", format: "currency" },
 ];
 
 export const FORMATS = [

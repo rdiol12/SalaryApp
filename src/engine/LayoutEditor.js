@@ -44,6 +44,8 @@ import { ICONS } from "./fields.js";
 import BlockSettings from "./editor/BlockSettings.js";
 import DragList, { DragScrollContext } from "./editor/DragList.js";
 import { QrShowModal, QrScanModal } from "./editor/QrModals.js";
+import TemplatesGallery from "./editor/TemplatesGallery.js";
+import { newBlockId } from "./blocks/basic.js";
 import { encodeLayoutQr, decodeLayoutQr } from "./qr.js";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useScriptHost } from "./scripts/ScriptHost.js";
@@ -148,6 +150,7 @@ export default function LayoutEditor({
   const [dragging, setDragging] = useState(false);
   const [qr, setQr] = useState(null); // { text, title } being shown
   const [scanning, setScanning] = useState(false);
+  const [gallery, setGallery] = useState(false);
   const dragScroll = React.useMemo(() => ({ setDragging }), []);
 
   // A drop moves an item several places as one change (one undo step).
@@ -243,6 +246,23 @@ export default function LayoutEditor({
         text: e instanceof LayoutFileError ? e.message : t("הקוד לא נקרא"),
         error: true,
       });
+    }
+    scroller.current?.scrollTo?.({ y: 0, animated: true });
+  };
+
+  // A user page's root is a container; built-in screens take no new blocks.
+  const canAddBlocks = !!(page && getBlockDef(page.root?.type)?.container && !isBuiltInPage(DEFAULT_LAYOUT, pageId));
+
+  const pickTemplate = (tp) => {
+    setGallery(false);
+    if (tp.kind === "page") {
+      const { layout: next, pageIds } = addImportedPages(layout, [tp.build()]);
+      onChangeLayout(next);
+      setPageId(pageIds[0]);
+      setFileMessage({ text: t("נוסף המסך \"{0}\"", tp.title) });
+    } else if (canAddBlocks) {
+      onChangeLayout(addBlock(layout, pageId, null, { ...tp.build(), id: newBlockId() }));
+      setFileMessage({ text: t("נוסף \"{0}\" למסך", tp.title) });
     }
     scroller.current?.scrollTo?.({ y: 0, animated: true });
   };
@@ -503,9 +523,13 @@ export default function LayoutEditor({
               );
               }}
             />
-            <TouchableOpacity style={styles.row} onPress={addNewPage}>
+            <TouchableOpacity style={[styles.row, styles.rowBorder]} onPress={addNewPage}>
               <Ionicons name="add-circle" size={20} color={T.accent} />
               <Text style={[styles.rowLabel, { color: T.accent }]}>{t("מסך חדש")}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.row} onPress={() => setGallery(true)}>
+              <Ionicons name="sparkles-outline" size={20} color={T.accent} />
+              <Text style={[styles.rowLabel, { color: T.accent }]}>{t("גלריית תבניות")}</Text>
             </TouchableOpacity>
           </View>
 
@@ -660,6 +684,13 @@ export default function LayoutEditor({
       </View>
       </DragScrollContext.Provider>
       <QrShowModal visible={!!qr} text={qr?.text} title={qr?.title} onClose={() => setQr(null)} />
+      <TemplatesGallery
+        visible={gallery}
+        onClose={() => setGallery(false)}
+        onPick={pickTemplate}
+        canAddBlocks={canAddBlocks}
+        pageTitle={page?.title}
+      />
       <QrScanModal visible={scanning} onScanned={onQrScanned} onClose={() => setScanning(false)} />
       </GestureHandlerRootView>
     </Modal>

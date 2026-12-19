@@ -3,7 +3,6 @@ import {
   View,
   Text,
   Image,
-  ScrollView,
   TouchableOpacity,
   StyleSheet,
   Platform,
@@ -42,7 +41,7 @@ const open = (url) => Linking.openURL(url).catch(() => {});
 export default function AboutModal({ visible, onClose }) {
   return (
     <SwipeSheet visible={visible} onClose={onClose} backgroundColor={T.bg}>
-      {({ dragHandlers, scrollProps }) => (
+      {({ dragHandlers, SheetScrollView }) => (
         <View style={styles.wrapper}>
           <View {...dragHandlers} style={styles.top}>
             <View style={styles.handle} />
@@ -69,8 +68,7 @@ export default function AboutModal({ visible, onClose }) {
             </View>
           </View>
 
-          <ScrollView
-            {...scrollProps}
+          <SheetScrollView
             contentContainerStyle={styles.scroll}
             showsVerticalScrollIndicator={false}
           >
@@ -169,7 +167,7 @@ export default function AboutModal({ visible, onClose }) {
             <Text style={styles.footer}>
               נעשה באהבה בישראל · © {new Date().getFullYear()} {CREATOR}
             </Text>
-          </ScrollView>
+          </SheetScrollView>
         </View>
       )}
     </SwipeSheet>

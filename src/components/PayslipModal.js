@@ -5,7 +5,6 @@ import {
   View,
   Text,
   StyleSheet,
-  ScrollView,
   TouchableOpacity,
   SafeAreaView,
   Alert,
@@ -358,7 +357,7 @@ export default function PayslipModal({
 
   return (
     <SwipeSheet visible={visible} onClose={onClose} backgroundColor={T.bg}>
-      {({ dragHandlers, scrollProps }) => (
+      {({ dragHandlers, SheetScrollView }) => (
       <>
       <View style={styles.animatedWrapper}>
       <SafeAreaView style={styles.wrapper}>
@@ -383,8 +382,7 @@ export default function PayslipModal({
         </View>
         </View>
 
-        <ScrollView
-          {...scrollProps}
+        <SheetScrollView
           contentContainerStyle={styles.scroll}
           showsVerticalScrollIndicator={false}
         >
@@ -607,7 +605,7 @@ export default function PayslipModal({
           <Text style={styles.disclaimer}>
             סימולציה בלבד — אינו תלוש שכר רשמי
           </Text>
-        </ScrollView>
+        </SheetScrollView>
       </SafeAreaView>
 
       </View>

@@ -50,7 +50,30 @@ export const safeImageUri = (uri, allowNet = false) =>
     : null;
 
 // What each event sends back: only plain values, never native event objects.
+// Touches give where the finger is, so apps can drag, draw and play.
+const touch = (e) => {
+  const ne = e?.nativeEvent || {};
+  // The web gives raw touch events: the finger is in touches[0].
+  const n = ne.pageX === undefined ? ne.touches?.[0] || ne.changedTouches?.[0] || ne : ne;
+  const num = (v) => (typeof v === "number" && Number.isFinite(v) ? Math.round(v * 10) / 10 : 0);
+  return [{ locationX: num(n.locationX), locationY: num(n.locationY), pageX: num(n.pageX), pageY: num(n.pageY) }];
+};
 const EVENT_ARGS = {
+  onPress: touch,
+  onPressIn: touch,
+  onPressOut: touch,
+  onLongPress: touch,
+  onTouchStart: touch,
+  onTouchMove: touch,
+  onTouchEnd: touch,
+  onLayout: (e) => {
+    const l = e?.nativeEvent?.layout || {};
+    return [{ x: l.x || 0, y: l.y || 0, width: l.width || 0, height: l.height || 0 }];
+  },
+  onScroll: (e) => {
+    const o = e?.nativeEvent?.contentOffset || {};
+    return [{ x: o.x || 0, y: o.y || 0 }];
+  },
   onChangeText: (text) => [String(text)],
   onValueChange: (v) => [v],
   onSubmitEditing: (e) => [{ text: e?.nativeEvent?.text ?? "" }],

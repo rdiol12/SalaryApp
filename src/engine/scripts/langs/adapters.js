@@ -832,7 +832,14 @@ const JSX = String.raw`
           var prev = priority;
           priority = C.DiscreteEventPriority;
           try {
-            var r = fn.apply(null, args || []);
+            // Touches and layouts arrive as plain objects; give them the
+            // shape React Native code expects (e.nativeEvent.locationX).
+            var a = (args || []).map(function (x) {
+              if (!x || typeof x !== "object" || Array.isArray(x)) return x;
+              var ne = /^on(Layout)$/.test(prop) ? { layout: x } : /^onScroll$/.test(prop) ? { contentOffset: x } : x;
+              return Object.assign(fakeEvent({ nativeEvent: ne }), x);
+            });
+            var r = fn.apply(null, a);
             if (r && typeof r.then === "function") r.then(null, function (e) { report(e, "event"); });
           } catch (e) {
             report(e, "event");

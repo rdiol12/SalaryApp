@@ -80,6 +80,8 @@ import { buildDataContext } from "./src/engine/dataContext.js";
 import { createActionRunner } from "./src/engine/actions.js";
 import { EngineContext, PageView } from "./src/engine/Renderer.js";
 import LayoutEditor from "./src/engine/LayoutEditor.js";
+import { getCustomFields } from "./src/engine/customFields.js";
+import { widgetCardOf } from "./src/engine/widgetCard.js";
 import { t as tr, setLanguage, detectLanguage } from "./src/i18n";
 import { ScriptHostProvider, useScriptHost } from "./src/engine/scripts/ScriptHost.js";
 import { ScriptTriggers } from "./src/engine/scripts/triggers.js";
@@ -446,6 +448,10 @@ export default function App() {
     shiftsByJob,
     clockStart: clock.clockedIn ? clock.startTime : null,
     clockJobId: clock.jobId,
+    // A number card marked "show on the widget", for this month (not the
+    // month on screen).
+    getCard: () =>
+      widgetCardOf(layout, buildDataContext({ config, shifts, displayDate: new Date(), getFilteredShifts, clock })),
   });
   // Tapping the widget opens the monthly summary (salarypro://open?view=stats).
   useWidgetLinks({
@@ -819,6 +825,8 @@ export default function App() {
               history={layoutHistory.entries}
               onUndo={undoLayout}
               onRestoreVersion={restoreLayoutVersion}
+              customFields={getCustomFields(fullConfig)}
+              onChangeCustomFields={(list) => saveFullConfig({ ...fullConfig, customFields: list })}
               onToggleTab={(pageId, shown) => {
                 const modules = { ...(fullConfig.enabledModules || {}), [pageId]: shown };
                 saveFullConfig({ ...fullConfig, enabledModules: modules });

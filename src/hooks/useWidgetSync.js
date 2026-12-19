@@ -13,15 +13,21 @@ const DEBOUNCE_MS = 400;
  * On iOS it also shows a clocked-in shift as a Live Activity on the lock
  * screen and in the Dynamic Island, and ends it on clock-out.
  */
-export default function useWidgetSync({ ready, fullConfig, shiftsByJob, clockStart, clockJobId }) {
+export default function useWidgetSync({ ready, fullConfig, shiftsByJob, clockStart, clockJobId, getCard }) {
   const latest = useRef({});
-  latest.current = { fullConfig, shiftsByJob, clockStart, clockJobId };
+  latest.current = { fullConfig, shiftsByJob, clockStart, clockJobId, getCard };
   const timer = useRef(null);
 
   const push = () => {
-    const { fullConfig: c, shiftsByJob: s, clockStart: start, clockJobId: jobId } = latest.current;
+    const { fullConfig: c, shiftsByJob: s, clockStart: start, clockJobId: jobId, getCard: cardOf } = latest.current;
     try {
-      const snapshot = buildWidgetSnapshot(c, s, start, new Date(), jobId);
+      let card = null;
+      try {
+        card = cardOf ? cardOf() : null;
+      } catch (e) {
+        card = null; // a broken card never stops the widget update
+      }
+      const snapshot = buildWidgetSnapshot(c, s, start, new Date(), jobId, { card });
       setWidgetSnapshot(snapshot);
       const jobs = getJobs(c);
       const job = jobs.length > 1 ? jobs.find((j) => j.id === jobId) : null;

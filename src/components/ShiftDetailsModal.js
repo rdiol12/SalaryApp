@@ -55,6 +55,7 @@ import {
 } from "../utils/shiftUtils.js";
 import SwipeSheet from "./common/SwipeSheet.js";
 import { t as tr } from "../i18n";
+import { getCustomFields } from "../engine/customFields.js";
 
 export default function ShiftDetailsModal({
   visible,
@@ -89,6 +90,9 @@ export default function ShiftDetailsModal({
   const sheet = useModalSheet(visible, onClose);
   const { scrollProps, keyboardHeight, revealField } = useSheetKeyboard();
   const notesRef = useRef(null);
+  // The user's own shift fields (tips, km…), defined in the screens editor.
+  const customFields = getCustomFields(config);
+  const customRefs = useRef({});
   const colorLabelRef = useRef(null);
   const snapPoints = useMemo(() => ["92%"], []);
 
@@ -436,6 +440,36 @@ export default function ShiftDetailsModal({
             <EarningsBreakdown shift={shift} config={config} date={formatDateLocal(localDate)} />
 
           </View>
+
+          {customFields.length ? (
+            <View style={styles.section}>
+              <Text style={styles.sectionLabel}>{tr("שדות נוספים")}</Text>
+              <View style={styles.customCard}>
+                {customFields.map((f, i) => (
+                  <View key={f.key} style={[styles.customRow, i < customFields.length - 1 && styles.customRowBorder]}>
+                    <Text style={styles.customLabel} numberOfLines={1}>
+                      {f.kind === "currency" ? `${f.label} (₪)` : f.label}
+                    </Text>
+                    <BottomSheetTextInput
+                      ref={(el) => {
+                        customRefs.current[f.key] = el;
+                      }}
+                      style={styles.customInput}
+                      value={String(shift.custom?.[f.key] ?? "")}
+                      onChangeText={(v) =>
+                        setShift((prev) => ({ ...prev, custom: { ...(prev.custom || {}), [f.key]: v.replace(/[^0-9.\-]/g, "") } }))
+                      }
+                      onFocus={() => revealField({ current: customRefs.current[f.key] })}
+                      keyboardType="decimal-pad"
+                      placeholder="0"
+                      placeholderTextColor={T.textMuted}
+                      accessibilityLabel={f.label}
+                    />
+                  </View>
+                ))}
+              </View>
+            </View>
+          ) : null}
 
           <View style={styles.section}>
             <Text style={styles.sectionLabel}>{tr("הערות מהשטח")}</Text>
@@ -812,6 +846,16 @@ const styles = themedStyles(() => StyleSheet.create({
     height: 100,
     ...T.shadows.sm,
   },
+  customCard: {
+    backgroundColor: T.cardBg,
+    borderRadius: T.radiusLg,
+    paddingHorizontal: 12,
+    ...T.shadows.sm,
+  },
+  customRow: { flexDirection: "row-reverse", alignItems: "center", gap: 10, paddingVertical: 10 },
+  customRowBorder: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: T.border },
+  customLabel: { flex: 1, fontSize: 15, color: T.text, textAlign: "right" },
+  customInput: { width: 110, fontSize: 17, fontWeight: "700", color: T.text, textAlign: "center", paddingVertical: 4, borderRadius: 8, backgroundColor: T.bg },
   notesInput: {
     flex: 1,
     color: T.text,

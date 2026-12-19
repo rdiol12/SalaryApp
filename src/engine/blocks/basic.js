@@ -170,6 +170,12 @@ registerBlock("statCard", {
     { key: "icon", label: "סמל", type: "icon" },
     { key: "color", label: "צבע", type: "color" },
     { key: "bg", label: "רקע", type: "color", background: true },
+    {
+      key: "onWidget",
+      label: "להציג בווידג'ט",
+      type: "boolean",
+      hint: "הכותרת והמספר יופיעו בווידג'ט של מסך הבית, במקום נטו החודש. אם כמה כרטיסים מסומנים, מוצג הראשון.",
+    },
   ],
   create: () => ({
     id: newBlockId(),

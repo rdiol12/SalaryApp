@@ -45,6 +45,7 @@ import BlockSettings from "./editor/BlockSettings.js";
 import DragList, { DragScrollContext } from "./editor/DragList.js";
 import { QrShowModal, QrScanModal } from "./editor/QrModals.js";
 import TemplatesGallery from "./editor/TemplatesGallery.js";
+import CustomFieldsCard from "./editor/CustomFieldsCard.js";
 import { newBlockId } from "./blocks/basic.js";
 import { encodeLayoutQr, decodeLayoutQr } from "./qr.js";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -133,6 +134,8 @@ export default function LayoutEditor({
   history = [],
   onUndo,
   onRestoreVersion,
+  customFields = [],
+  onChangeCustomFields,
 }) {
   const scriptHost = useScriptHost();
   const testCode = scriptHost && engine
@@ -639,6 +642,8 @@ export default function LayoutEditor({
               </View>
             </>
           ) : null}
+
+          {onChangeCustomFields ? <CustomFieldsCard fields={customFields} onChange={onChangeCustomFields} /> : null}
 
           <Text style={styles.groupTitle}>{t("שיתוף בקובץ")}</Text>
           <Text style={styles.hint}>{t("שולחים קובץ למישהו אחר (או לטלפון חדש), והוא פותח אותו כאן. רק המסכים עוברים, בלי משמרות ובלי שכר.")}</Text>

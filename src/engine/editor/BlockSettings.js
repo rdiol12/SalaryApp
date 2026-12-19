@@ -8,7 +8,7 @@ import { View, TextInput, Switch, ScrollView, TouchableOpacity, StyleSheet, Plat
 import Text from "../../i18n/Text";
 import Ionicons from "../../i18n/Ionicons";
 import { darkTheme as T, themedStyles } from "../../constants/theme.js";
-import { DATA_FIELDS, FORMATS, COLORS, ICONS, formatValue } from "../fields.js";
+import { dataFieldsFor, FORMATS, COLORS, ICONS, formatValue } from "../fields.js";
 import { runFormula, FUNCTION_NAMES } from "../formula.js";
 import { t, isRTL } from "../../i18n";
 import CodeEditor from "./CodeEditor.js";
@@ -87,7 +87,7 @@ const CommitInput = ({ value, onCommit, numeric, data, format, formulaOnly }) =>
       ) : null}
       {formulaOnly ? (
         <Chips
-          items={DATA_FIELDS.map((d) => ({ key: d.path, label: d.path }))}
+          items={dataFieldsFor(data).map((d) => ({ key: d.path, label: d.path }))}
           selected={null}
           onSelect={(it) => setDraft((d) => `${d}${d && !/[\s(]$/.test(d) ? " " : ""}${it.key}`)}
         />
@@ -96,7 +96,7 @@ const CommitInput = ({ value, onCommit, numeric, data, format, formulaOnly }) =>
   );
 };
 
-const isPlainField = (v) => typeof v === "string" && DATA_FIELDS.some((d) => `=${d.path}` === v);
+const isPlainField = (v, data) => typeof v === "string" && dataFieldsFor(data).some((d) => `=${d.path}` === v);
 
 export default function BlockSettings({ block, def, pages, data, onChange, onTestCode }) {
   const fields = def?.fields || [];
@@ -121,7 +121,11 @@ export default function BlockSettings({ block, def, pages, data, onChange, onTes
       case "number":
         return <CommitInput numeric value={value} data={data} onCommit={(v) => onChange({ [f.key]: v })} />;
       case "boolean":
-        return <Switch value={!!value} onValueChange={(v) => onChange({ [f.key]: v })} trackColor={{ true: T.accent }} />;
+        return (
+          <View style={{ alignItems: isRTL() ? "flex-end" : "flex-start" }}>
+            <Switch value={!!value} onValueChange={(v) => onChange({ [f.key]: v })} trackColor={{ true: T.accent }} />
+          </View>
+        );
       case "select":
         return (
           <Chips
@@ -179,13 +183,13 @@ export default function BlockSettings({ block, def, pages, data, onChange, onTes
         );
       case "data": {
         // A live value from the list, or "נוסחה" for a formula of your own.
-        const formulaMode = value !== undefined && !isPlainField(value);
+        const formulaMode = value !== undefined && !isPlainField(value, data);
         const withFormat = fields.some((x) => x.key === "format");
         return (
           <View style={{ gap: 6 }}>
             <Chips
               items={[
-                ...DATA_FIELDS.map((d) => ({ key: `=${d.path}`, label: d.label, format: d.format })),
+                ...dataFieldsFor(data).map((d) => ({ key: `=${d.path}`, label: d.label, format: d.format })),
                 { key: "@formula", label: t("נוסחה…"), icon: "calculator-outline" },
               ]}
               selected={formulaMode ? "@formula" : value}
@@ -239,6 +243,7 @@ export default function BlockSettings({ block, def, pages, data, onChange, onTes
           <Text style={styles.label}>{f.label}</Text>
           {control(f)}
           {f.type === "text" ? <Text style={styles.hint}>{t("אפשר גם נוסחה: התחילו ב-=")}</Text> : null}
+          {f.hint ? <Text style={styles.hint}>{f.hint}</Text> : null}
         </View>
       ))}
     </View>

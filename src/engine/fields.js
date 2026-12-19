@@ -20,6 +20,22 @@ export const DATA_FIELDS = [
   { path: "year.net", label: "נטו ב-12 החודשים האחרונים", format: "currency" },
 ];
 
+/**
+ * DATA_FIELDS plus the user's custom shift fields (tips, km…), read from
+ * the data context. Labels of custom fields are the user's own text.
+ */
+export function dataFieldsFor(data) {
+  const custom = Array.isArray(data?.customFields) ? data.customFields : [];
+  if (!custom.length) return DATA_FIELDS;
+  return [
+    ...DATA_FIELDS,
+    ...custom.flatMap((f) => [
+      { path: `month.custom.${f.key}`, label: t("{0} החודש", f.label), format: f.kind === "currency" ? "currency" : "number", raw: true },
+      { path: `today.custom.${f.key}`, label: t("{0} היום", f.label), format: f.kind === "currency" ? "currency" : "number", raw: true },
+    ]),
+  ];
+}
+
 /** Lists a chart can draw ([{ label, value }]). */
 export const CHART_SERIES = [
   { path: "month.byWeek", label: "נטו לפי שבוע", format: "currency" },

@@ -17,7 +17,7 @@ const API = [
 const DATA = ["month.", "today.", "goal.", "job.", "user.", "year.", "shift.", "settings.", "jobs"]
   .map((k) => ({ label: k.replace(/\.$/, ""), insert: k }));
 
-const MONTH = ["net", "gross", "hours", "shiftCount", "shifts", "byWeek", "byDay", "key", "label"]
+const MONTH = ["net", "gross", "hours", "shiftCount", "shifts", "byWeek", "byDay", "custom.", "key", "label"]
   .map((k) => ({ label: k, insert: k }));
 const TODAY = ["date", "hours", "net", "shift"].map((k) => ({ label: k, insert: k }));
 const GOAL = ["target", "remaining", "percent"].map((k) => ({ label: k, insert: k }));
@@ -74,6 +74,7 @@ export const API_HELP = [
   { code: "api.data.month.net", text: "נטו של החודש המוצג" },
   { code: "api.data.month.hours", text: "שעות שעבדת החודש" },
   { code: "api.data.month.shifts", text: "רשימת המשמרות של החודש" },
+  { code: "api.data.month.custom.tips", text: "סכום שדה משלך החודש (למשל טיפים)" },
   { code: "api.data.goal.remaining", text: "כמה נשאר עד היעד" },
   { code: "api.data.year.byMonth", text: "נטו לכל חודש בשנה" },
   { code: "api.event", text: "מה הפעיל את הסקריפט (סוג אירוע ופרטי המשמרת)" },

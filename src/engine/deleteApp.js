@@ -11,6 +11,7 @@ import * as FileSystem from "expo-file-system/legacy";
 import { Platform } from "react-native";
 import { deleteMiniAppFolder } from "./miniAppFiles.js";
 import { forgetAppDb } from "./appDb.js";
+import { forgetAppPackages } from "./appPackages.js";
 import { cancelAppNotifications } from "./phoneActions.js";
 import { profileFileName } from "./miniApps.js";
 
@@ -28,6 +29,7 @@ export async function deleteAppFiles(app) {
   };
   // The database first, so a late save from a closing app is ignored.
   await step("database", () => forgetAppDb(id));
+  forgetAppPackages(id);
   await step("folder", () => deleteMiniAppFolder(id));
   await step("reminders", () => cancelAppNotifications(id));
   if (Platform.OS !== "web" && FileSystem.cacheDirectory) {

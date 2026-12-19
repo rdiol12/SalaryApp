@@ -790,12 +790,134 @@ const JSX = String.raw`
       // Bundled packages (lodash, dayjs, zustand): no network needed.
       var PKGS = self.__sandboxPackages || {};
       for (var pk in PKGS) builtins[pk] = PKGS[pk];
+      // JSX compiled by packages with React's automatic runtime.
+      var jsxRt = function (type, props, key) {
+        var p = Object.assign({}, props);
+        if (key !== undefined) p.key = key;
+        return React.createElement(type, p);
+      };
+      builtins["react/jsx-runtime"] = builtins["react/jsx-dev-runtime"] = { jsx: jsxRt, jsxs: jsxRt, jsxDEV: jsxRt, Fragment: React.Fragment };
+
+      // ---- npm packages the user installed (packages.js has the same rules) ----
+      var PK = start.packages || {};
+      var pkCache = {};
+      var NODE_ONLY = { fs: 1, path: 1, os: 1, child_process: 1, http: 1, https: 1, net: 1, tls: 1, crypto: 1, stream: 1, zlib: 1, dns: 1, cluster: 1, worker_threads: 1, readline: 1, vm: 1, module: 1 };
+      var proc = { env: { NODE_ENV: "production" }, browser: true, platform: "", version: "", versions: {}, argv: [], cwd: function () { return "/"; },
+        nextTick: function (f) { var a = [].slice.call(arguments, 1); Promise.resolve().then(function () { f.apply(null, a); }); } };
+      var pkName = function (s) { var p = s.split("/"); return s.charAt(0) === "@" ? p.slice(0, 2).join("/") : p[0]; };
+      var pkNorm = function (p) {
+        var out = [];
+        p.split("/").forEach(function (x) { if (!x || x === ".") return; if (x === "..") out.pop(); else out.push(x); });
+        return out.join("/");
+      };
+      var pkFile = function (files, p) {
+        p = pkNorm(p);
+        var c = [p, p + ".js", p + ".cjs", p + ".mjs", p + ".jsx", p + ".json", p + "/index.js", p + "/index.cjs", p + "/index.mjs", p + "/index.json"];
+        for (var i = 0; i < c.length; i++) if (files[c[i]] !== undefined) return c[i];
+        if (files[p + "/package.json"] !== undefined) {
+          try { var mn = JSON.parse(files[p + "/package.json"]).main; if (mn) return pkFile(files, p + "/" + mn); } catch (e) {}
+        }
+        return null;
+      };
+      var COND = ["react-native", "browser", "require", "default", "import"];
+      var pkPick = function (tg) {
+        if (typeof tg === "string") return tg;
+        if (Array.isArray(tg)) { for (var i = 0; i < tg.length; i++) { var r = pkPick(tg[i]); if (r) return r; } return null; }
+        if (tg && typeof tg === "object") for (var j = 0; j < COND.length; j++) if (tg[COND[j]] !== undefined) { var r2 = pkPick(tg[COND[j]]); if (r2) return r2; }
+        return null;
+      };
+      var pkEntry = function (pj, files, sub) {
+        var ex = pj.exports;
+        if (ex && typeof ex === "object" && !Array.isArray(ex) && Object.keys(ex).some(function (k) { return k.charAt(0) === "."; })) {
+          var key = sub ? "./" + sub : ".";
+          var tg = ex[key];
+          if (tg === undefined) {
+            Object.keys(ex).some(function (k) {
+              var pre = k.split("*")[0];
+              if (k.indexOf("*") < 0 || key.indexOf(pre) !== 0) return false;
+              var t0 = pkPick(ex[k]);
+              if (t0) tg = t0.replace("*", key.slice(pre.length));
+              return true;
+            });
+          }
+          var t1 = pkPick(tg);
+          var f1 = t1 && pkFile(files, t1);
+          if (f1) return f1;
+        } else if (!sub && ex) {
+          var f2 = pkFile(files, pkPick(ex) || "");
+          if (f2) return f2;
+        }
+        if (sub) return pkFile(files, sub);
+        var fields = ["react-native", "browser", "main", "module"];
+        for (var i = 0; i < fields.length; i++) if (typeof pj[fields[i]] === "string") { var f3 = pkFile(files, pj[fields[i]]); if (f3) return f3; }
+        return pkFile(files, "index");
+      };
+      // Compiled the first time it is needed: import/export and JSX.
+      var pkCompile = function (code, file) {
+        if (!/(^|[\n;}])\s*(import|export)\b/.test(code) && !/<[A-Za-z][\w.]*[\s/>]/.test(code) && !/\.mjs$/.test(file)) return code;
+        try {
+          return S.transform(code, { transforms: /@flow/.test(code) ? ["jsx", "flow", "imports"] : ["jsx", "imports"], production: true, jsxRuntime: "classic" }).code;
+        } catch (e) {
+          return code; // plain JS that only looked like JSX
+        }
+      };
+      var pkLoad = function (name, file) {
+        var key = name + ":" + file;
+        if (pkCache[key]) return pkCache[key].exports;
+        var files = PK[name].files;
+        var module = { exports: {} };
+        pkCache[key] = module;
+        try {
+          if (/\.json$/i.test(file)) module.exports = JSON.parse(files[file]);
+          else {
+            var dir = file.indexOf("/") >= 0 ? file.slice(0, file.lastIndexOf("/")) : "";
+            var localReq = function (spec) {
+              spec = String(spec);
+              if (spec.charAt(0) === "." || spec.charAt(0) === "/") {
+                var f = pkFile(files, spec.charAt(0) === "/" ? spec : dir + "/" + spec);
+                if (!f) throw new Error("לא נמצא " + spec + " בתוך " + name);
+                return pkLoad(name, f);
+              }
+              return pkgRequire(spec);
+            };
+            new Function("module", "exports", "require", "process", "global", "__filename", "__dirname", "React", pkCompile(files[file], file) + "\n//# sourceURL=" + name + "/" + file)(
+              module, module.exports, localReq, proc, self, "/" + file, "/" + dir, React);
+          }
+        } catch (e) {
+          delete pkCache[key];
+          if (!e.__module) e.__module = name;
+          throw e;
+        }
+        return module.exports;
+      };
+      function pkgRequire(spec) {
+        spec = String(spec).replace(/^node:/, "");
+        if (builtins[spec]) return builtins[spec];
+        if (NODE_ONLY[spec]) throw new Error("החבילה צריכה את " + spec + " של Node, שאין בטלפון");
+        var n = pkName(spec);
+        if (!PK[n]) {
+          if (builtins[n]) throw new Error("אין " + spec + " ב-SalaryApp");
+          throw new Error("החבילה " + n + " לא מותקנת. מוסיפים אותה בדף של האפליקציה, ב\"חבילות\"");
+        }
+        var sub = spec.slice(n.length + 1);
+        var pj = {};
+        try { pj = JSON.parse(PK[n].files["package.json"] || "{}"); } catch (e) {}
+        var f = sub ? pkEntry(pj, PK[n].files, sub) : PK[n].main || pkEntry(pj, PK[n].files, "");
+        if (!f || PK[n].files[f] === undefined) throw new Error("אין ב-" + n + " קובץ בשם " + (sub || "הראשי"));
+        return pkLoad(n, f);
+      }
+
       function req(name) {
-        name = String(name).replace(/^\.\//, "").replace(/\.(jsx|tsx|js|ts)$/, "");
+        var raw = String(name);
+        if (builtins[raw]) return builtins[raw];
+        if (raw.charAt(0) !== "." && (PK[pkName(raw)] || /\//.test(raw) && raw.charAt(0) !== "." )) {
+          if (PK[pkName(raw)] || !modules[raw]) return pkgRequire(raw);
+        }
+        name = raw.replace(/^\.\//, "").replace(/\.(jsx|tsx|js|ts)$/, "");
         if (builtins[name]) return builtins[name];
         if (loaded[name]) return loaded[name].exports;
         var m = modules[name];
-        if (!m) throw new Error('אין מודול בשם "' + name + '"');
+        if (!m) throw new Error('אין מודול בשם "' + name + '". אם זו חבילה מ-npm, מוסיפים אותה בדף של האפליקציה, ב"חבילות"');
         var module = { exports: {} };
         loaded[name] = module;
         try {

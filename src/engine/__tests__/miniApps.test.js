@@ -240,3 +240,16 @@ describe("files from outside", () => {
     expect(langFromFileName("Card.jsx")).toBe("jsx");
   });
 });
+
+test("a .zip with package.json and patch files: the app gets its packages list and patches", () => {
+  const { appsFromFiles } = require("../miniApps.js");
+  const r = appsFromFiles([
+    { name: "app/App.jsx", text: "export default function App() { return null; }" },
+    { name: "app/package.json", text: JSON.stringify({ name: "my-app", dependencies: { "date-fns": "^4.1.0", react: "19.0.0", "Bad Name": "1" } }) },
+    { name: "app/patches/date-fns+4.1.0.patch", text: "--- a/node_modules/date-fns/x.js\n+++ b/node_modules/date-fns/x.js\n" },
+  ], { name: "app" });
+  expect(r.apps).toHaveLength(1);
+  expect(r.apps[0].packages).toEqual({ "date-fns": "^4.1.0" });
+  expect(r.apps[0].patches.map((p) => p.name)).toEqual(["date-fns+4.1.0.patch"]);
+  expect(r.problems).toEqual([]);
+});

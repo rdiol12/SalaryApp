@@ -36,7 +36,10 @@ import {
   miniAppLink,
 } from "./miniApps.js";
 import { FONTS, THEME_COLORS, cleanTheme, themeOverrideOf } from "./miniAppTheme.js";
-import { shareMiniAppFile, pickTextFiles, MINI_APPS_DIR } from "./miniAppFiles.js";
+import { shareMiniAppFile, pickTextFiles, pickPackageFiles, MINI_APPS_DIR } from "./miniAppFiles.js";
+import { installPackage, installManifest, removePackage, parsePatches, missingFrom, npmGetter, parseSpec, sizeOf } from "./packages.js";
+import { loadAppPackages, saveAppPackages, packageList } from "./appPackages.js";
+import { cleanPatches } from "./miniApps.js";
 import {
   addToHomeScreen,
   homeScreenMethod,
@@ -349,6 +352,166 @@ export function importPicked(picked, { intoApp = false, now = Date.now() } = {})
   return { apps, modules, problems };
 }
 
+// ---------- npm packages ----------
+
+/**
+ * The app's packages: install from npm (only when the user taps), from a
+ * .tgz file, everything its package.json lists, and patch files.
+ * The files are saved right away; the list (the app's package.json) is
+ * saved on the app with onChange.
+ */
+function PackagesCard({ app, onChange }) {
+  const [pkgs, setPkgs] = useState(null);
+  const [spec, setSpec] = useState("");
+  const [busy, setBusy] = useState(null);
+  const [note, setNote] = useState(null);
+  useEffect(() => {
+    let live = true;
+    loadAppPackages(app.id).then((p) => live && setPkgs(p));
+    return () => {
+      live = false;
+    };
+  }, [app.id]);
+  const manifest = app.packages || {};
+  const patches = app.patches || [];
+  const missing = pkgs ? missingFrom(manifest, pkgs) : [];
+  const get = npmGetter((url, o) => fetch(url, o));
+  const patchMap = () => parsePatches(patches.map((p) => p.text));
+
+  const finish = async (next, nextManifest, message, nextPatches = patches) => {
+    await saveAppPackages(app.id, next);
+    setPkgs(next);
+    onChange({ packages: nextManifest, patches: nextPatches, packagesAt: Date.now() });
+    setNote(message);
+  };
+  const run = async (label, fn) => {
+    setBusy(label);
+    setNote(null);
+    try {
+      await fn();
+    } catch (e) {
+      setNote({ error: String(e?.message || e) });
+    } finally {
+      setBusy(null);
+    }
+  };
+  const install = () =>
+    run(spec, async () => {
+      const { name, range } = parseSpec(spec);
+      const r = await installPackage(spec, pkgs, get, null, { patches: patchMap() });
+      const version = r.packages[r.name].version;
+      setSpec("");
+      await finish(r.packages, { ...manifest, [name]: range === "latest" ? `^${version}` : range }, { ok: t("{0} {1} הותקנה. מעכשיו עובד גם בלי אינטרנט.", name, version) });
+    });
+  const installAll = () =>
+    run("all", async () => {
+      const r = await installManifest(manifest, pkgs, get, { patches: patchMap() });
+      await finish(r.packages, manifest, r.failed.length ? { error: r.failed.map((f) => `${f.name}: ${f.error}`).join("\n") } : { ok: t("כל החבילות הותקנו") });
+    });
+  const fromFiles = () =>
+    run("file", async () => {
+      const files = await pickPackageFiles();
+      let next = pkgs;
+      let nextManifest = manifest;
+      let nextPatches = patches;
+      const done = [];
+      for (const f of files.filter((x) => x.text !== undefined)) {
+        parsePatches([f.text]); // says now if it isn't a patch for a package
+        nextPatches = cleanPatches([...nextPatches.filter((p) => p.name !== f.name), { name: f.name, text: f.text }]);
+        done.push(f.name);
+      }
+      for (const f of files.filter((x) => x.bytes)) {
+        const r = await installPackage(null, next, get, { bytes: f.bytes }, { patches: parsePatches(nextPatches.map((p) => p.text)) });
+        next = r.packages;
+        nextManifest = { ...nextManifest, [r.name]: r.packages[r.name].version };
+        done.push(`${r.name} ${r.packages[r.name].version}`);
+      }
+      if (!done.length) throw new Error(t("בוחרים קובץ ‎.tgz (חבילה) או ‎.patch (תיקון)"));
+      await finish(next, nextManifest, { ok: t("נוסף: {0}", done.join(", ")) }, nextPatches);
+    });
+  const remove = (name) =>
+    run(name, async () => {
+      const m = { ...manifest };
+      delete m[name];
+      await finish(removePackage(pkgs, name), m, null);
+    });
+  const removePatch = (name) => onChange({ patches: patches.filter((p) => p.name !== name), packagesAt: Date.now() });
+
+  const list = packageList(pkgs).filter((p) => p.user || !manifest[p.name]);
+  const users = list.filter((p) => p.user);
+  const deps = list.length - users.length;
+  return (
+    <>
+      <Text style={styles.groupTitle}>{t("חבילות")}</Text>
+      <Text style={styles.hint}>
+        {t("חבילות JavaScript מ-npm, כמו ב-package.json. SalaryApp מורידה רק כשלוחצים \"התקנה\", מקמפלת לבד, ואחר כך הכל עובד בלי אינטרנט. חבילות עם קוד Swift או Kotlin צריכות גרסה חדשה של SalaryApp.")}
+      </Text>
+      <View style={styles.card}>
+        {Object.entries(manifest).map(([name, range]) => {
+          const have = pkgs?.[name];
+          return (
+            <Row
+              key={name}
+              icon="cube-outline"
+              label={name}
+              sub={have ? t("{0} מותקנת (ביקשה {1})", have.version, range) : t("לא מותקנת (ביקשה {0})", range)}
+              color={have ? undefined : T.red}
+              right={
+                <TouchableOpacity onPress={() => remove(name)} hitSlop={8} accessibilityLabel={t("הסרת {0}", name)}>
+                  <Ionicons name="close-circle" size={20} color={T.textMuted} />
+                </TouchableOpacity>
+              }
+            />
+          );
+        })}
+        {deps > 0 ? <Row icon="git-branch-outline" label={t("ועוד {0} חבילות שהן צריכות", deps)} sub={t("{0} KB בסך הכל", Math.round(sizeOf(pkgs) / 1024))} /> : null}
+        {missing.length ? (
+          <Row icon="cloud-download-outline" color={T.accent} label={busy === "all" ? t("מתקין…") : t("התקנת מה שחסר ({0})", missing.length)} onPress={busy ? undefined : installAll} />
+        ) : null}
+        <View style={[flip({ flexDirection: "row-reverse", alignItems: "center", gap: 8 }), { padding: 12 }]}>
+          <TextInput
+            style={[styles.input, { flex: 1, minWidth: 0, textAlign: "left" }]}
+            value={spec}
+            onChangeText={setSpec}
+            placeholder="date-fns@^4"
+            placeholderTextColor={T.textPlaceholder}
+            autoCapitalize="none"
+            autoCorrect={false}
+            onSubmitEditing={() => spec.trim() && !busy && install()}
+            accessibilityLabel={t("שם החבילה")}
+          />
+          <TouchableOpacity style={[styles.smallBtn, { paddingHorizontal: 14, flexShrink: 0 }, (!spec.trim() || busy) && { opacity: 0.5 }]} onPress={() => spec.trim() && !busy && install()}>
+            <Ionicons name="download-outline" size={16} color="#fff" />
+            <Text style={styles.smallBtnText}>{busy && busy !== "all" && busy !== "file" ? t("מתקין…") : t("התקנה")}</Text>
+          </TouchableOpacity>
+        </View>
+        {patches.map((p) => (
+          <Row
+            key={p.name}
+            icon="bandage-outline"
+            label={p.name}
+            sub={t("תיקון לחבילות: {0}", Object.keys(safePatches(p.text)).join(", ") || "?")}
+            right={
+              <TouchableOpacity onPress={() => removePatch(p.name)} hitSlop={8} accessibilityLabel={t("הסרת {0}", p.name)}>
+                <Ionicons name="close-circle" size={20} color={T.textMuted} />
+              </TouchableOpacity>
+            }
+          />
+        ))}
+        <Row icon="folder-open-outline" label={busy === "file" ? t("מתקין…") : t("מקובץ: חבילה (.tgz) או תיקון (.patch)")} onPress={busy ? undefined : fromFiles} last />
+      </View>
+      {note ? <Text style={[styles.hint, { color: note.error ? T.red : T.green, marginTop: 6 }]}>{note.error || note.ok}</Text> : null}
+    </>
+  );
+}
+const safePatches = (text) => {
+  try {
+    return parsePatches([text]);
+  } catch (e) {
+    return {};
+  }
+};
+
 // ---------- a code module ----------
 
 function ModuleEditor({ app, mod, onSave, onDelete, onClose }) {
@@ -459,7 +622,7 @@ function ModuleEditor({ app, mod, onSave, onDelete, onClose }) {
 
 // ---------- one app ----------
 
-function AppDetail({ draft, setDraft, dirty, onSave, onDelete, onOpen, onEditScreens, onHomeScreen, store, onClearStore, onBack }) {
+function AppDetail({ draft, setDraft, dirty, onSave, onDelete, onOpen, onEditScreens, onHomeScreen, store, onClearStore, onBack, onPackages }) {
   const [moduleOpen, setModuleOpen] = useState(null); // module being edited, or {new:true}
   const theme = cleanTheme(draft.theme);
   const behavior = draft.behavior || {};
@@ -670,6 +833,8 @@ function AppDetail({ draft, setDraft, dirty, onSave, onDelete, onOpen, onEditScr
           last
         />
       </View>
+
+      <PackagesCard app={draft} onChange={onPackages} />
 
       <Text style={styles.groupTitle}>{t("נתונים")}</Text>
       <View style={styles.card}>
@@ -906,6 +1071,11 @@ export default function MiniAppsManager({
             onEditScreens={() => leave(() => onEditScreens(draft.id))}
             onHomeScreen={() => leave(() => setHomeFor(saved || draft))}
             onClearStore={() => onClearStore(draft.id)}
+            onPackages={(patch) => {
+              // Packages are saved at once (their files already are), with the app as it was saved.
+              setDraft((d) => ({ ...d, ...patch }));
+              onSaveApp({ ...(saved || draft), ...patch });
+            }}
             onDelete={() => {
               onDeleteApp(draft.id);
               setDraft(null);

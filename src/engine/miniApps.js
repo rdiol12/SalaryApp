@@ -17,6 +17,7 @@
  * Everything in this file is pure.
  */
 import { validateLayout, LAYOUT_SCHEMA_VERSION } from "./layout.js";
+import { PROVIDED } from "./packages.js";
 
 export const MINI_APP_FILE_KIND = "miniapp";
 export const MINI_APP_HOST = "app";
@@ -172,6 +173,40 @@ export const miniAppFileName = (app) =>
 export class MiniAppFileError extends Error {}
 
 /** Reads a shared file into a new mini app (new id). Throws MiniAppFileError. */
+// ---- npm packages an app asks for (its package.json) and patch files ----
+const PKG_NAME = /^(@[a-z0-9][\w.-]*\/)?[a-z0-9][\w.-]*$/;
+/** { name: range } with only names and ranges npm could have. */
+export function cleanManifest(m) {
+  const out = {};
+  if (!isObject(m)) return out;
+  for (const [n, r] of Object.entries(m)) {
+    const name = String(n).toLowerCase();
+    if (PKG_NAME.test(name) && name.length <= 214 && typeof r === "string" && r.length <= 60 && /^[\w.^~<>=*|\s-]+$/.test(r)) out[name] = r.trim() || "latest";
+  }
+  return out;
+}
+/** [{ name, text }] patch files (patch-package style). */
+export function cleanPatches(list) {
+  return (Array.isArray(list) ? list : [])
+    .filter((p) => isObject(p) && typeof p.text === "string" && p.text.length <= 300000)
+    .map((p) => ({ name: String(p.name || "fix.patch").replace(/[\\/:*?"<>|]/g, "_").slice(0, 120), text: p.text }))
+    .slice(0, 50);
+}
+/** The npm package.json of an app (not a SalaryApp app file): its dependencies. */
+export function manifestFromPackageJson(text) {
+  let pj;
+  try {
+    pj = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!isObject(pj) || pj.app === "SalaryApp") return null;
+  const all = cleanManifest({ ...(isObject(pj.peerDependencies) ? pj.peerDependencies : {}), ...(isObject(pj.dependencies) ? pj.dependencies : {}) });
+  // What SalaryApp already gives every app isn't downloaded.
+  for (const n of PROVIDED) delete all[n];
+  return all;
+}
+
 export function parseMiniAppFile(text, isKnownType, now = Date.now()) {
   let file;
   try {
@@ -196,6 +231,8 @@ export function parseMiniAppFile(text, isKnownType, now = Date.now()) {
       theme: isObject(src.theme) ? src.theme : null,
       behavior: isObject(src.behavior) ? src.behavior : null,
       modules,
+      packages: cleanManifest(src.packages),
+      patches: cleanPatches(src.patches),
     },
     problems,
   };
@@ -341,7 +378,21 @@ export function appsFromFiles(files, { name, isKnownType, now = Date.now() } = {
   const problems = [];
   const code = [];
   let appFiles = 0;
+  let manifest = null;
+  const patches = [];
   for (const f of files || []) {
+    // npm's package.json (what packages the app needs) and patch files for them.
+    if (/(^|\/)package\.json$/i.test(f.name) && !/node_modules\//.test(f.name)) {
+      const m = manifestFromPackageJson(f.text);
+      if (m) {
+        manifest = { ...(manifest || {}), ...m };
+        continue;
+      }
+    }
+    if (/\.(patch|diff)$/i.test(f.name)) {
+      patches.push({ name: baseName(f.name), text: String(f.text ?? "") });
+      continue;
+    }
     const lang = langFromFileName(f.name);
     if (lang) {
       code.push({ ...f, lang });
@@ -372,7 +423,10 @@ export function appsFromFiles(files, { name, isKnownType, now = Date.now() } = {
       rest = [];
     }
   }
-  return { apps, modules: rest.map(toModule), problems };
+  if ((manifest || patches.length) && apps.length === 1) {
+    apps[0] = { ...apps[0], packages: { ...(apps[0].packages || {}), ...(manifest || {}) }, patches: cleanPatches([...(apps[0].patches || []), ...patches]) };
+  }
+  return { apps, modules: rest.map(toModule), problems, packages: manifest, patches: cleanPatches(patches) };
 }
 
 // ---- Files on the phone ----------------------------------------------------

@@ -100,6 +100,29 @@ export const countsBeforeClock = (shift, jobId, clockStart, clockJobId) => {
 };
 
 /**
+ * The running shift's Live Activity (iOS lock screen / Dynamic Island), from
+ * a widget snapshot, or null when no shift is clocked in. Its timer counts
+ * today's hours the same way the widget does.
+ *
+ * @param snapshot buildWidgetSnapshot's result
+ * @param jobName the clocked-in job's name ("" when there is one job)
+ */
+export function buildShiftActivity(snapshot, jobName = "") {
+  if (!snapshot?.clockStart) return null;
+  const clockStart = new Date(snapshot.clockStart);
+  const timerStart = new Date(clockStart.getTime() - (snapshot.todayHours || 0) * 3600000);
+  const reachAt = snapshot.target && !snapshot.target.met ? snapshot.target.reachAt : null;
+  return {
+    jobName: jobName || "",
+    timerStart: timerStart.toISOString(),
+    clockStart: clockStart.toISOString(),
+    targetAt: reachAt || null,
+    alertHours: snapshot.alert ? snapshot.alert.hours : null,
+    alertAt: snapshot.alert ? snapshot.alert.at : null,
+  };
+}
+
+/**
  * @param fullConfig the stored config with all jobs
  * @param shiftsByJob { [jobId]: { [date]: shift } }
  * @param clockStart Date the running shift started, or null

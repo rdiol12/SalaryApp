@@ -31,3 +31,18 @@ export function getWidgetAppGroup() {
     return null;
   }
 }
+
+/**
+ * Shows the running shift as a Live Activity (iOS lock screen and Dynamic
+ * Island), or ends it when `activity` is null. Returns false where Live
+ * Activities are unavailable or turned off.
+ */
+export function setShiftActivity(activity) {
+  if (Platform.OS !== "ios" || !Native?.setShiftActivity) return false;
+  try {
+    return !!Native.setShiftActivity(activity ? JSON.stringify(activity) : null);
+  } catch (e) {
+    console.warn("widget: could not update the shift Live Activity", e);
+    return false;
+  }
+}

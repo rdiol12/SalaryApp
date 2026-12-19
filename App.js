@@ -20,11 +20,6 @@ import {
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import Header from "./src/components/Header.js";
-import MonthNavigator from "./src/components/MonthNavigator.js";
-import CalendarView from "./src/components/CalendarView.js";
-import ListView from "./src/components/ListView.js";
-import AdvancedStats from "./src/components/AdvancedStats.js";
-import YearlyStats from "./src/components/YearlyStats.js";
 import ModalManager from "./src/components/ModalManager.js";
 import {
   getShiftColorPresets,
@@ -76,9 +71,11 @@ import OnboardingScreen from "./src/screens/OnboardingScreen.js";
 import AuthScreen from "./src/components/AuthScreen.js";
 import JobSwitcher from "./src/components/JobSwitcher.js";
 import { MAIN_JOB_ID, getJobs } from "./src/utils/jobs.js";
-import { isGlobalWorker, getStandardMonthlyHours } from "./src/utils/employment.js";
-
-const VIEW_ORDER = ["yearly", "stats", "list", "calendar"];
+import useLayout from "./src/engine/useLayout.js";
+import { visibleTabPages } from "./src/engine/layout.js";
+import { buildDataContext } from "./src/engine/dataContext.js";
+import { createActionRunner } from "./src/engine/actions.js";
+import { EngineContext, PageView } from "./src/engine/Renderer.js";
 
 /** Time in the background after which the app lock asks again. */
 const LOCK_AFTER_MS = 60 * 1000;
@@ -147,6 +144,9 @@ export default function App() {
     setOnboardingDone(true);
   };
 
+  // Pages, tab order and each page's blocks come from the UI engine's
+  // layout (src/engine). Page ids are the view modes.
+  const layout = useLayout();
   const [viewMode, setViewMode] = useState(config.defaultView || "calendar");
   // Monthly screen: show every job together instead of the selected one.
   const [allJobsView, setAllJobsView] = useState(false);
@@ -157,7 +157,7 @@ export default function App() {
     if (!settingsLoaded || startViewApplied.current) return;
     startViewApplied.current = true;
     const start = config.defaultView || "calendar";
-    if ((config.enabledModules || {})[start] !== false) setViewMode(start);
+    if ((config.enabledModules || {})[start] !== false && layout.pages[start]) setViewMode(start);
   }, [settingsLoaded]);
   // Lets the calendar grid claim horizontal swipes (month change) first;
   // swipes elsewhere on the calendar page switch tabs like other pages.
@@ -176,10 +176,10 @@ export default function App() {
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   // Improved swipe navigation with velocity detection and animations
-  // Only include enabled modules in swipe order
-  const activeViews = VIEW_ORDER.filter(
-    (v) => (config.enabledModules || {})[v] !== false
-  );
+  // Only include enabled pages in swipe order
+  const tabPages = visibleTabPages(layout, config.enabledModules);
+  const activeViews = tabPages.map((p) => p.id);
+  const currentPage = layout.pages[viewMode] || null;
   const { translateX, handleGestureEvent, handleGestureStateChange } =
     useSwipeNavigation(activeViews, viewMode, setViewMode);
 
@@ -315,8 +315,6 @@ export default function App() {
     saveFullConfig(newFull);
   };
 
-  const showMonthNav = viewMode === "list" || viewMode === "stats";
-  const showListFab = viewMode === "list";
 
   // The live shift clock, shared by the clock bar and the app icon's
   // long-press quick actions.
@@ -438,6 +436,70 @@ export default function App() {
     return () => sub.remove();
   }, []);
 
+  // What the UI engine's blocks can use: live values by name, named
+  // actions, and the app state the screen blocks draw from.
+  const runAction = createActionRunner({
+    goToPage: ({ page }) => {
+      if (layout.pages[page]) setViewMode(page);
+    },
+    openAddShift: ({ date } = {}) => openAddModal(date || formatDateLocal(new Date())),
+    openEditShift: ({ date }) => {
+      if (shifts[date]) openEditModal(date, shifts[date]);
+    },
+    openSettings: ({ section } = {}) => setModals((m) => ({ ...m, settings: section || true })),
+    openPayslip: () => setModals((m) => ({ ...m, payslip: true })),
+    openAbout: () => setModals((m) => ({ ...m, about: true })),
+    openMenu: () => setDrawerOpen(true),
+    startShift: async ({ jobId } = {}) => {
+      const id = jobId || config.jobId;
+      if (id !== config.jobId) setActiveJob(id);
+      await clock.clockIn(id);
+    },
+    endShift: async () => {
+      const result = await clock.clockOut();
+      if (result) handleClockShiftEnd(result, { show: true });
+    },
+    setJob: ({ jobId }) => {
+      setAllJobsView(false);
+      if (jobId && jobId !== config.jobId) setActiveJob(jobId);
+    },
+    setMonth: ({ date }) => {
+      if (date) setDisplayDate(parseDateLocal(date));
+    },
+    backup: () => runBackup(),
+    openUrl: ({ url }) => {
+      if (url) Linking.openURL(url).catch(() => {});
+    },
+  });
+  const engine = {
+    data: buildDataContext({
+      config,
+      shifts,
+      displayDate,
+      getFilteredShifts,
+      clock,
+    }),
+    runAction,
+    app: {
+      config,
+      fullConfig,
+      shifts,
+      shiftsByJob,
+      displayDate,
+      setDisplayDate,
+      selectedDate,
+      setSelectedDate,
+      lastTappedDate,
+      setLastTappedDate,
+      calculateEarned,
+      handleDeleteShift,
+      openEditModal,
+      openAddModal,
+      allJobsView,
+      calendarMonthPanRef,
+    },
+  };
+
   // Show loading spinner while checking AsyncStorage
   if (onboardingDone === null || !settingsLoaded) {
     return (
@@ -473,6 +535,7 @@ export default function App() {
 
             <Header
               viewMode={viewMode}
+              title={currentPage?.title}
               setViewMode={setViewMode}
               onOpenMenu={() => setDrawerOpen(true)}
             />
@@ -484,7 +547,7 @@ export default function App() {
                 setAllJobsView(false);
                 if (id !== config.jobId) setActiveJob(id);
               }}
-              showAll={viewMode === "stats"}
+              showAll={!!currentPage?.allJobsChip}
               allSelected={allJobsView}
               onSelectAll={() => setAllJobsView(true)}
             />
@@ -506,86 +569,9 @@ export default function App() {
               <Animated.View
                 style={[styles.mainArea, { transform: [{ translateX }] }]}
               >
-                {showMonthNav && (
-                  <MonthNavigator
-                    displayDate={displayDate}
-                    onChangeMonth={setDisplayDate}
-                  />
-                )}
-
-                {viewMode === "calendar" && (
-                  <CalendarView
-                    monthPanRef={calendarMonthPanRef}
-                    shifts={shifts}
-                    config={config}
-                    selectedDate={selectedDate}
-                    displayDate={displayDate}
-                    calculateEarned={calculateEarned}
-                    onDeleteShift={handleDeleteShift}
-                    onMonthChange={(nextDate) => {
-                      setDisplayDate(nextDate);
-                      const first = new Date(
-                        nextDate.getFullYear(),
-                        nextDate.getMonth(),
-                        1,
-                      );
-                      setSelectedDate(formatDateLocal(first));
-                      setLastTappedDate(null);
-                    }}
-                    onDayPress={(dateString) => {
-                      setSelectedDate(dateString);
-                      setDisplayDate(parseDateLocal(dateString));
-                      if (shifts[dateString]) {
-                        if (lastTappedDate === dateString) {
-                          openEditModal(dateString, shifts[dateString]);
-                        } else {
-                          setLastTappedDate(dateString);
-                        }
-                      } else {
-                        openAddModal(dateString);
-                      }
-                    }}
-                  />
-                )}
-
-                {viewMode === "list" && (
-                  <ListView
-                    monthlyShifts={getFilteredShifts(displayDate)}
-                    onDelete={handleDeleteShift}
-                    onShiftPress={openEditModal}
-                    hoursOnly={isGlobalWorker(config)}
-                    jobName={config.hasMultipleJobs ? config.jobName : null}
-                    standardHours={
-                      isGlobalWorker(config) ? getStandardMonthlyHours(config) : null
-                    }
-                  />
-                )}
-
-                {viewMode === "stats" && (
-                  <AdvancedStats
-                    monthlyShifts={getFilteredShifts(displayDate)}
-                    shifts={shifts}
-                    config={config}
-                    fullConfig={fullConfig}
-                    shiftsByJob={shiftsByJob}
-                    displayDate={displayDate}
-                    calculateEarned={calculateEarned}
-                    onOpenPayslip={() =>
-                      setModals((prev) => ({ ...prev, payslip: true }))
-                    }
-                    allJobs={allJobsView}
-                  />
-                )}
-
-                {viewMode === "yearly" && (
-                  <YearlyStats
-                    shifts={shifts}
-                    config={config}
-                    fullConfig={fullConfig}
-                    shiftsByJob={shiftsByJob}
-                    calculateEarned={calculateEarned}
-                  />
-                )}
+                <EngineContext.Provider value={engine}>
+                  <PageView page={currentPage} />
+                </EngineContext.Provider>
               </Animated.View>
             </PanGestureHandler>
 
@@ -621,17 +607,14 @@ export default function App() {
             />
 
             <FloatingButton
-              isVisible={showListFab}
-              onPress={() => {
-                const today = formatDateLocal(new Date());
-                openAddModal(today);
-              }}
+              isVisible={!!currentPage?.fab}
+              onPress={() => runAction(currentPage?.fab)}
             />
 
             <BottomTabs
               viewMode={viewMode}
               setViewMode={setViewMode}
-              enabledModules={config.enabledModules}
+              tabs={tabPages}
             />
 
             <SideDrawer

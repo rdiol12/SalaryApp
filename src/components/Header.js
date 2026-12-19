@@ -6,8 +6,11 @@ import { LinearGradient } from "expo-linear-gradient";
 import { BlurView } from "expo-blur";
 import { darkTheme as T, themedStyles } from "../constants/theme.js";
 
-export default function Header({ viewMode, setViewMode, onOpenMenu }) {
+export default function Header({ viewMode, title, setViewMode, onOpenMenu }) {
+  // The page's title from the UI engine's layout; the fixed titles stay as
+  // a fallback.
   const getTitle = () => {
+    if (title) return title;
     if (viewMode === "calendar") return "שעות עבודה";
     if (viewMode === "list") return "שעות";
     if (viewMode === "stats") return "השכר שלי";

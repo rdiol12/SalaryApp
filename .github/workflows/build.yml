@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       build_number:
-        description: 'Build number (a whole number, e.g. 250)'
+        description: 'Build number, e.g. 303 or 0.5 (up to three numbers with dots)'
         required: true
         type: string
 
@@ -19,8 +19,9 @@ jobs:
     steps:
       - name: Check build number
         run: |
-          if ! [[ "$BUILD_NUMBER" =~ ^[1-9][0-9]{0,8}$ ]]; then
-            echo "::error::Build number must be a whole number above 0 (got '$BUILD_NUMBER')"
+          # iOS accepts up to three numbers joined by dots (303, 0.5, 1.2.3).
+          if ! [[ "$BUILD_NUMBER" =~ ^[0-9]{1,9}(\.[0-9]{1,9}){0,2}$ ]]; then
+            echo "::error::Build number must look like 303, 0.5 or 1.2.3 (got '$BUILD_NUMBER')"
             exit 1
           fi
 
@@ -150,7 +151,11 @@ jobs:
           node -e "
             const fs = require('fs');
             const a = JSON.parse(fs.readFileSync('app.json', 'utf8'));
-            a.expo.android.versionCode = Number(process.env.BUILD_NUMBER);
+            // Android needs a whole number. A dotted number (0.5) uses the
+            // run number instead, which only goes up.
+            const n = process.env.BUILD_NUMBER;
+            a.expo.android.versionCode = /^[0-9]+$/.test(n) && Number(n) > 0
+              ? Number(n) : Number(process.env.GITHUB_RUN_NUMBER);
             fs.writeFileSync('app.json', JSON.stringify(a, null, 2));
           "
           grep -n versionCode app.json

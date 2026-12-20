@@ -19,7 +19,7 @@ import { t } from "../../shared/i18n/index.js";
 // Packages SalaryApp already gives every app: never downloaded.
 export const PROVIDED = [
   "react", "react-native", "salaryapp", "react-native-svg", "expo-linear-gradient", "@expo/vector-icons",
-  "react-native-reanimated", "lodash", "dayjs", "zustand",
+  "react-native-reanimated", "react-native-maps", "lodash", "dayjs", "zustand",
 ];
 // Node's own modules: not on a phone.
 export const NODE_BUILTINS = [

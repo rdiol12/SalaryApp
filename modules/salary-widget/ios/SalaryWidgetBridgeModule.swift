@@ -10,18 +10,26 @@ import ActivityKit
 /// Lets the app hand the home screen widget its data.
 public class SalaryWidgetBridgeModule: Module {
   private var stopObserver: NSObjectProtocol?
+  private var linkObserver: NSObjectProtocol?
 
   public func definition() -> ModuleDefinition {
     Name("SalaryWidgetBridge")
 
     /// "סיים משמרת" was tapped on the Live Activity (ShiftStopIntent.swift).
-    Events("onShiftStopRequested")
+    Events("onShiftStopRequested", "onPendingLink", "onShared")
 
     OnCreate {
       ShiftStopRequest.observe()
     }
 
     OnStartObserving {
+      if self.linkObserver == nil {
+        self.linkObserver = NotificationCenter.default.addObserver(
+          forName: BayitSystem.pendingLinkNotice, object: nil, queue: .main
+        ) { [weak self] _ in
+          self?.sendEvent("onPendingLink", [:])
+        }
+      }
       if self.stopObserver != nil { return }
       self.stopObserver = NotificationCenter.default.addObserver(
         forName: ShiftStopRequest.notice, object: nil, queue: .main
@@ -34,6 +42,10 @@ public class SalaryWidgetBridgeModule: Module {
       if let observer = self.stopObserver {
         NotificationCenter.default.removeObserver(observer)
         self.stopObserver = nil
+      }
+      if let observer = self.linkObserver {
+        NotificationCenter.default.removeObserver(observer)
+        self.linkObserver = nil
       }
     }
 
@@ -87,6 +99,37 @@ public class SalaryWidgetBridgeModule: Module {
         if let result = result { promise.resolve(result) }
         else { promise.reject("ERR_APP_NOTIFICATION", error ?? "failed") }
       }
+    }
+
+    /// Every app inside בית (src/bayit/engine/appSystem.js): iPhone search,
+    /// Siri / Shortcuts and each app's own entry in the widget list.
+    Function("setAppIndex") { (json: String) -> Bool in
+      BayitSystem.setIndex(json)
+    }
+
+    /// An app's Live Activity (lock screen, Dynamic Island), or nil to end it.
+    Function("setAppActivity") { (appId: String, json: String?) -> Bool in
+      #if canImport(ActivityKit)
+      if #available(iOS 16.2, *) {
+        return AppActivity.set(appId: appId, json: json)
+      }
+      #endif
+      return false
+    }
+
+    /// A link Siri, Shortcuts or a search result left for בית, read once.
+    Function("takePendingLink") { () -> String? in
+      BayitSystem.takePendingLink()
+    }
+
+    /// Things shared to בית from the share menu, as JSON, read once.
+    Function("takeSharedItems") { () -> String? in
+      BayitSystem.takeShared()
+    }
+
+    /// What this build's native parts can do, checked on the phone (JSON).
+    Function("selfTest") { () -> String in
+      BayitSystem.selfTest()
     }
 
     /// The App Group in use, or nil: shows whether the widget can get data.

@@ -543,7 +543,15 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
         goTo: function (page) { api.action("goToPage", { page: page }); },
         haptic: function (style) { api.action("haptic", { style: style || "light" }); },
         notify: function (title, body, inSeconds) { api.action("notify", { title: title, body: body, inSeconds: inSeconds || 0 }); },
-        share: function (text) { api.action("share", { text: String(text) }); },
+        // api.share(text) opens the phone's share menu. Things shared TO this app
+        // from that menu: api.share.accept(["text", "url", "image", "file"]) once, then
+        // api.share.received() gives them ([{ id, at, items }]).
+        share: (function () {
+          var share = function (text) { api.action("share", { text: String(text) }); };
+          share.accept = function (kinds) { return request("share", { op: "accept", kinds: kinds === undefined ? true : kinds }); };
+          share.received = function () { return request("share", { op: "received" }); };
+          return share;
+        })(),
         print: function (html) { api.action("print", { html: String(html) }); },
         saveFile: function (name, text) { api.action("saveFile", { name: String(name), text: String(text) }); },
         pickImage: function (key) { api.action("pickImage", { key: String(key) }); },
@@ -728,6 +736,35 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
               return l && l.from && l.from.id === "widget" && l.params ? l.params.action || null : null;
             });
           },
+        },
+        // The number on the app's tile and quick action; בית's icon shows the sum.
+        badge: {
+          set: function (n) { return request("badge", { op: "set", value: n }); },
+          clear: function () { return request("badge", { op: "set", value: 0 }); },
+          get: function () { return request("badge", { op: "get" }); },
+        },
+        // Things the app does, as Siri / Shortcuts actions: api.actions.set([{ id: "add", title: "הוספת כוס" }]).
+        // The one that opened the app: api.actions.launched() (also a widget button or a Live Activity button).
+        actions: {
+          set: function (list) { return request("actions", { op: "set", list: list || [] }); },
+          get: function () { return request("actions", { op: "get" }); },
+          launched: function () {
+            return request("apps", { op: "launch" }).then(function (l) {
+              return l && l.from && l.from.id === "widget" && l.params ? l.params.action || null : null;
+            });
+          },
+        },
+        // Lock screen and Dynamic Island (Android: an ongoing notification):
+        // api.liveActivity.start({ title, subtitle, value, progress, timer: { start } | { end }, button: { label, action } }).
+        liveActivity: {
+          start: function (o) { return request("liveActivity", { op: "start", activity: o }); },
+          update: function (o) { return request("liveActivity", { op: "start", activity: o }); },
+          end: function () { return request("liveActivity", { op: "end" }); },
+          supported: function () { return request("liveActivity", { op: "supported" }); },
+        },
+        // <Map> asks once for the internet (map pictures); this asks the same way.
+        maps: {
+          allow: function () { return request("map", { op: "allow" }); },
         },
         // Salary values of any month, and the jobs.
         salary: {

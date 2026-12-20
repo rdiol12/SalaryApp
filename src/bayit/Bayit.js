@@ -112,6 +112,9 @@ import { loadAllAppDbs, allAppDbs, restoreAppDbs } from "./engine/appDb.js";
 import { copyOpenedFile } from "../shared/widgetBridge.js";
 import useMiniAppLinks from "./hooks/useMiniAppLinks.js";
 import useAppWidgets from "./hooks/useAppWidgets.js";
+import useAppSystem, { noteAppOpened } from "./hooks/useAppSystem.js";
+import { appIndex, appsForShare } from "./engine/appSystem.js";
+import { giveShareTo } from "./engine/shareInbox.js";
 import { setLaunch } from "./engine/appExtras.js";
 import { isKnownBlockType } from "./engine/registry.js";
 import { runPhoneAction } from "./engine/phoneActions.js";
@@ -712,7 +715,31 @@ export default function App() {
     const start = app.behavior?.startPage;
     setMiniPageId(start && l.pages[start] ? start : l.tabs[0]);
     setOpenMiniId(id);
+    noteAppOpened(id);
   }
+  // Shared to בית from another app's share menu: the apps that take it, then
+  // the one picked gets it (api.share.received()) and opens.
+  const shareToApp = async (shares) => {
+    const apps = getMiniApps(fullConfigRef.current);
+    const takers = appsForShare(appIndex(apps), shares.flatMap((x) => x.items || []));
+    if (!takers.length) {
+      Alert.alert(tr("אין אפליקציה שמקבלת את זה"), tr("אפליקציה מקבלת דברים מתפריט השיתוף כשהיא מבקשת זאת (api.share.accept)."));
+      return;
+    }
+    const give = async (id) => {
+      for (const one of shares) await giveShareTo(id, one);
+      setLaunch(id, { from: { id: "share", name: "share" }, params: null });
+      openMiniAppById(id);
+    };
+    if (takers.length === 1) {
+      give(takers[0].id).catch(() => {});
+      return;
+    }
+    Alert.alert(tr("לאיזו אפליקציה לשלוח?"), "", [
+      ...takers.slice(0, 8).map((a) => ({ text: [a.emoji, a.name].filter(Boolean).join(" "), onPress: () => give(a.id).catch(() => {}) })),
+      { text: tr("ביטול"), style: "cancel" },
+    ]);
+  };
   const saveMiniStore = (id, store) => updateFullConfig((c) => setMiniAppStore(c, id, store));
   const miniEngine = useMiniAppEngine({
     engine,
@@ -732,6 +759,23 @@ export default function App() {
         else delete next.widget;
         return next;
       }),
+    // api.badge / api.actions / api.share.accept: saved with the app (appSystem.js).
+    onUpdateApp: (patch) => {
+      if (!openMini) return;
+      const apply = (a) => {
+        const next = { ...a };
+        for (const k of ["badge", "actions", "receives"]) {
+          if (!(k in patch)) continue;
+          const v = patch[k];
+          if (!v || (Array.isArray(v) && !v.length)) delete next[k];
+          else next[k] = v;
+        }
+        return next;
+      };
+      // Apps set these every time they start: save only a real change.
+      if (JSON.stringify(apply(openMini)) === JSON.stringify(openMini)) return;
+      changeMiniApp(openMini.id, apply);
+    },
     onClose: closeMini,
     pageId: miniPageId,
     setPageId: setMiniPageId,
@@ -925,7 +969,12 @@ export default function App() {
       openMiniAppById(id);
     },
     onFile: openOutsideFile,
+    onShare: shareToApp,
   });
+
+  // Search, Siri / Shortcuts, the long-press menu of בית's icon, widget list
+  // entries and the icon badge: the phone's own places for every app.
+  useAppSystem({ ready: settingsLoaded && miniFilesLoaded, fullConfig });
 
   // The "אפליקציות בית" widget: every app's own widget, kept up to date by בית.
   useAppWidgets({ ready: settingsLoaded && miniFilesLoaded, fullConfig });

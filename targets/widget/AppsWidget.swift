@@ -305,7 +305,7 @@ struct AppsWidgetView: View {
     case .ready(let app, let rtl):
       let bg = Color(hex: app.background) ?? Palette.bg
       if family.isAccessory {
-        lock(app)
+        AppLockView(app: app, family: family)
           .widgetURL(app.link.flatMap { URL(string: $0) })
           .environment(\.layoutDirection, rtl ? .rightToLeft : .leftToRight)
           .widgetBackground(.clear)
@@ -333,7 +333,14 @@ struct AppsWidgetView: View {
     }
   }
 
-  @ViewBuilder private func lock(_ app: AppWidgetFeed.App) -> some View {
+}
+
+/// An app on the lock screen (also used by each app's own widget, AppSlotWidgets.swift).
+struct AppLockView: View {
+  let app: AppWidgetFeed.App
+  let family: WidgetFamily
+
+  var body: some View {
     let label = app.lock?.label ?? app.name
     let value = app.lock?.value ?? (app.emoji ?? "")
     switch family {

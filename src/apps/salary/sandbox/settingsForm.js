@@ -44,7 +44,7 @@ import {
   removeShiftColorPreset,
 } from "../utils/shiftColors.js";
 import { describeLastBackup } from "../utils/backup.js";
-import { SANDBOX_SCREENS } from "./sandboxScreenList.js";
+import { SANDBOX_SCREENS, sandboxScreenOn } from "./sandboxScreenList.js";
 import { screenColors } from "./screenData.js";
 
 // Titles of the parts the side menu opens on their own.
@@ -745,7 +745,7 @@ export function settingsScreenData({
         key: m.key,
         label: t(m.label),
         icon: "flask-outline",
-        value: config.sandboxScreens?.[m.key] === true,
+        value: sandboxScreenOn(config, m.key),
         op: { op: "sandboxScreen", key: m.key },
       })),
     });

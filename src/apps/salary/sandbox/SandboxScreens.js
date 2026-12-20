@@ -1,8 +1,8 @@
 /**
- * The salary screens that already run in the sandbox (plan phase 4). Each
- * one is turned on by its switch in Settings ← תצוגה ← "מסכים חדשים"
- * (config.sandboxScreens), and the old screen stays as it was until the
- * new ones become the default.
+ * The salary screens that run in the sandbox (plan phase 4). They are the
+ * default since phase 6; a switch turned off in Settings ← תצוגה ← "מסכים
+ * חדשים" (config.sandboxScreens.<key> === false) or safe mode draws the old
+ * screen, which stays until the old screens are deleted.
  */
 import React, { useMemo, useState } from "react";
 import { Platform, Dimensions } from "react-native";
@@ -20,7 +20,7 @@ import { generateMonthlyReport, shareText } from "../utils/exportUtils.js";
 import { getThemeName } from "../../../shared/theme.js";
 import { getLanguage } from "../../../shared/i18n";
 
-export { SANDBOX_SCREENS, usesSandboxScreen } from "./sandboxScreenList.js";
+export { SANDBOX_SCREENS, usesSandboxScreen, sandboxScreenOn } from "./sandboxScreenList.js";
 
 const useBottomPad = () => {
   const insets = useSafeAreaInsets();

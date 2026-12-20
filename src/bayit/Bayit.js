@@ -73,6 +73,7 @@ import useWidgetSync from "./services/useWidgetSync.js";
 import useWidgetLinks from "./services/useWidgetLinks.js";
 import OnboardingScreen from "../apps/salary/screens/OnboardingScreen.js";
 import SandboxOnboardingScreen from "../apps/salary/sandbox/OnboardingScreen.js";
+import { usesSandboxScreen, anySandboxScreenOn, setSandboxSafeMode, allSandboxScreensOff } from "../apps/salary/sandbox/sandboxScreenList.js";
 import AuthScreen from "./AuthScreen.js";
 import JobSwitcher from "../apps/salary/components/JobSwitcher.js";
 import { MAIN_JOB_ID, getJobs } from "../apps/salary/utils/jobs.js";
@@ -227,7 +228,10 @@ export default function App() {
   // Pages, tab order and each page's blocks come from the UI engine's
   // layout (src/bayit/engine). Page ids are the view modes.
   // Safe mode: after repeated crashes at launch, draw the default screens.
-  const safeMode = useSafeMode(!!fullConfig.uiLayout);
+  // The sandbox salary screens count as custom screens too: safe mode draws
+  // the old ones for that launch.
+  const safeMode = useSafeMode(!!fullConfig.uiLayout || anySandboxScreenOn(fullConfig));
+  setSandboxSafeMode(safeMode.safeMode);
   const layout = useLayout(safeMode.ready && !safeMode.safeMode ? fullConfig.uiLayout : null);
   const layoutHistory = useLayoutHistory();
   // fire(event, payload) for scripts that run on events (set by ScriptTriggers).
@@ -861,11 +865,10 @@ export default function App() {
     );
   }
 
-  // Show onboarding on first launch. The sandbox version once its switch is
-  // on (only a later phase or a test can turn it on before the first launch;
-  // Settings can show it as a preview).
+  // Show onboarding on first launch: the sandbox version unless safe mode
+  // or a switch says otherwise (Settings can also show it as a preview).
   if (onboardingDone === false) {
-    const Onboarding = fullConfig.sandboxScreens?.onboarding === true ? SandboxOnboardingScreen : OnboardingScreen;
+    const Onboarding = usesSandboxScreen(fullConfig, "onboarding") ? SandboxOnboardingScreen : OnboardingScreen;
     return (
       <SafeAreaProvider key={themeName + language}>
         <StatusBar style={T.statusBar} />
@@ -950,7 +953,11 @@ export default function App() {
                     }}
                     onRetry={safeMode.leave}
                     onUseDefault={() => {
-                      changeLayout(null);
+                      // Default layout and the old salary screens, in one
+                      // save (a switch in Settings turns a screen back on).
+                      if (fullConfig.uiLayout) layoutHistory.push(fullConfig.uiLayout);
+                      const { uiLayout, ...rest } = fullConfig;
+                      saveFullConfig({ ...rest, sandboxScreens: allSandboxScreensOff() });
                       safeMode.leave();
                     }}
                   />

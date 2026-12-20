@@ -56,10 +56,14 @@ export default function useShiftClock() {
     setElapsed(0);
   }, []);
 
-  const clockOut = useCallback(async () => {
+  // `at`: when the shift ended (the Live Activity's stop button can be
+  // tapped while the app is closed). Defaults to now.
+  const clockOut = useCallback(async (at = null) => {
     if (!startTime) return null;
 
-    const endTime = new Date();
+    const now = new Date();
+    const endTime =
+      at instanceof Date && !isNaN(at.getTime()) && at > startTime && at <= now ? at : now;
     const totalMs = endTime.getTime() - startTime.getTime();
     const totalHours = totalMs / (1000 * 60 * 60);
 

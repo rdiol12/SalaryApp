@@ -442,7 +442,9 @@ export default function App() {
   // running) is saved, then the worker is offered to fix its times.
   const shiftsByJobRef = useRef(shiftsByJob);
   shiftsByJobRef.current = shiftsByJob;
-  const handleClockShiftEnd = async (clockData, { show = false } = {}) => {
+  // replace: save over a shift already on that day without asking (the
+  // Live Activity's stop button, where nobody is there to answer).
+  const handleClockShiftEnd = async (clockData, { show = false, replace = false } = {}) => {
     const jobs = getJobs(fullConfig);
     const jobId = jobs.some((j) => j.id === clockData.jobId)
       ? clockData.jobId
@@ -458,7 +460,7 @@ export default function App() {
     };
     const existing = shiftsByJobRef.current?.[jobId]?.[clockData.date];
     let toSave = clocked;
-    if (existing) {
+    if (existing && !replace) {
       const canMerge = isTimedShift(existing.type);
       const choice = await askChoice(
         tr("כבר יש משמרת ביום הזה"),
@@ -510,9 +512,9 @@ export default function App() {
       if (id !== config.jobId) setActiveJob(id);
       await clock.clockIn(id);
     },
-    onEnd: async () => {
-      const result = await clock.clockOut();
-      if (result) handleClockShiftEnd(result, { show: true });
+    onEnd: async ({ at = null, replace = false } = {}) => {
+      const result = await clock.clockOut(at);
+      if (result) handleClockShiftEnd(result, { show: true, replace });
     },
   });
 

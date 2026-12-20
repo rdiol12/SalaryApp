@@ -82,6 +82,16 @@ describe("settings draft", () => {
     expect(d.editingJobId).toBe(jobs[0].id);
   });
 
+  test("the lock screen timer switch: iPhone only, on by default, kept for the person", () => {
+    const draft = newSettingsDraft(FULL);
+    expect(part(settingsScreenData({ visible: true, draft, displayDate: DATE }), "liveActivity")).toBeUndefined();
+    const on = part(settingsScreenData({ visible: true, draft, displayDate: DATE, liveActivity: true }), "liveActivity");
+    expect(on.rows[0].value).toBe(true);
+    const d = apply(draft, { ...on.rows[0].op, value: false });
+    expect(d.full.liveActivity).toBe(false);
+    expect(part(settingsScreenData({ visible: true, draft: d, displayDate: DATE, liveActivity: true }), "liveActivity").rows[0].value).toBe(false);
+  });
+
   test("a side menu shortcut shows only its part", () => {
     const draft = newSettingsDraft(FULL);
     const all = settingsScreenData({ visible: true, draft, displayDate: DATE });

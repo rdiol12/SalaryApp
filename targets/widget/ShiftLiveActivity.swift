@@ -6,6 +6,7 @@
 // Styled like the app: the blue header gradient (theme.js gradients.accent),
 // the white app badge with the pay icon, rounded numbers and soft pills.
 import ActivityKit
+import AppIntents
 import SwiftUI
 import WidgetKit
 
@@ -18,6 +19,8 @@ enum ShiftStyle {
   static let blueLight = Color(red: 0x8C / 255, green: 0xC6 / 255, blue: 0xF2 / 255)
   static let live = Color(red: 0x5F / 255, green: 0xE0 / 255, blue: 0x84 / 255)
   static let payIcon = "wallet.pass.fill"
+  /// The app's red (theme.js red), for the stop button.
+  static let red = Color(red: 0xD9 / 255, green: 0x53 / 255, blue: 0x4F / 255)
 
   static let background = LinearGradient(
     colors: [blue, blueDeep, blueNight],
@@ -148,6 +151,26 @@ struct InfoChip: View {
   }
 }
 
+/// "סיים" on iOS 17 and later: ends the shift (ShiftStopIntent.swift) and
+/// saves it, without opening the app. Nothing on older iOS.
+struct StopShiftButton: View {
+  var body: some View {
+    if #available(iOSApplicationExtension 17.0, *) {
+      Button(intent: StopShiftIntent()) {
+        HStack(spacing: 4) {
+          Image(systemName: "stop.fill").font(.system(size: 10, weight: .bold))
+          Text("סיים").font(.system(size: 13, weight: .bold, design: .rounded))
+        }
+        .foregroundColor(ShiftStyle.red)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 5)
+        .background(Capsule().fill(Color.white))
+      }
+      .buttonStyle(.plain)
+    }
+  }
+}
+
 /// Clock-in time, and a bar toward today's target when there is one.
 struct ShiftDetails: View {
   let state: ShiftActivityAttributes.ContentState
@@ -164,10 +187,11 @@ struct ShiftDetails: View {
         .tint(bar)
         .environment(\.layoutDirection, .leftToRight)
       }
-      HStack {
+      HStack(spacing: 6) {
         InfoChip(icon: "clock.fill", text: "התחלה \(Fmt.clock(state.clockStart))")
-        Spacer()
         if let note = note { InfoChip(icon: note.icon, text: note.text) }
+        Spacer(minLength: 4)
+        StopShiftButton()
       }
     }
   }

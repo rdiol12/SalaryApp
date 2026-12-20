@@ -581,6 +581,7 @@ export function settingsScreenData({
   displayDate,
   notifyStatus = null,
   lastBackupAt = null,
+  liveActivity = false,
   theme = T,
 }) {
   const colors = screenColors(theme);
@@ -690,6 +691,18 @@ export function settingsScreenData({
       helper: t("כשמשמרת פועלת בשעון, תקבל התראה כשתגיע למספר השעות. בימים שהבוס אישר שעות נוספות, סמן זאת בשעון המשמרת ולא תקבל תזכורות לסיים."),
       rows: withDividers(rows),
     });
+    // iPhone only: the running shift's timer on the lock screen and in the
+    // Dynamic Island (one switch, iOS shows both or neither).
+    if (liveActivity) {
+      parts.push({
+        kind: "card",
+        key: "liveActivity",
+        title: t("טיימר במסך הנעילה"),
+        icon: "phone-portrait-outline",
+        helper: t("כשמשמרת פועלת, הטיימר מופיע במסך הנעילה וב-Dynamic Island, עם כפתור לסיום המשמרת."),
+        rows: [sw("liveActivity", t("הצג במסך הנעילה וב-Dynamic Island"), config.liveActivity !== false, { big: true })],
+      });
+    }
   }
 
   if (show("display")) {

@@ -15,6 +15,7 @@ Pod::Spec.new do |s|
   s.source         = { git: 'https://github.com/rdiol12/SalaryApp.git' }
   s.static_framework = true
   s.frameworks     = 'WidgetKit', 'ActivityKit', 'Intents', 'UserNotifications'
+  s.weak_frameworks = 'AppIntents'
 
   s.dependency 'ExpoModulesCore'
 

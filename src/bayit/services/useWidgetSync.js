@@ -35,7 +35,8 @@ export default function useWidgetSync({ ready, fullConfig, shiftsByJob, clockSta
       setBuiltInWidget("salary", salaryWidgetEntry(snapshot, { name: t("שכר") }));
       const jobs = getJobs(c);
       const job = jobs.length > 1 ? jobs.find((j) => j.id === jobId) : null;
-      setShiftActivity(buildShiftActivity(snapshot, job?.name || ""));
+      // Settings > התראות can turn the lock screen / Dynamic Island timer off.
+      setShiftActivity(c?.liveActivity === false ? null : buildShiftActivity(snapshot, job?.name || ""));
     } catch (e) {
       console.warn("widget: could not build snapshot", e);
     }

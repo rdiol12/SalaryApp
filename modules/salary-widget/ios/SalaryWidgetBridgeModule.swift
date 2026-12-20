@@ -9,8 +9,39 @@ import ActivityKit
 
 /// Lets the app hand the home screen widget its data.
 public class SalaryWidgetBridgeModule: Module {
+  private var stopObserver: NSObjectProtocol?
+
   public func definition() -> ModuleDefinition {
     Name("SalaryWidgetBridge")
+
+    /// "סיים משמרת" was tapped on the Live Activity (ShiftStopIntent.swift).
+    Events("onShiftStopRequested")
+
+    OnCreate {
+      ShiftStopRequest.observe()
+    }
+
+    OnStartObserving {
+      if self.stopObserver != nil { return }
+      self.stopObserver = NotificationCenter.default.addObserver(
+        forName: ShiftStopRequest.notice, object: nil, queue: .main
+      ) { [weak self] _ in
+        self?.sendEvent("onShiftStopRequested", [:])
+      }
+    }
+
+    OnStopObserving {
+      if let observer = self.stopObserver {
+        NotificationCenter.default.removeObserver(observer)
+        self.stopObserver = nil
+      }
+    }
+
+    /// When the Live Activity's stop button was tapped (ISO 8601), or nil.
+    /// Cleared once read, so each tap ends one shift.
+    Function("takePendingShiftEnd") { () -> String? in
+      ShiftStopRequest.take()
+    }
 
     /// Stores the snapshot (JSON) where the widget reads it and refreshes the
     /// widget. Returns false when there is no shared App Group to write to.

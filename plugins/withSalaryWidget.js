@@ -4,7 +4,7 @@
  *
  * - The widget's sources live in /targets/widget and are copied to
  *   ios/SalaryWidget on every prebuild, together with SharedGroup.swift and
- *   ShiftActivityAttributes.swift from the app-side module
+ *   ShiftActivityAttributes.swift and ShiftStopIntent.swift from the app-side module
  *   (modules/salary-widget), so both sides find the same App Group the same
  *   way and share the running shift's Live Activity type.
  * - The app's Info.plist gets NSSupportsLiveActivities.
@@ -24,7 +24,7 @@ const APP_GROUP = "group.com.salarypro.app";
 const SOURCES_DIR = path.join("targets", "widget");
 // Shared with the app-side module: the App Group lookup and the running
 // shift's Live Activity type (ActivityKit needs the same type on both sides).
-const SHARED_SWIFT = ["SharedGroup.swift", "ShiftActivityAttributes.swift"].map((name) =>
+const SHARED_SWIFT = ["SharedGroup.swift", "ShiftActivityAttributes.swift", "ShiftStopIntent.swift"].map((name) =>
   path.join("modules", "salary-widget", "ios", name),
 );
 // The app's own minimum (app.json); the Live Activity needs 16.1.

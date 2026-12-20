@@ -1,0 +1,73 @@
+import React from "react";
+import { View, StyleSheet, Switch, Platform } from "react-native";
+import Text from "../../../../shared/i18n/Text";
+import Ionicons from "../../../../shared/i18n/Ionicons";
+import { darkTheme as T, themedStyles } from "../../../../shared/theme.js";
+import { t } from "../../../../shared/i18n";
+
+/**
+ * Person-level setting, iPhone only: show the running shift's timer on the
+ * lock screen and in the Dynamic Island (a Live Activity). iOS shows both
+ * or neither, so it is one switch. On by default.
+ */
+export default function SettingsLiveActivity({ config, onChange }) {
+  if (Platform.OS !== "ios") return null;
+  const enabled = config.liveActivity !== false;
+
+  return (
+    <View style={styles.section}>
+      <View style={styles.header}>
+        <Ionicons name="phone-portrait-outline" size={16} color={T.accent} />
+        <Text style={styles.title}>{t("טיימר במסך הנעילה")}</Text>
+      </View>
+      <Text style={styles.helper}>
+        {t("כשמשמרת פועלת, הטיימר מופיע במסך הנעילה וב-Dynamic Island, עם כפתור לסיום המשמרת.")}
+      </Text>
+      <View style={styles.card}>
+        <View style={styles.row}>
+          <Switch
+            value={enabled}
+            onValueChange={(v) => onChange("liveActivity", v)}
+            trackColor={{ false: T.border, true: T.green }}
+            thumbColor="#fff"
+          />
+          <Text style={styles.label}>{t("הצג במסך הנעילה וב-Dynamic Island")}</Text>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const styles = themedStyles(() => StyleSheet.create({
+  section: { marginBottom: 16 },
+  header: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: 6,
+  },
+  title: { color: T.text, fontSize: 13, fontWeight: "700" },
+  helper: {
+    color: T.textSecondary,
+    fontSize: 11,
+    textAlign: "right",
+    marginBottom: 6,
+  },
+  card: {
+    backgroundColor: T.cardBg,
+    borderRadius: T.radiusMd,
+    borderWidth: 1,
+    borderColor: T.border,
+    overflow: "hidden",
+  },
+  divider: { height: 1, backgroundColor: T.divider, marginRight: 12 },
+  row: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+  },
+  block: { paddingVertical: 12, paddingHorizontal: 14 },
+  label: { color: T.text, fontSize: 14, textAlign: "right" },
+}));

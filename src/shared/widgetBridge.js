@@ -93,3 +93,28 @@ export function copyOpenedFile(uri) {
     return uri;
   }
 }
+
+/**
+ * iOS: the time "סיים משמרת" was tapped on the Live Activity (lock screen or
+ * Dynamic Island), or null. Read once: it is cleared, so a tap ends one shift.
+ */
+export function takePendingShiftEnd() {
+  if (Platform.OS !== "ios" || typeof Native?.takePendingShiftEnd !== "function") return null;
+  try {
+    const text = Native.takePendingShiftEnd();
+    const at = text ? new Date(text) : null;
+    return at && !isNaN(at.getTime()) ? at : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Calls `fn` when the Live Activity's stop button is tapped while the app runs. */
+export function addShiftStopListener(fn) {
+  if (Platform.OS !== "ios" || typeof Native?.addListener !== "function") return { remove() {} };
+  try {
+    return Native.addListener("onShiftStopRequested", fn);
+  } catch {
+    return { remove() {} };
+  }
+}

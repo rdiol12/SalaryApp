@@ -732,10 +732,14 @@ struct SalaryWidgets: WidgetBundle {
   var body: some Widget {
     SalaryWidget()
     ShiftLiveActivity()
+    // A Live Activity for any app inside בית (AppLiveActivity.swift).
+    AppLiveActivity()
     // Every app's own widget (AppsWidget.swift): iOS 17 and later.
     if #available(iOSApplicationExtension 17.0, *) {
       BayitAppsWidget()
     }
+    // Each app's own entry in the widget list (AppSlotWidgets.swift).
+    AppSlotWidgets().body
   }
 }
 

@@ -159,6 +159,9 @@ export async function handleAppRequest(kind, args = {}, ctx = {}) {
       // Reminders, sounds, scanning, files, other apps, salary values (appExtras.js).
       const { EXTRA_KINDS } = require("./appExtras.js");
       if (Object.prototype.hasOwnProperty.call(EXTRA_KINDS, kind)) return EXTRA_KINDS[kind](args, ctx);
+      // Badge, Siri actions, Live Activity, share menu (appSystem.js).
+      const { SYSTEM_KINDS } = require("./appSystem.js");
+      if (Object.prototype.hasOwnProperty.call(SYSTEM_KINDS, kind)) return SYSTEM_KINDS[kind](args, ctx);
       throw new Error(t("בקשה לא מוכרת: {0}", kind));
     }
   }

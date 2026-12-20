@@ -1,7 +1,8 @@
 {
   "platforms": ["ios", "android"],
   "ios": {
-    "modules": ["SalaryWidgetBridgeModule"]
+    "modules": ["SalaryWidgetBridgeModule"],
+    "appDelegateSubscribers": ["BayitSpotlightDelegate"]
   },
   "android": {
     "modules": ["expo.modules.salarywidget.SalaryWidgetBridgeModule"]

@@ -319,7 +319,7 @@ const JSX = String.raw`
   // the app decides what each one draws.
   var COMPONENTS = ["View", "Text", "Image", "ScrollView", "TextInput", "Switch", "Pressable",
     "TouchableOpacity", "Button", "ActivityIndicator", "SafeAreaView", "KeyboardAvoidingView",
-    "Modal", "Icon", "LinearGradient", "AnimatedView", "NativeObjectView", "BottomSheet", "SheetHeader", "DatePicker", "SwipeRow", "DrawPad", "TouchArea", "Follow", "SwipeArea", "StackHost", "StackScreen",
+    "Modal", "Icon", "LinearGradient", "AnimatedView", "NativeObjectView", "BottomSheet", "SheetHeader", "DatePicker", "SwipeRow", "DrawPad", "TouchArea", "Follow", "SwipeArea", "StackHost", "StackScreen", "Map",
     "Svg", "Path", "Circle", "Rect", "Line", "Polyline", "Polygon", "G", "SvgText", "Ellipse"];
   // Web tags work too: they become the native component closest to them.
   var WEB = {
@@ -483,6 +483,42 @@ const JSX = String.raw`
   // <SwipeArea onSwipe={(dir) => ...}>: a sideways swipe, "left" or "right", heard when the finger lifts.
   function SwipeArea(p) { return h("SwipeArea", p); }
   function Follow(p) { return h("Follow", p); }
+  // A map (OpenStreetMap, no key; needs the app's internet permission, asked once):
+  // <Map region={{ latitude, longitude, zoom }} markers={[{ latitude, longitude, title, color }]}
+  //   onPress={(e) => e.nativeEvent.coordinate} onMarkerPress={(i) => ...} />.
+  // Code written for react-native-maps works too: <MapView initialRegion>, <Marker coordinate title onPress />.
+  function makeMap(api) {
+    function Marker() { return null; }
+    function MapView(p) {
+      React.useEffect(function () {
+        if (api.maps && api.maps.allow) api.maps.allow().catch(function () {});
+      }, []);
+      var pins = [];
+      var presses = [];
+      React.Children.forEach(p.children, function (c) {
+        if (c && c.type === Marker) {
+          var q = c.props || {};
+          var at = q.coordinate || q;
+          pins.push({ latitude: at.latitude, longitude: at.longitude, title: q.title || "", color: q.pinColor || q.color });
+          presses.push(q.onPress || null);
+        }
+      });
+      (p.markers || []).forEach(function (m) { pins.push(m); presses.push(null); });
+      var onMarkerPress = function (i) {
+        if (presses[i]) presses[i]({ nativeEvent: { coordinate: { latitude: pins[i].latitude, longitude: pins[i].longitude } } });
+        if (p.onMarkerPress) p.onMarkerPress(i, pins[i]);
+      };
+      return h("Map", {
+        style: p.style,
+        region: p.region || p.initialRegion || null,
+        markers: pins,
+        onPress: p.onPress,
+        onMarkerPress: onMarkerPress,
+        onRegionChange: p.onRegionChange || p.onRegionChangeComplete,
+      });
+    }
+    return { Map: MapView, MapView: MapView, Marker: Marker };
+  }
   // A native view the bridge made (objc / java): <NativeView object={mapView} style={{ height: 300 }} />.
   function NativeView(p) { return h("NativeObjectView", { refId: p.object && p.object.__ref ? p.object.__ref : null, style: p.style }); }
 
@@ -885,8 +921,9 @@ const JSX = String.raw`
       var builtins = {
         react: React,
         "react-native": nativeModule(start, api),
-        salaryapp: Object.assign({ api: api, objc: api.objc, java: api.java, swift: api.swift, kotlin: api.kotlin, BottomSheet: BottomSheet, SheetHeader: SheetHeader, DatePicker: DatePicker, SwipeRow: SwipeRow, DrawPad: DrawPad, TouchArea: TouchArea, Follow: Follow, SwipeArea: SwipeArea, NativeView: NativeView, useData: useData, useStore: useStore, db: appDb, useQuery: useQuery, Icon: Icon, Stack: makeStack(start), useNav: useNav, AnimatedView: AnimatedView }, makeCharts(start)),
+        salaryapp: Object.assign({ api: api, objc: api.objc, java: api.java, swift: api.swift, kotlin: api.kotlin, BottomSheet: BottomSheet, SheetHeader: SheetHeader, DatePicker: DatePicker, SwipeRow: SwipeRow, DrawPad: DrawPad, TouchArea: TouchArea, Follow: Follow, SwipeArea: SwipeArea, NativeView: NativeView, useData: useData, useStore: useStore, db: appDb, useQuery: useQuery, Icon: Icon, Stack: makeStack(start), useNav: useNav, AnimatedView: AnimatedView }, makeCharts(start), (function () { var m = makeMap(api); return { Map: m.Map, Marker: m.Marker }; })()),
         "react-native-svg": SVG,
+        "react-native-maps": (function () { var m = makeMap(api); return { __esModule: true, default: m.MapView, Marker: m.Marker, PROVIDER_DEFAULT: null }; })(),
         "expo-linear-gradient": { LinearGradient: "LinearGradient" },
         "@expo/vector-icons": { Ionicons: Icon },
         "react-native-reanimated": { __esModule: true, default: { View: AnimatedView, Text: "Text", ScrollView: "ScrollView" } },

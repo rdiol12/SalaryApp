@@ -1,5 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Android 16: an app's ongoing notification as a status bar chip (Live Updates). -->
+  <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
   <application>
+    <!-- A pinned "אפליקציות בית" widget was added for one app (BayitSystem.pinAppWidget). -->
+    <receiver
+      android:name="expo.modules.salarywidget.AppsWidgetPinnedReceiver"
+      android:exported="false" />
     <!-- Home screen widget: today's hours, the month's net and start/end shift. -->
     <receiver
       android:name="expo.modules.salarywidget.SalaryWidgetProvider"

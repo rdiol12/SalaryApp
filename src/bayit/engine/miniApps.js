@@ -19,6 +19,7 @@
 import { validateLayout, LAYOUT_SCHEMA_VERSION } from "./layout.js";
 import { PROVIDED } from "./packages.js";
 import { cleanWidget } from "./appWidgets.js";
+import { cleanActions, cleanReceives } from "./appSystem.js";
 
 export const MINI_APP_FILE_KIND = "miniapp";
 export const MINI_APP_HOST = "app";
@@ -165,6 +166,9 @@ export function buildMiniAppFile(app) {
       behavior: app.behavior || null,
       modules: Array.isArray(app.modules) ? app.modules : [],
       ...(app.widget ? { widget: app.widget } : {}),
+      // Siri / Shortcuts actions and what it takes from the share menu (appSystem.js).
+      ...(cleanActions(app.actions).length ? { actions: cleanActions(app.actions) } : {}),
+      ...(cleanReceives(app.receives).length ? { receives: cleanReceives(app.receives) } : {}),
     },
   };
 }
@@ -238,6 +242,8 @@ export function parseMiniAppFile(text, isKnownType, now = Date.now()) {
       patches: cleanPatches(src.patches),
       // Its home screen widget (appWidgets.js), checked like everything else.
       ...(cleanWidget(src.widget) ? { widget: cleanWidget(src.widget) } : {}),
+      ...(cleanActions(src.actions).length ? { actions: cleanActions(src.actions) } : {}),
+      ...(cleanReceives(src.receives).length ? { receives: cleanReceives(src.receives) } : {}),
     },
     problems,
   };
@@ -478,6 +484,8 @@ export function mergeFromFiles(list, read, isKnownType) {
       id,
       layout,
       widget: cleanWidget(src.widget) || undefined,
+      actions: cleanActions(src.actions).length ? cleanActions(src.actions) : undefined,
+      receives: cleanReceives(src.receives).length ? cleanReceives(src.receives) : undefined,
       savedAt,
       modules: r.modules?.length ? r.modules : out[i]?.modules || [],
       permissions: out[i]?.permissions || {},

@@ -20,6 +20,7 @@ import ListView from "../../../apps/salary/components/ListView.js";
 import AdvancedStats, { MONTHLY_SECTIONS } from "../../../apps/salary/components/AdvancedStats.js";
 import YearlyStats, { YEARLY_SECTIONS } from "../../../apps/salary/components/YearlyStats.js";
 import MonthNavigator from "../../../apps/salary/components/MonthNavigator.js";
+import { SandboxListScreen, usesSandboxScreen } from "../../../apps/salary/sandbox/SandboxScreens.js";
 import { newBlockId } from "./basic.js";
 import "./script.js";
 import "./chart.js";
@@ -155,6 +156,17 @@ function CalendarBlock({ engine, sections }) {
 function ShiftListBlock({ engine }) {
   const a = engine.app;
   const globalWorker = isGlobalWorker(a.config);
+  if (usesSandboxScreen(a.config, "list")) {
+    return (
+      <SandboxListScreen
+        engine={engine}
+        shifts={engine.data.month.shifts}
+        hoursOnly={globalWorker}
+        jobName={a.config.hasMultipleJobs ? a.config.jobName : null}
+        standardHours={globalWorker ? getStandardMonthlyHours(a.config) : null}
+      />
+    );
+  }
   return (
     <ListView
       monthlyShifts={engine.data.month.shifts}

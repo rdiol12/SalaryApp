@@ -1349,4 +1349,6 @@ export default {
   "החלפה": "Replace",
   "הכול": "All",
   "קונסול": "Console",
+  "מסכים חדשים (ניסיון)": "New screens (preview)",
+  "הגרסה החדשה של המסך רצה כמו האפליקציות שבונים בבית. כיבוי מחזיר את המסך הקודם.": "The new version of the screen runs like the apps you build in Bayit. Turning it off brings back the old screen.",
 };

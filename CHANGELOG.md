@@ -19,7 +19,7 @@ so a change reaches the phone in the first build made after it merged.
 - AI help in the editor: with your own Claude or OpenAI key (goes online only when you tap send, off until you turn it on), or offline by copying the request to any AI app and pasting the answer back. Changes are shown before they apply ([#106](https://github.com/rdiol12/SalaryApp/pull/106))
 
 ### Salary in the sandbox
-- The monthly summary can run in the sandbox too (its own switch in Settings → Display): the net card, global-job hours, all jobs, forecast, comparison, goal, charts (now drawn by the screen itself), payslip and employer cards, for one job or all jobs together ([#PR](https://github.com/rdiol12/SalaryApp/pull/PR))
+- The monthly summary can run in the sandbox too (its own switch in Settings → Display): the net card, global-job hours, all jobs, forecast, comparison, goal, charts (now drawn by the screen itself), payslip and employer cards, for one job or all jobs together ([#114](https://github.com/rdiol12/SalaryApp/pull/114))
 - The calendar can run in the sandbox too (same switch list in Settings → Display): month grid, swipe or arrows to change month, tap a month to pick one, the chosen shift and its week. Day names are now in the app's language. Apps get `<SwipeArea onSwipe>` for sideways swipes ([#113](https://github.com/rdiol12/SalaryApp/pull/113))
 - The shift list can run in the sandbox like the apps you build: Settings → Display → "New screens (preview)". Off brings back the old list ([#110](https://github.com/rdiol12/SalaryApp/pull/110))
 

@@ -439,6 +439,7 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
         lang: lang,
         __ask: ask,
         __enc: enc,
+        __dec: dec,
         available: function () { return api0.os === (lang === "objc" ? "ios" : "android"); },
         releaseAll: function () { return ask("releaseAll", {}); },
       };
@@ -554,22 +555,47 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
           var rt = function (op, req) { return bridge.__ask(op, req); };
           var tag = function (o) { o.__swiftArg = true; return o; };
           var arg = function (a) {
-            if (a && a.__swiftArg) return a.k === "value" || a.k === "object" ? { k: a.k, type: a.type, pass: a.pass, v: bridge.__enc(a.v) } : a;
-            if (a && a.__isHandle) return { k: "object", v: bridge.__enc(a) };
+            if (a && a.__isHandle === true) return { k: "object", v: bridge.__enc(a) };
+            if (a && a.__swiftArg === true) return a.k === "value" || a.k === "object" ? { k: a.k, type: a.type, pass: a.pass, v: bridge.__enc(a.v) } : a;
             return a;
+          };
+          var swiftCall = function (op, symbol, o) {
+            var auto = op === "swiftAuto";
+            var req = { symbol: String(symbol), args: auto ? bridge.__enc(o.args || []) : (o.args || []).map(arg) };
+            if (!auto) req.returns = o.returns == null ? null : o.returns;
+            if (o.self != null) req.self = auto ? bridge.__enc(o.self) : arg(o.self);
+            if (typeof o.owned === "boolean") req.owned = o.owned;
+            return new Promise(function (resolve, reject) {
+              var id = addCallback({
+                decode: bridge.__dec,
+                fn: function (answer) {
+                  delete nativeCallbacks[id];
+                  if (answer && answer.ok) resolve(answer.value);
+                  else reject(new Error((answer && answer.error) || "Swift"));
+                },
+              });
+              req.callback = id;
+              rt(op, req).then(
+                function (v) {
+                  if (v && v.__swiftPending === true) return;
+                  delete nativeCallbacks[id];
+                  resolve(v);
+                },
+                function (e) { delete nativeCallbacks[id]; reject(e); }
+              );
+            });
           };
           return {
             call: call,
             find: function (query, o) { o = o || {}; return rt("swiftFind", { query: String(query || ""), image: o.image || o.framework || "", limit: o.limit || 60 }); },
             type: function (name) { return rt("swiftType", { type: String(name) }); },
             conforms: function (type, protocol) { return rt("swiftWitness", { type: String(type), protocol: String(protocol) }); },
-            fn: function (symbol, o) {
-              o = o || {};
-              var req = { symbol: String(symbol), args: (o.args || []).map(arg), returns: o.returns == null ? null : o.returns };
-              if (o.self != null) req.self = arg(o.self);
-              if (typeof o.owned === "boolean") req.owned = o.owned;
-              return rt("swiftCall", req);
-            },
+            // An async function answers later, through a callback; either way a Promise comes back.
+            fn: function (symbol, o) { return swiftCall("swiftCall", symbol, o || {}); },
+            // The same, with plain values: the function's own name says what each one is.
+            // Works for simple signatures (numbers, text, lists, simple methods); the rest need swift.fn.
+            auto: function (symbol, o) { return swiftCall("swiftAuto", symbol, Array.isArray(o) ? { args: o } : o || {}); },
+            name: function (symbol) { return rt("swiftName", { symbol: String(symbol) }); },
             "int": function (v) { return tag({ k: "int", v: v }); },
             "double": function (v) { return tag({ k: "double", v: v }); },
             "float": function (v) { return tag({ k: "float", v: v }); },
@@ -644,6 +670,37 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
           month: function (year, month) { return request("salary", { op: "month", year: year, month: month }); },
           jobs: function () { return request("salary", { op: "jobs" }); },
         },
+        // Kotlin functions packed into SalaryApp, by name (Android, with the direct
+        // access permission). A top-level Kotlin function lives in a class named
+        // after its file: kotlin.fn("kotlin.text.StringsKt", "repeat", "ab", 3).
+        kotlin: (function () {
+          var bridge = makeBridge("java");
+          return {
+            find: function (query, o) { o = o || {}; return bridge.__ask("find", { query: String(query || ""), "package": o["package"] || "", limit: o.limit || 60 }); },
+            fn: function (className, name) {
+              var c = bridge.cls(className);
+              return c.call.apply(c, Array.prototype.slice.call(arguments, 1));
+            },
+            // A suspend function: it gets a Continuation, and answers through it when it is done.
+            suspend: function (className, name) {
+              var args = Array.prototype.slice.call(arguments, 2);
+              var failed = function (v) { return v && v.__isHandle === true && String(v.className).indexOf("kotlin.Result$Failure") === 0; };
+              return bridge.cls("kotlin.coroutines.EmptyCoroutineContext").get("INSTANCE").then(function (context) {
+                return new Promise(function (resolve, reject) {
+                  var settle = function (v) { failed(v) ? reject(new Error(String(v.description || "Kotlin"))) : resolve(v); };
+                  bridge.proxy("kotlin.coroutines.Continuation", { resumeWith: settle }, { returns: { getContext: bridge.__enc(context) } }).then(function (continuation) {
+                    var c = bridge.cls(className);
+                    return c.call.apply(c, [name].concat(args, [continuation])).then(function (v) {
+                      // COROUTINE_SUSPENDED: the answer comes later, through resumeWith.
+                      if (v && v.__isHandle === true && String(v.className).indexOf("kotlin.coroutines.intrinsics.CoroutineSingletons") === 0) return;
+                      settle(v);
+                    });
+                  }).catch(reject);
+                });
+              });
+            },
+          };
+        })(),
         // How fast taps come back drawn: { count, last, median, p90 } in ms, and the screen's size in nodes.
         perf: function (reset) { return request("perf", { reset: !!reset }); },
         // A native package compiled into this build: pkg.path(...args), answered by the app.

@@ -559,6 +559,93 @@ export default function App() {
     ]);
     expect(find(lastTree(), (n) => n.props?.testID === "v").children).toEqual(["1 SHALOM NSURL 4"]);
   });
+  test("swift: an async function answers later, and auto sends plain values", async () => {
+    start(
+      `import { useEffect, useState } from "react";
+import { Text } from "react-native";
+import { swift } from "salaryapp";
+export default function App() {
+  const [v, setV] = useState("…");
+  useEffect(() => {
+    (async () => {
+      const a = await swift.fn("$sSlow", { args: [1], returns: "Int" });
+      const b = await swift.auto("$sFast", { self: "shalom" });
+      const c = await swift.fn("$sBad", {}).catch((e) => e.message);
+      setV(a + " " + b + " " + c);
+    })().catch((e) => setV("error " + e.message));
+  }, []);
+  return <Text testID="v">{v}</Text>;
+}`,
+      { os: "ios" },
+    );
+    const next = async () => {
+      await wait(20);
+      const req = [...out].reverse().find((m) => m.type === "request" && m.kind === "runtime" && !m.answered);
+      req.answered = true;
+      return req;
+    };
+    // An async function: the request says "pending", and the answer arrives as an event.
+    let req = await next();
+    expect(req.args).toMatchObject({ lang: "objc", op: "swiftCall", symbol: "$sSlow", args: [1], returns: "Int" });
+    expect(req.args.callback).toMatch(/^cb_/);
+    send({ type: "response", rid: req.rid, ok: true, value: { __swiftPending: true } });
+    await wait(20);
+    send({ type: "nativeEvent", id: req.args.callback, args: [{ ok: true, value: 42 }] });
+    // A plain one answers right away.
+    req = await next();
+    expect(req.args).toMatchObject({ op: "swiftAuto", symbol: "$sFast", args: [], self: "shalom" });
+    send({ type: "response", rid: req.rid, ok: true, value: "SHALOM" });
+    // An async one that throws.
+    req = await next();
+    send({ type: "response", rid: req.rid, ok: true, value: { __swiftPending: true } });
+    await wait(20);
+    send({ type: "nativeEvent", id: req.args.callback, args: [{ ok: false, error: "Swift threw: Oops" }] });
+    await wait();
+    expect(find(lastTree(), (n) => n.props?.testID === "v").children).toEqual(["42 SHALOM Swift threw: Oops"]);
+  });
+  test("kotlin: functions by name, and a suspend function", async () => {
+    start(
+      `import { useEffect, useState } from "react";
+import { Text } from "react-native";
+import { kotlin } from "salaryapp";
+export default function App() {
+  const [v, setV] = useState("…");
+  useEffect(() => {
+    (async () => {
+      const found = await kotlin.find("repeat", { package: "kotlin.text" });
+      const r = await kotlin.fn("kotlin.text.StringsKt", "repeat", "ab", 3);
+      const s = await kotlin.suspend("kotlinx.coroutines.DelayKt", "delay", 300);
+      setV(found.length + " " + r + " " + s);
+    })().catch((e) => setV("error " + e.message));
+  }, []);
+  return <Text testID="v">{v}</Text>;
+}`,
+      { os: "android" },
+    );
+    const answers = [
+      [{ class: "kotlin.text.StringsKt", name: "repeat" }],
+      "ababab",
+      { __ref: "o1", class: "kotlin.coroutines.EmptyCoroutineContext" },
+      { __ref: "o2", class: "$Proxy1" },
+      { __ref: "o3", class: "kotlin.coroutines.intrinsics.CoroutineSingletons", description: "COROUTINE_SUSPENDED" },
+    ];
+    for (const a of answers) {
+      await wait(20);
+      const req = [...out].reverse().find((m) => m.type === "request" && m.kind === "runtime" && !m.answered);
+      req.answered = true;
+      send({ type: "response", rid: req.rid, ok: true, value: a });
+    }
+    await wait(20);
+    const reqs = out.filter((m) => m.type === "request" && m.kind === "runtime").map((m) => m.args);
+    expect(reqs[0]).toEqual({ lang: "java", op: "find", query: "repeat", package: "kotlin.text", limit: 60 });
+    expect(reqs[1]).toEqual({ lang: "java", op: "call", target: { class: "kotlin.text.StringsKt" }, name: "repeat", args: ["ab", 3] });
+    expect(reqs[3]).toMatchObject({ op: "proxy", interfaces: ["kotlin.coroutines.Continuation"], returns: { getContext: { __ref: "o1" } } });
+    expect(reqs[4]).toEqual({ lang: "java", op: "call", target: { class: "kotlinx.coroutines.DelayKt" }, name: "delay", args: [300, { __ref: "o2" }] });
+    // Suspended: the answer comes through the Continuation.
+    send({ type: "nativeEvent", id: reqs[3].callback, name: "resumeWith", args: ["done"] });
+    await wait();
+    expect(find(lastTree(), (n) => n.props?.testID === "v").children).toEqual(["1 ababab done"]);
+  });
   test("java: handles go back as refs, and the context", async () => {
     start(
       `import { java } from "salaryapp";

@@ -23,6 +23,7 @@ import java.util.concurrent.TimeUnit
  *   get/set  {target, key, value}       fields (static on a class target)
  *   methods  {class}
  *   exists   {class}
+ *   find     {query, package?, limit?}  Kotlin / Java functions packed into SalaryApp, by name
  *   context / activity                  the app's Context or the current Activity, as an object
  *   release  {refs:[...]}  /  releaseAll
  *   proxy    {callback, interfaces, returns?}  an object implementing interfaces (listeners,
@@ -113,6 +114,63 @@ object JavaRuntime {
     }
   }
 
+  /**
+   * Kotlin and Java functions packed into SalaryApp, by name: the Kotlin
+   * library (kotlin.text.StringsKt...), coroutines, and every library of the
+   * build. A Kotlin top-level function is a static method of a class named
+   * after its file, so what comes back can be called with "call".
+   *   find {query, package?, limit?}  ->  [{class, name, signature, static, suspend}]
+   */
+  private var classNames: List<String>? = null
+
+  @Suppress("DEPRECATION")
+  private fun allClassNames(context: Context): List<String> {
+    classNames?.let { return it }
+    val out = ArrayList<String>()
+    val info = context.applicationInfo
+    val paths = listOf(info.sourceDir) + (info.splitSourceDirs?.toList() ?: emptyList())
+    for (path in paths) {
+      try {
+        val dex = dalvik.system.DexFile(path)
+        val e = dex.entries()
+        while (e.hasMoreElements()) out.add(e.nextElement())
+      } catch (e: Throwable) {}
+    }
+    classNames = out
+    return out
+  }
+
+  private fun find(req: JSONObject, context: Context): JSONArray {
+    val query = req.optString("query").trim()
+    val pkg = req.optString("package").trim()
+    val limit = req.optInt("limit", 60).coerceIn(1, 500)
+    val out = JSONArray()
+    if (query.isEmpty() && pkg.isEmpty()) return out
+    // With a package: every class in it is read. Without: only classes whose name has the query.
+    val classes = allClassNames(context).asSequence()
+      .filter { !it.contains("$") || it.endsWith("\$Companion") }
+      .filter { if (pkg.isNotEmpty()) it.startsWith(pkg) else it.contains(query, ignoreCase = true) }
+      .take(if (pkg.isNotEmpty()) 600 else 80).toList()
+    val loader = context.classLoader
+    for (name in classes) {
+      val cls = try { Class.forName(name, false, loader) } catch (e: Throwable) { continue }
+      val methods = try { cls.declaredMethods } catch (e: Throwable) { continue }
+      val classHit = pkg.isEmpty() || query.isEmpty() || name.contains(query, ignoreCase = true)
+      for (m in methods) {
+        if (!Modifier.isPublic(m.modifiers) || m.isSynthetic || m.name.contains("$")) continue
+        if (!classHit && !m.name.contains(query, ignoreCase = true)) continue
+        val params = m.parameterTypes
+        val suspend = params.isNotEmpty() && params.last().name == "kotlin.coroutines.Continuation"
+        val shown = if (suspend) params.dropLast(1) else params.toList()
+        out.put(JSONObject().put("class", name).put("name", m.name)
+          .put("signature", (if (suspend) "suspend " else "") + m.name + "(" + shown.joinToString(", ") { it.simpleName } + ")" + (if (suspend) "" else ": " + m.returnType.simpleName))
+          .put("static", Modifier.isStatic(m.modifiers)).put("suspend", suspend).put("args", shown.size))
+        if (out.length() >= limit) return out
+      }
+    }
+    return out
+  }
+
   private fun run(req: JSONObject, context: Context?, activity: Activity?, owner: String): Any? {
     val args = req.optJSONArray("args") ?: JSONArray()
     return when (req.optString("op")) {
@@ -153,6 +211,7 @@ object JavaRuntime {
         JSONObject().put("class", cls.name).put("superclass", cls.superclass?.name ?: JSONObject.NULL)
           .put("instanceMethods", inst).put("classMethods", stat).put("properties", fields)
       }
+      "find" -> find(req, context ?: throw Fail("No app context"))
       "context" -> toJson(context ?: throw Fail("No app context"), 0)
       "activity" -> toJson(activity ?: throw Fail("No activity"), 0)
       "exists" -> try { Class.forName(req.getString("class")); true } catch (e: Throwable) { false }

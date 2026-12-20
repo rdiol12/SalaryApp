@@ -164,6 +164,71 @@ describe("any Swift function by name", () => {
   });
 });
 
+describe("Swift calls that describe themselves, async, and Kotlin by name", () => {
+  const { cleanRuntimeRequest } = require("../native/runtime.js");
+  const { swiftSignature, swiftAutoCall } = require("../native/swiftNames.js");
+
+  test("a function's readable name says what goes in and out", () => {
+    // Names as the phone prints them. Each call below was run against a real Swift runtime.
+    const add = swiftSignature("Test.addInts(Swift.Int, Swift.Int) -> Swift.Int");
+    expect(add).toMatchObject({ owner: null, params: ["Swift.Int", "Swift.Int"], returns: "Swift.Int", async: false, throws: false });
+    expect(swiftAutoCall(add, [20, 22])).toEqual({ args: [{ k: "int", v: 20 }, { k: "int", v: 22 }], returns: "Int" });
+    const mix = swiftSignature("Test.flag(Swift.Bool, Swift.Float) -> Swift.Float");
+    expect(swiftAutoCall(mix, [true, 2.5])).toEqual({ args: [{ k: "bool", v: true }, { k: "float", v: 2.5 }], returns: "Float" });
+    // A method on a value: self goes last.
+    const shout = swiftSignature("(extension in Test):Swift.String.shout(Swift.Int) -> Swift.String");
+    expect(swiftAutoCall(shout, [3], "abc")).toEqual({ args: [{ k: "int", v: 3 }, { k: "string", v: "abc" }], returns: "String" });
+    expect(() => swiftAutoCall(shout, [3])).toThrow("self");
+    expect(swiftAutoCall(swiftSignature("Swift.String.count.getter : Swift.Int"), [], "abc")).toEqual({ args: [{ k: "string", v: "abc" }], returns: "Int" });
+    // A class: made through its type, and its methods get the object as self.
+    const make = swiftSignature("Test.Counter.__allocating_init(start: Swift.Int) -> Test.Counter");
+    expect(swiftAutoCall(make, [5], null, { isClass: true })).toEqual({ args: [{ k: "int", v: 5 }], returns: { type: "Test.Counter" }, self: { k: "type", type: "Test.Counter" } });
+    const bump = swiftSignature("Test.Counter.bump(by: Swift.Int) -> Swift.Int");
+    expect(swiftAutoCall(bump, [1], { __ref: "o1" }, { isClass: true }).self).toEqual({ k: "object", v: { __ref: "o1" } });
+    expect(swiftSignature("Test.slowGreet(Swift.String) async throws -> Swift.String")).toMatchObject({ async: true, throws: true });
+    expect(swiftSignature("static Swift.Int.random(in: Swift.Range<Swift.Int>) -> Swift.Int")).toBe(null);
+    expect(swiftAutoCall(swiftSignature("Test.sum([Swift.Int], Swift.String?) -> ()"), [[1], null])).toEqual({
+      args: [{ k: "value", type: "[Swift.Int]", v: [1] }, { k: "value", type: "Swift.String?", v: null }],
+      returns: null,
+    });
+    // What can't be guessed safely is refused: generics, tuples, closures, another library's structs.
+    expect(swiftSignature("Test.describe<A where A: Swift.CustomStringConvertible>(A) -> Swift.String")).toBe(null);
+    expect(swiftSignature("Test.pair(Swift.Int) -> (Swift.Int, Swift.String)")).toBe(null);
+    expect(swiftSignature("Test.each((Swift.Int) -> ()) -> ()")).toBe(null);
+    expect(() => swiftAutoCall(swiftSignature("Test.scale(Test.Pt, Swift.Double) -> Test.Pt"), [1, 2])).toThrow("Test.Pt");
+    expect(() => swiftAutoCall(swiftSignature("Test.Counter.init(start: Swift.Int) -> Test.Counter"), [1], null, { isClass: true })).toThrow("__allocating_init");
+    expect(() => swiftAutoCall(add, [1])).toThrow();
+  });
+
+  test("swift.auto asks the phone for the name, then builds the call", async () => {
+    const { describeSwiftCall } = require("../native/runtime.js");
+    const asked = [];
+    const phone = async (r) => {
+      asked.push(r.op);
+      if (r.op === "swiftName") return { name: "Test.Counter.bump(by: Swift.Int) -> Swift.Int", async: false };
+      return { isClass: true, registers: true };
+    };
+    const req = cleanRuntimeRequest({ lang: "objc", op: "swiftAuto", symbol: "$s4Test7CounterC4bump2byS2i_tF", args: [5], self: { __ref: "o2" }, callback: "cb_1_abc" }, "objc");
+    expect(req).toEqual({ op: "swiftAuto", symbol: "$s4Test7CounterC4bump2byS2i_tF", args: [5], self: { __ref: "o2" }, callback: "cb_1_abc" });
+    expect(await describeSwiftCall(req, phone)).toEqual({
+      op: "swiftCall",
+      symbol: "$s4Test7CounterC4bump2byS2i_tF",
+      args: [{ k: "int", v: 5 }],
+      returns: { k: "int" },
+      self: { k: "object", v: { __ref: "o2" } },
+      callback: "cb_1_abc",
+    });
+    expect(asked).toEqual(["swiftName", "swiftType"]);
+    await expect(describeSwiftCall(req, async () => null)).rejects.toThrow();
+    await expect(describeSwiftCall(req, async () => ({ name: "Test.identity<A>(A) -> A" }))).rejects.toThrow("swift.fn");
+  });
+
+  test("Kotlin functions by name are an Android request", () => {
+    expect(cleanRuntimeRequest({ lang: "java", op: "find", query: "repeat", package: "kotlin.text", limit: 0, x: 1 }, "java")).toEqual({ op: "find", query: "repeat", package: "kotlin.text", limit: 60 });
+    expect(() => cleanRuntimeRequest({ lang: "objc", op: "find", query: "x" }, "objc")).toThrow();
+  });
+});
+
 describe("Swift calls (CryptoKit, Apple Intelligence)", () => {
   const { cleanSwiftRequest } = require("../native/swiftKit.js");
   test("only known names and plain values", () => {

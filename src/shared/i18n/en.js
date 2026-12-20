@@ -1352,7 +1352,7 @@ export default {
   "ההתראות של בית כבויות בהגדרות הטלפון": "Bayit's notifications are off in the phone's settings",
   "הנתונים של ההתראה גדולים מדי": "The notification's data is too large",
   "הנתונים של ההתראה לא תקינים": "The notification's data isn't valid",
-  "באייפון התמונה מופיעה בצד ההתראה. הסמל הקטן בפינה תמיד של בית: iOS לא מאפשר לשנות אותו.": "On iPhone the picture shows at the side of the notification. The small icon in the corner is always Bayit's: iOS doesn't let apps change it.",
+  "באייפון התמונה היא הסמל הגדול של ההתראה, וסמל בית קטן בפינה שלה.": "On iPhone the picture is the notification's big icon, with a small Bayit badge in its corner.",
   "באנדרואיד התמונה מופיעה כסמל הגדול של ההתראה, ולכל אפליקציה יש קטגוריה משלה בהגדרות ההתראות.": "On Android the picture is the notification's large icon, and each app has its own category in the notification settings.",
   "האייקון של מסך הבית": "The home screen icon",
   "התמונה בהתראות": "Picture on notifications",

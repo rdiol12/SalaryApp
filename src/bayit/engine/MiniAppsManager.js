@@ -953,7 +953,7 @@ function AppDetail({ draft, setDraft, dirty, onSave, onDelete, onOpen, onEditScr
             />
             <Text style={styles.hint}>
               {Platform.OS === "ios"
-                ? t("באייפון התמונה מופיעה בצד ההתראה. הסמל הקטן בפינה תמיד של בית: iOS לא מאפשר לשנות אותו.")
+                ? t("באייפון התמונה היא הסמל הגדול של ההתראה, וסמל בית קטן בפינה שלה.")
                 : t("באנדרואיד התמונה מופיעה כסמל הגדול של ההתראה, ולכל אפליקציה יש קטגוריה משלה בהגדרות ההתראות.")}
             </Text>
             <TouchableOpacity onPress={onTestNotification} hitSlop={6}>

@@ -139,6 +139,7 @@
         }
       ],
       "./plugins/withSalaryWidget.js",
+      "./plugins/withAppNotifications.js",
       [
         "expo-location",
         {

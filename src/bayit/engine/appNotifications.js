@@ -7,9 +7,10 @@
  * pushed from the internet. An app sends now, at a time, or on repeat.
  *
  * What the phone shows:
- *  - iPhone: the app's name as the title, the app's own title under it, and
- *    the app's picture as the image on the side. The small icon in the corner
- *    is always בית's: iOS has no way to change it per notification.
+ *  - iPhone: a "communication notification": the app's picture is the big
+ *    icon (בית's icon becomes a small badge on it), the app's name is the
+ *    title, its own title under it. Builds without the native part, or a
+ *    signing without that entitlement, show the picture on the side instead.
  *  - Android: "<app name> · <title>", the app's picture as the large icon,
  *    the app's color, and a notification category of its own per app, so it
  *    can also be silenced in Android's settings.
@@ -150,11 +151,54 @@ export async function scheduleAppNotification(app, args, trigger, extra = {}) {
   await androidChannel(Notifications, app);
   const image = await appNotificationIcon(app);
   const content = appNotificationContent(app, args, { image, ...extra });
+  // iPhone: the app's picture as the notification's main icon, when this
+  // build has it (modules/salary-widget, AppNotification.swift).
+  const ios = Platform.OS === "ios" ? iosNative() : null;
+  if (ios) return (await ios.scheduleAppNotification(JSON.stringify(nativeRequest(app, content, trigger)))).id;
   const channel = Platform.OS === "android" ? { channelId: appChannelId(app.id) } : {};
   return Notifications.scheduleNotificationAsync({
     content,
     trigger: trigger ? { ...trigger, ...channel } : Platform.OS === "android" ? channel : null,
   });
+}
+
+const iosNative = () => {
+  try {
+    const m = require("expo-modules-core").requireOptionalNativeModule("SalaryWidgetBridge");
+    return typeof m?.scheduleAppNotification === "function" ? m : null;
+  } catch {
+    return null;
+  }
+};
+
+/** JSON values without nulls (iOS can't keep null in a notification). Pure. */
+export const withoutNulls = (v) => {
+  if (Array.isArray(v)) return v.filter((x) => x != null).map(withoutNulls);
+  if (v && typeof v === "object") {
+    const out = {};
+    for (const [k, x] of Object.entries(v)) if (x != null) out[k] = withoutNulls(x);
+    return out;
+  }
+  return v;
+};
+
+/** What AppNotification.swift takes (iPhone communication notification). Pure. */
+export function nativeRequest(app, content, trigger, now = Date.now()) {
+  let t = null;
+  if (trigger?.type === "date") t = { type: "date", date: new Date(trigger.date).getTime() };
+  else if (trigger) t = withoutNulls({ ...trigger, channelId: undefined });
+  return {
+    id: `app-${app.id}-${now.toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+    name: content.title,
+    appId: app.id,
+    subtitle: content.subtitle || "",
+    body: content.body || "",
+    sound: content.sound !== false,
+    threadId: content.threadIdentifier || appChannelId(app.id),
+    data: withoutNulls(content.data || {}),
+    imagePath: content.image || null,
+    trigger: t,
+  };
 }
 
 /** Shows a notification for an app right now. */

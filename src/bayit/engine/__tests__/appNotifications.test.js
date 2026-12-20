@@ -149,3 +149,19 @@ describe("sending", () => {
     expect(await handleAppRequest("remind", { op: "status" }, { appId: "m1" })).toBe(false);
   });
 });
+
+describe("iPhone communication notifications", () => {
+  const { nativeRequest, withoutNulls } = require("../appNotifications.js");
+  test("the request for the phone: app name, picture, data without nulls", () => {
+    const content = appNotificationContent(app, { title: "שלום", body: "b" }, { os: "ios", image: "file:///p.png", key: "k" });
+    const r = nativeRequest(app, content, { type: "date", date: new Date(5000) }, 1000);
+    expect(r).toMatchObject({ name: "משימות", appId: "m1", subtitle: "שלום", body: "b", imagePath: "file:///p.png", threadId: "app-m1", trigger: { type: "date", date: 5000 } });
+    expect(r.data).toEqual({ appId: "m1", key: "k", title: "שלום" });
+    expect(r.id).toMatch(/^app-m1-/);
+    expect(nativeRequest(app, content, null).trigger).toBeNull();
+    expect(nativeRequest(app, content, { type: "daily", hour: 8, minute: 0 }).trigger).toEqual({ type: "daily", hour: 8, minute: 0 });
+  });
+  test("nulls are dropped all the way down", () => {
+    expect(withoutNulls({ a: null, b: { c: null, d: 1 }, e: [1, null] })).toEqual({ b: { d: 1 }, e: [1] });
+  });
+});

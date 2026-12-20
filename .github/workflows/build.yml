@@ -97,7 +97,7 @@ jobs:
       # The build is unsigned, so Xcode leaves the entitlements out. Put the
       # App Group back in (fake signature) so the sideloading tool registers
       # one and the app and the home screen widget can share data.
-      - name: Add App Group entitlement
+      - name: Add App Group and communication entitlements
         run: |
           brew install ldid
           APP_PATH=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
@@ -107,8 +107,13 @@ jobs:
             BIN=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$APPEX/Info.plist")
             ldid -S"$ENT" "$APPEX/$BIN"
           done
+          # The app itself also gets Communication Notifications, so an app's
+          # notifications can show that app's picture as their icon.
+          APP_ENT=$(mktemp).entitlements
+          cp "$ENT" "$APP_ENT"
+          /usr/libexec/PlistBuddy -c "Add :com.apple.developer.usernotifications.communication bool true" "$APP_ENT"
           BIN=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$APP_PATH/Info.plist")
-          ldid -S"$ENT" "$APP_PATH/$BIN"
+          ldid -S"$APP_ENT" "$APP_PATH/$BIN"
           ls "$APP_PATH/PlugIns"
           ldid -e "$APP_PATH/$BIN"
 

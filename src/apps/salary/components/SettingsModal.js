@@ -28,6 +28,7 @@ import SettingsBonuses from "./settings/SettingsBonuses.js";
 import SettingsJobs from "./settings/SettingsJobs.js";
 import SettingsAppLock from "./settings/SettingsAppLock.js";
 import SettingsWorkAlert from "./settings/SettingsWorkAlert.js";
+import SettingsLiveActivity from "./settings/SettingsLiveActivity.js";
 import SettingsNotificationPermission from "./settings/SettingsNotificationPermission.js";
 import { monthKeyOf } from "../utils/bonuses.js";
 import {
@@ -426,6 +427,10 @@ export default function SettingsModal({
             <GroupLabel title={t("התראות")} />
             <SettingsNotificationPermission />
             <SettingsWorkAlert
+              config={localConfig}
+              onChange={handleConfigChange}
+            />
+            <SettingsLiveActivity
               config={localConfig}
               onChange={handleConfigChange}
             />

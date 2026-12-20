@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Linking } from "react-native";
+import { AppState, Linking } from "react-native";
 import {
   buildShiftShortcuts,
   resolveShiftShortcut,
@@ -10,11 +10,14 @@ import {
   setQuickActionItems,
   addQuickActionListener,
 } from "../../apps/salary/utils/quickActions.js";
+import { takePendingShiftEnd, addShiftStopListener } from "../../shared/widgetBridge.js";
 
 /**
  * Long-press on the app icon: "התחל משמרת" / "סיים משמרת".
  * The home screen widget's buttons open the app with a link
- * (salarypro://shift?...) that goes through the same queue.
+ * (salarypro://shift?...) that goes through the same queue, and so does
+ * "סיים משמרת" on the Live Activity: it ends the shift at the time it was
+ * tapped and replaces a shift already saved on that day.
  *
  * Keeps the icon's quick actions in step with the shift clock, and runs the
  * one that opened the app once settings and the clock are loaded. Starting
@@ -26,7 +29,7 @@ import {
  * @param jobs      every job ({ id, name })
  * @param activeJobId
  * @param onStart   (jobId) => Promise — switch to the job and clock in
- * @param onEnd     () => Promise — clock out and save the shift
+ * @param onEnd     ({ at, replace }) => Promise — clock out and save the shift
  */
 export default function useShiftShortcuts({
   ready,
@@ -69,6 +72,27 @@ export default function useShiftShortcuts({
     return () => sub.remove();
   }, []);
 
+  // The Live Activity's stop button: taken once everything is loaded, when
+  // the app comes back, and right away when it rings while the app runs.
+  useEffect(() => {
+    if (!ready) return;
+    const take = () => {
+      const at = takePendingShiftEnd();
+      if (at) {
+        setQueue((q) => [...q, { id: "live-activity-stop", params: { action: "shift-end" }, at, replace: true }]);
+      }
+    };
+    take();
+    const app = AppState.addEventListener("change", (state) => {
+      if (state === "active") take();
+    });
+    const stop = addShiftStopListener(take);
+    return () => {
+      app.remove();
+      stop.remove();
+    };
+  }, [ready]);
+
   // Remember the launch action too, for the dedupe above.
   useEffect(() => {
     const first = initialQuickAction();
@@ -87,7 +111,7 @@ export default function useShiftShortcuts({
     (async () => {
       try {
         if (step && step.type === "start") await onStart(step.jobId);
-        else if (step && step.type === "end") await onEnd();
+        else if (step && step.type === "end") await onEnd({ at: action.at || null, replace: !!action.replace });
       } catch (e) {
         console.error("Quick action failed", e);
       } finally {

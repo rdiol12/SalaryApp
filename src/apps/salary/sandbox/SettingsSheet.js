@@ -5,7 +5,7 @@
  * and restore, and asking before a job is deleted.
  */
 import React, { useEffect, useRef, useState } from "react";
-import { View, Alert, AppState } from "react-native";
+import { View, Alert, AppState, Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getThemeName } from "../../../shared/theme.js";
 import { t, getLanguage } from "../../../shared/i18n";
@@ -155,6 +155,7 @@ export default function SandboxSettingsSheet({
     displayDate,
     notifyStatus,
     lastBackupAt,
+    liveActivity: Platform.OS === "ios",
   });
 
   return (

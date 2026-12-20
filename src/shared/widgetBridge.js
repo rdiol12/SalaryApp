@@ -196,3 +196,23 @@ export function nativeSelfTest() {
     return null;
   }
 }
+
+/** iPhone: this build can serve a file on the phone itself, for Safari (one-tap profiles). */
+export const canServeFile = () => Platform.OS === "ios" && has("serveFile");
+
+/** Serves text for a few minutes at http://127.0.0.1:<port>/<name>; resolves with the address or null. */
+export async function serveFile(text, mime, name) {
+  if (!canServeFile()) return null;
+  try {
+    return (await Native.serveFile(String(text), String(mime), String(name))) || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Android: each pinned app icon's badge, drawn onto the icon's picture
+ * (counts: { appId: number }). Returns how many icons changed.
+ */
+export const setShortcutBadges = (counts) =>
+  has("setShortcutBadges") ? safe(() => Number(Native.setShortcutBadges(JSON.stringify(counts || {}))) || 0, 0) : 0;

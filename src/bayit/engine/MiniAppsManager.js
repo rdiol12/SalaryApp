@@ -50,7 +50,9 @@ import {
   originalIconBase64,
   shareLinkForShortcuts,
   openShortcutsApp,
+  profileSteps,
   PROFILE_STEPS,
+  openSettingsApp,
   SHORTCUTS_STEPS,
 } from "./homeScreen.js";
 import { plainIconBase64 } from "./iconPng.js";
@@ -254,7 +256,7 @@ export function HomeScreenSheet({ app, visible, onClose, onAdded, fixedIcon, aut
             <TouchableOpacity style={[styles.bigBtn, busy && { opacity: 0.6 }]} onPress={add} disabled={busy}>
               <Ionicons name="add-circle" size={20} color="#fff" />
               <Text style={styles.bigBtnText}>
-                {method === "pin" ? t("הוספה למסך הבית") : method === "profile" ? t("יצירת קובץ האייקון") : t("הורדת קובץ האייקון")}
+                {method === "pin" || (method === "profile" && profileSteps() !== PROFILE_STEPS) ? t("הוספה למסך הבית") : method === "profile" ? t("יצירת קובץ האייקון") : t("הורדת קובץ האייקון")}
               </Text>
             </TouchableOpacity>
           ) : null}
@@ -262,9 +264,14 @@ export function HomeScreenSheet({ app, visible, onClose, onAdded, fixedIcon, aut
           {method === "profile" || method === "download" ? (
             <View style={[styles.card, { padding: 14, gap: 8 }]}>
               <Text style={styles.cardTitle}>{t("באייפון: התקנת האייקון")}</Text>
-              {PROFILE_STEPS.map((s, i) => (
+              {profileSteps().map((s, i) => (
                 <Text key={i} style={styles.step}>{`${i + 1}. ${t(s)}`}</Text>
               ))}
+              {done === "safari" ? (
+                <TouchableOpacity onPress={openSettingsApp}>
+                  <Text style={styles.link}>{t("פתיחת ההגדרות")}</Text>
+                </TouchableOpacity>
+              ) : null}
             </View>
           ) : null}
           {done === "pin" ? <Text style={styles.ok}>{t("אשרו את ההוספה בחלון של הטלפון. האייקון יופיע במסך הבית.")}</Text> : null}

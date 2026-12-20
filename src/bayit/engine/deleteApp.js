@@ -34,6 +34,11 @@ export async function deleteAppFiles(app) {
   await step("folder", () => deleteMiniAppFolder(id));
   await step("reminders", () => cancelAppNotifications(id));
   await forgetAppChannel(id);
+  // Its watched addresses ("push" with no server), and the app's Live Activity.
+  await step("watches", () => require("./appWatches.js").removeAppWatches(id));
+  try {
+    require("../../shared/widgetBridge.js").setAppActivity(id, null);
+  } catch {}
   if (Platform.OS !== "web" && FileSystem.cacheDirectory) {
     await step("profile", () => FileSystem.deleteAsync(`${FileSystem.cacheDirectory}${profileFileName(app)}`, { idempotent: true }));
   }

@@ -22,6 +22,7 @@ import ActivityKit
 import WidgetKit
 #endif
 import ExpoModulesCore
+import UserNotifications
 
 enum BayitSystem {
   static let indexKey = "appIndex"
@@ -141,6 +142,10 @@ enum BayitSystem {
       try? fm.removeItem(at: folder)
     }
     guard !shares.isEmpty, let out = try? JSONSerialization.data(withJSONObject: shares) else { return nil }
+    // בית is open: the share extension's "tap to open" notice isn't needed.
+    let center = UNUserNotificationCenter.current()
+    center.removePendingNotificationRequests(withIdentifiers: ["bayit-share"])
+    center.removeDeliveredNotifications(withIdentifiers: ["bayit-share"])
     return String(data: out, encoding: .utf8)
   }
 

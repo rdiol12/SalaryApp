@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { View, Text, Pressable, ScrollView, Modal } from "react-native";
+import { View, Text, Pressable, ScrollView } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Path, Rect } from "react-native-svg";
-import { useData, useStore, api, Icon, AnimatedView } from "salaryapp";
+import { useData, useStore, api, Icon, AnimatedView, BottomSheet, SwipeRow } from "salaryapp";
 import _ from "lodash";
 import dayjs from "dayjs";
 import Donut from "./Donut";
@@ -121,8 +121,9 @@ export default function App() {
               <Text style={{ color: C.muted, fontSize: 13, marginTop: 8, marginBottom: 4 }}>{d === "0" ? "היום" : d === "1" ? "אתמול" : "יום " + ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"][dayjs().subtract(Number(d), "day").day()]}</Text>
               <View style={{ backgroundColor: C.white, borderRadius: 20, overflow: "hidden" }}>
                 {days[d].map((t, i) => (
-                  <Pressable key={t.id} onPress={() => setOpen(t)}
-                    style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderTopWidth: i ? 1 : 0, borderColor: C.bg }}>
+                  <SwipeRow key={t.id} actions={[{ key: "delete", label: "מחיקה", icon: "trash", color: "#FF3B30" }]} onAction={() => { setItems(items.filter((x) => x.id !== t.id)); api.haptic("warning"); }}>
+                  <Pressable onPress={() => setOpen(t)}
+                    style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 14, backgroundColor: C.white, borderTopWidth: i ? 1 : 0, borderColor: C.bg }}>
                     <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: KINDS[t.kind].color + "22", alignItems: "center", justifyContent: "center" }}>
                       <Icon name={KINDS[t.kind].icon} size={18} color={KINDS[t.kind].color} />
                     </View>
@@ -132,6 +133,7 @@ export default function App() {
                     </View>
                     <Text style={{ color: C.ink, fontSize: 16, fontWeight: "700", fontVariant: ["tabular-nums"] }}>−₪{t.amount}</Text>
                   </Pressable>
+                  </SwipeRow>
                 ))}
               </View>
             </View>
@@ -139,10 +141,9 @@ export default function App() {
         </View>
       </ScrollView>
 
-      <Modal visible={!!open} transparent animationType="fade" onRequestClose={() => setOpen(null)}>
-        <Pressable onPress={() => setOpen(null)} style={{ flex: 1, backgroundColor: "rgba(7,34,25,0.55)", justifyContent: "center", padding: 28 }}>
+      <BottomSheet visible={!!open} onClose={() => setOpen(null)} backgroundColor={C.white}>
           {open ? (
-            <AnimatedView entering="zoom" style={{ backgroundColor: C.white, borderRadius: 28, padding: 24, alignItems: "center", gap: 8 }}>
+            <View style={{ alignItems: "center", gap: 8 }}>
               <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: KINDS[open.kind].color, alignItems: "center", justifyContent: "center" }}>
                 <Icon name={KINDS[open.kind].icon} size={30} color="#fff" />
               </View>
@@ -154,10 +155,9 @@ export default function App() {
                 <Icon name="trash-outline" size={18} color={C.coral} />
                 <Text style={{ color: C.coral, fontWeight: "700" }}>מחיקת התנועה</Text>
               </Pressable>
-            </AnimatedView>
+            </View>
           ) : null}
-        </Pressable>
-      </Modal>
+      </BottomSheet>
     </View>
   );
 }

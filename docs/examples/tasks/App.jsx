@@ -1,6 +1,6 @@
 // Written with web tags (div, h1, p, span, button, input), plus icons and animations.
 import { useState } from "react";
-import { useStore, api, Icon, AnimatedView, ProgressRing } from "salaryapp";
+import { useStore, api, Icon, AnimatedView, ProgressRing, SwipeRow } from "salaryapp";
 
 const TAGS = { "דחוף": "#FF3B30", "כסף": "#34C759", "משרד": "#007AFF" };
 
@@ -69,12 +69,14 @@ export default function App() {
 
       {shown.map((t) => (
         <AnimatedView key={t.id} entering="up" layout>
+          <SwipeRow actions={[{ key: "delete", label: "מחיקה", icon: "trash", color: "#FF3B30" }]} onAction={() => { setTasks(tasks.filter((x) => x.id !== t.id)); api.haptic("warning"); }} style={{ borderRadius: 16, overflow: "hidden" }}>
           <button onClick={() => toggle(t.id)}
-            style={{ flexDirection: "row", alignItems: "center", gap: "12px", backgroundColor: "#fff", borderRadius: "16px", padding: "14px" }}>
+            style={{ flexDirection: "row", alignItems: "center", gap: "12px", backgroundColor: "#fff", padding: "14px" }}>
             <Icon name={t.done ? "checkmark-circle" : "ellipse-outline"} size={28} color={t.done ? "#34C759" : "#C7C7CC"} />
             <span style={{ flex: 1, fontSize: "17px", color: t.done ? "#8E8E93" : "#000", textDecorationLine: t.done ? "line-through" : "none" }}>{t.text}</span>
             <span style={{ fontSize: "12px", fontWeight: "700", color: TAGS[t.tag], backgroundColor: TAGS[t.tag] + "1F", paddingHorizontal: "8px", paddingVertical: "3px", borderRadius: "8px", overflow: "hidden" }}>{t.tag}</span>
           </button>
+          </SwipeRow>
         </AnimatedView>
       ))}
     </div>

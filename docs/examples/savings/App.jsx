@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { View, Text, ScrollView, Pressable, TextInput, Modal } from "react-native";
+import { View, Text, ScrollView, Pressable, TextInput } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { useData, useStore, api, Icon, ProgressRing, LineChart, AnimatedView } from "salaryapp";
+import { useData, useStore, api, Icon, BottomSheet, ProgressRing, LineChart } from "salaryapp";
 import dayjs from "dayjs";
 import Card from "./Card";
 
@@ -63,9 +63,8 @@ export default function App() {
         </View>
       </Card>
 
-      <Modal visible={editing} transparent animationType="slide" onRequestClose={() => setEditing(false)}>
-        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.35)", justifyContent: "flex-end" }}>
-          <AnimatedView entering="up" style={{ backgroundColor: "#F2F2F7", borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, paddingBottom: 36, gap: 14 }}>
+      <BottomSheet visible={editing} onClose={() => setEditing(false)} backgroundColor="#F2F2F7">
+          <View style={{ gap: 14 }}>
             <Text style={{ fontSize: 22, fontWeight: "800", textAlign: "center" }}>היעד שלי</Text>
             <View style={{ flexDirection: "row", justifyContent: "center", gap: 10 }}>
               {Object.keys(GOALS).map((k) => (
@@ -80,9 +79,8 @@ export default function App() {
             <Pressable onPress={() => setEditing(false)} style={{ backgroundColor: "#5856D6", borderRadius: 16, padding: 16, alignItems: "center" }}>
               <Text style={{ color: "#fff", fontSize: 18, fontWeight: "700" }}>שמירה</Text>
             </Pressable>
-          </AnimatedView>
-        </View>
-      </Modal>
+          </View>
+      </BottomSheet>
     </ScrollView>
   );
 }

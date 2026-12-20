@@ -8,7 +8,7 @@
  * its code modules. goToPage stays inside the mini app.
  */
 import React, { useEffect, useMemo, useRef } from "react";
-import { View, TouchableOpacity, StyleSheet, PanResponder, Animated, Easing, BackHandler } from "react-native";
+import { View, TouchableOpacity, StyleSheet, PanResponder, Platform, Animated, Easing, BackHandler, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Text from "../../shared/i18n/Text";
 import Ionicons from "../../shared/i18n/Ionicons";
@@ -19,7 +19,8 @@ import { miniAppTabs } from "./miniApps.js";
 import { TabBarContext } from "./blocks/basic.js";
 import { appBack } from "./blocks/reactApp.js";
 import { darkTheme as T, flip } from "../../shared/theme.js";
-import { t } from "../../shared/i18n";
+import { t, isRTL } from "../../shared/i18n";
+import { fromEdge, swipedBack } from "./react/AppParts.js";
 
 export function useMiniAppEngine({ engine, app, layout, store, onSaveStore, onSetPermission, onClose, pageId, setPageId }) {
   // Kept current during render (not in an effect), so blocks that run
@@ -73,34 +74,23 @@ export function useMiniAppEngine({ engine, app, layout, store, onSaveStore, onSe
 
 /**
  * The way out of a full screen app that has no header, the way a phone does
- * it: a swipe in from the screen's edge goes back (inside the app first, then
- * out of it), and a small handle at the top, like the one on an iOS sheet,
- * closes it. (It used to be an X in the corner, like a web page's.)
+ * it: a small handle at the top, like the one on an iOS sheet. A tap closes
+ * the app, and pulling it down drags the whole app away with the finger.
+ * (It used to be an X in the corner, like a web page's.)
  */
-function CloseHandle({ top, onBack, onClose }) {
-  const backRef = useRef(onBack);
-  backRef.current = onBack;
-  const swipe = useRef(
-    PanResponder.create({
-      onMoveShouldSetPanResponder: (_e, g) => g.dx > 12 && Math.abs(g.dy) < 20,
-      onPanResponderRelease: (_e, g) => {
-        if (g.dx > 70) backRef.current();
-      },
-    }),
-  ).current;
+function CloseHandle({ top, onClose, handlers }) {
   return (
-    <>
-      <View {...swipe.panHandlers} style={{ position: "absolute", top: top + 40, bottom: 90, left: 0, width: 18, zIndex: 5 }} />
+    <View {...handlers} style={{ position: "absolute", top, alignSelf: "center", zIndex: 5, paddingHorizontal: 50, paddingBottom: 10 }}>
       <TouchableOpacity
         onPress={onClose}
         hitSlop={{ top: 10, bottom: 14, left: 30, right: 30 }}
         accessibilityRole="button"
         accessibilityLabel={t("חזרה לבית")}
-        style={{ position: "absolute", top: top + 2, alignSelf: "center", zIndex: 5, paddingVertical: 4, paddingHorizontal: 10 }}
+        style={{ marginTop: 2, paddingVertical: 4, paddingHorizontal: 10 }}
       >
         <View style={{ width: 38, height: 5, borderRadius: 3, backgroundColor: T.textSecondary, opacity: 0.55 }} />
       </TouchableOpacity>
-    </>
+    </View>
   );
 }
 
@@ -123,7 +113,8 @@ export default function MiniAppScreen({ app, layout, miniEngine, pageId, setPage
     closing.current = true;
     Animated.timing(shown, { toValue: 0, duration: 180, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(() => onClose());
   };
-  // "Back": one screen back inside the app, and out of it from its first screen.
+  // "Back" (Android's button): one screen back inside the app, and out of it
+  // from its first screen.
   const back = async () => {
     if (!(await appBack())) close();
   };
@@ -137,12 +128,57 @@ export default function MiniAppScreen({ app, layout, miniEngine, pageId, setPage
     return () => sub.remove();
   }, []);
 
+  // The whole app follows the finger: sideways from the screen's edge (when
+  // no screen inside the app took the swipe to go back), and down from the handle.
+  const { width, height } = useWindowDimensions();
+  const drag = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
+  const live = useRef({});
+  live.current = { width, height, rtl: isRTL(), onClose };
+  const native = Platform.OS !== "web";
+  const leave = (to) => {
+    if (closing.current) return;
+    closing.current = true;
+    Animated.timing(drag, { toValue: to, duration: 190, easing: Easing.out(Easing.cubic), useNativeDriver: native }).start(() => live.current.onClose());
+  };
+  const settle = () => Animated.spring(drag, { toValue: { x: 0, y: 0 }, bounciness: 0, speed: 20, useNativeDriver: native }).start();
+  const edgePan = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_e, g) => {
+        const c = live.current;
+        const dx = (c.rtl ? -1 : 1) * g.dx;
+        return fromEdge(g.moveX - g.dx, c.width, c.rtl) && dx > 8 && Math.abs(g.dy) < dx;
+      },
+      onPanResponderMove: (_e, g) => {
+        const c = live.current;
+        drag.setValue({ x: c.rtl ? Math.min(0, g.dx) : Math.max(0, g.dx), y: 0 });
+      },
+      onPanResponderRelease: (_e, g) => {
+        const c = live.current;
+        const s = c.rtl ? -1 : 1;
+        if (swipedBack(s * g.dx, s * g.vx, c.width)) leave({ x: s * c.width, y: 0 });
+        else settle();
+      },
+      onPanResponderTerminate: settle,
+    }),
+  ).current;
+  const handlePan = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_e, g) => g.dy > 6 && Math.abs(g.dx) < g.dy,
+      onPanResponderMove: (_e, g) => drag.setValue({ x: 0, y: Math.max(0, g.dy) }),
+      onPanResponderRelease: (_e, g) => {
+        if (g.dy > 120 || (g.dy > 30 && g.vy > 0.6)) leave({ x: 0, y: live.current.height });
+        else settle();
+      },
+      onPanResponderTerminate: settle,
+    }),
+  ).current;
+
   return (
     <Animated.View
       style={[
         StyleSheet.absoluteFill,
         { backgroundColor: T.bg, paddingTop: insets.top, zIndex: 1500, elevation: 15 },
-        { opacity: shown, transform: [{ scale: shown.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }] },
+        { opacity: shown, transform: [{ translateX: drag.x }, { translateY: drag.y }, { scale: shown.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }] },
       ]}
     >
       {showHeader ? (
@@ -174,9 +210,9 @@ export default function MiniAppScreen({ app, layout, miniEngine, pageId, setPage
           </TouchableOpacity>
         </View>
       ) : behavior.closeButton === false ? null : (
-        <CloseHandle top={insets.top} onBack={back} onClose={close} />
+        <CloseHandle top={insets.top} onClose={close} handlers={handlePan.panHandlers} />
       )}
-      <View style={{ flex: 1 }}>
+      <View style={{ flex: 1 }} {...edgePan.panHandlers}>
         <EngineContext.Provider value={miniEngine}>
           <TabBarContext.Provider value={showTabs}>
             <PageView page={page} />

@@ -765,6 +765,7 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
           } else begin();
         } else if (session && m.type === "event") session.event(m.h, m.args);
         else if (session && m.type === "data") session.data(m.data, m.appStore);
+        else if (m.type === "navBack") postMessage({ type: "navBack", id: m.id, handled: !!(session && session.back && session.back()) });
         else if (m.type === "stop") {
           if (session) session.stop();
           if (openDb) openDb.flush();
@@ -785,6 +786,16 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
     return sessionUrls[key];
   }
   var sessions = {};
+  // True when the app's worker hasn't answered for too long. When this check
+  // itself comes late, the phone had paused the whole page (SalaryApp was in
+  // the background, or the screen was off): the app wasn't stuck, so the
+  // count starts again.
+  function stuck(s, now) {
+    var late = now - s.lastTick > 2500;
+    s.lastTick = now;
+    if (late) { s.lastPong = Math.max(s.lastPong, now); return false; }
+    return now - s.lastPong > TIMEOUT_MS + 1000;
+  }
   function onSession(m) {
     var sid = m.session;
     var s = sessions[sid];
@@ -808,9 +819,10 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
         send({ session: sid, type: "error", error: String((e && e.message) || "שגיאה") });
       };
       // A page stuck in a loop stops answering: stop it.
+      s.lastTick = Date.now();
       s.timer = setInterval(function () {
         worker.postMessage({ type: "ping" });
-        if (Date.now() - s.lastPong > TIMEOUT_MS + 1000) {
+        if (stuck(s, Date.now())) {
           clearInterval(s.timer);
           worker.terminate();
           delete sessions[sid];

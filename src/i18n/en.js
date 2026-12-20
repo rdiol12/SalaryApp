@@ -1242,6 +1242,8 @@ export default {
   "אין ב-Swift סוג בשם {0}": "Swift has no type named {0}",
   "פונקציית Swift נקראת לפי הסמל שלה ($s...). swift.find מוצא אותו": "A Swift function is called by its symbol ($s...). swift.find finds it",
   "יותר מדי ערכים לפונקציה": "Too many values for the function",
+  "האפליקציה נעצרה": "The app stopped",
+  "הפעלה מחדש": "Start again",
   "אין פונקציית Swift עם הסמל {0}": "No Swift function with the symbol {0}",
   "אי אפשר לנחש לבד איך קוראים ל-{0}. צריך לתאר את הקריאה עם swift.fn": "The call to {0} can't be guessed. Describe it with swift.fn",
   "הערכים לא מתאימים לפונקציה: {0}": "The values don't fit the function: {0}",

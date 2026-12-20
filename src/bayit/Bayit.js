@@ -35,7 +35,8 @@ import { pickAndRestoreBackup } from "../apps/salary/components/settings/DataMan
 import BottomTabs from "../shared/components/BottomTabs.js";
 import ShiftClockBar from "../apps/salary/components/ShiftClockBar.js";
 import useShiftClock from "../apps/salary/hooks/useShiftClock.js";
-import useShiftShortcuts from "../apps/salary/hooks/useShiftShortcuts.js";
+import useShiftShortcuts from "./services/useShiftShortcuts.js";
+import useShiftAlerts from "./services/useShiftAlerts.js";
 
 import useShifts from "../apps/salary/hooks/useShifts.js";
 import useSettings from "../apps/salary/hooks/useSettings.js";
@@ -66,10 +67,10 @@ import {
   parseBackup,
   jobsMissingFromBackup,
 } from "../apps/salary/utils/backup.js";
-import useBackupReminder from "../apps/salary/hooks/useBackupReminder.js";
+import useBackupReminder from "./services/useBackupReminder.js";
 import useNotificationPermissionAtLaunch from "./hooks/useNotificationPermissionAtLaunch.js";
-import useWidgetSync from "../apps/salary/hooks/useWidgetSync.js";
-import useWidgetLinks from "../apps/salary/hooks/useWidgetLinks.js";
+import useWidgetSync from "./services/useWidgetSync.js";
+import useWidgetLinks from "./services/useWidgetLinks.js";
 import OnboardingScreen from "../apps/salary/screens/OnboardingScreen.js";
 import SandboxOnboardingScreen from "../apps/salary/sandbox/OnboardingScreen.js";
 import AuthScreen from "./AuthScreen.js";
@@ -488,6 +489,10 @@ export default function App() {
       if (fix === "fix") openEditModal(clockData.date, toSave);
     }
   };
+
+  // The shift alerts (N hours, daily target) run here, from the stored data
+  // of the job being clocked, not inside a salary screen.
+  const shiftAlerts = useShiftAlerts({ clock, fullConfig, shiftsByJob, activeJobId: config.jobId });
 
   useShiftShortcuts({
     ready: settingsLoaded && clock.loaded && onboardingDone === true,
@@ -923,7 +928,7 @@ export default function App() {
               clock={clock}
               onShiftEnd={handleClockShiftEnd}
               config={config}
-              shifts={shifts}
+              alerts={shiftAlerts}
             />
 
             <PanGestureHandler

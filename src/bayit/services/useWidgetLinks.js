@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Linking } from "react-native";
-import { viewFromUrl } from "../utils/widgetLinks.js";
+import { viewFromUrl } from "../../apps/salary/utils/widgetLinks.js";
 
 /**
  * Tapping the widget (outside its buttons) opens the app on the screen the

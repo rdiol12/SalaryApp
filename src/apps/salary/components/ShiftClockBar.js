@@ -10,17 +10,17 @@ import Text from "../../../shared/i18n/Text";
 import Ionicons from "../../../shared/i18n/Ionicons";
 import * as Haptics from "expo-haptics";
 import { darkTheme as T, themedStyles } from "../../../shared/theme.js";
-import useWorkAlert from "../hooks/useWorkAlert.js";
 import { timeLabel } from "../utils/workAlert.js";
-import useDailyTargetReminder from "../hooks/useDailyTargetReminder.js";
 import { formatClock, formatHoursMinutes } from "../utils/dailyTarget.js";
 import { t } from "../../../shared/i18n";
 
 /**
  * `clock` is the shared useShiftClock() from App, so a shift started or ended
- * from the app icon's quick actions shows here too.
+ * from the app icon's quick actions shows here too. `alerts` comes from the
+ * main app's useShiftAlerts (src/bayit/services), which schedules the
+ * notifications; the bar only shows them.
  */
-export default function ShiftClockBar({ clock, onShiftEnd, config, shifts }) {
+export default function ShiftClockBar({ clock, onShiftEnd, config, alerts }) {
   const {
     clockedIn,
     startTime,
@@ -30,14 +30,7 @@ export default function ShiftClockBar({ clock, onShiftEnd, config, shifts }) {
     clockOut,
     cancel,
   } = clock;
-  const { settings, approved, toggleApproved, reachTime, plannedEnd } =
-    useWorkAlert({ clockedIn, startTime, config, shifts });
-  const { target, reachedAt } = useDailyTargetReminder({
-    config,
-    shifts,
-    clockedIn,
-    startTime,
-  });
+  const { settings, approved, toggleApproved, reachTime, plannedEnd, target, reachedAt } = alerts;
 
   // "יעד היום 8:24" when idle, "יעד ב-16:54" while on shift.
   let targetLabel = null;

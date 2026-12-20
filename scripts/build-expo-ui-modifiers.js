@@ -1,5 +1,5 @@
 // Bundles Expo UI's modifier functions (padding(), font(), background()...)
-// for the script sandbox, into src/engine/scripts/langs/expoUiModifiers.generated.js.
+// for the script sandbox, into src/bayit/engine/scripts/langs/expoUiModifiers.generated.js.
 // They only build plain objects ({ $type: "padding", all: 8 }), so apps can
 // call them right away in the sandbox; the app passes the objects to the real
 // SwiftUI / Jetpack Compose views. Run after upgrading @expo/ui:
@@ -48,7 +48,7 @@ const stubPlugin = {
   const code = out.outputFiles[0].text;
   const version = require(path.join(ui, "package.json")).version;
   fs.writeFileSync(
-    path.join(root, "src/engine/scripts/langs/expoUiModifiers.generated.js"),
+    path.join(root, "src/bayit/engine/scripts/langs/expoUiModifiers.generated.js"),
     `// Made by scripts/build-expo-ui-modifiers.js (@expo/ui ${version}). Do not edit.\nexport const EXPO_UI_MODIFIERS = ${JSON.stringify(code)};\n`,
   );
   console.log(`expo ui modifiers: ${code.length} bytes`);

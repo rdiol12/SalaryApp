@@ -1,6 +1,6 @@
 // Builds the example apps shown in "האפליקציות שלי" ← "דוגמאות" from
 // docs/examples/<id>/ (App.jsx + other files) and docs/examples/examples.json,
-// into src/engine/examples.generated.js, and zips each one to
+// into src/bayit/engine/examples.generated.js, and zips each one to
 // docs/examples/<id>.zip (to try "Open with SalaryPro"). Run after editing them:
 //   node scripts/make-examples.js
 const fs = require("fs");
@@ -20,7 +20,7 @@ const out = meta.map((m) => {
   return { ...m, files };
 });
 fs.writeFileSync(
-  path.join(__dirname, "..", "src", "engine", "examples.generated.js"),
+  path.join(__dirname, "..", "src", "bayit", "engine", "examples.generated.js"),
   `// Made by scripts/make-examples.js from docs/examples. Do not edit.\nexport const EXAMPLE_APPS = ${JSON.stringify(out, null, 1)};\n`,
 );
 console.log(out.map((m) => `${m.id}: ${m.files.map((f) => f.name).join(", ")}`).join("\n"));

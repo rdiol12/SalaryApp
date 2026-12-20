@@ -1349,6 +1349,15 @@ export default {
   "החלפה": "Replace",
   "הכול": "All",
   "קונסול": "Console",
+  // Terminal of the code workspace
+  "טרמינל": "Terminal",
+  "הקלידו help לרשימת הפקודות": "Type help for the list of commands",
+  "פקודות מערכת:": "System commands:",
+  "סוף הקלט": "End of input",
+  "עצירת הפקודה": "Stop the command",
+  "ניקוי המסך": "Clear the screen",
+  "סגירת הטרמינל": "Close the terminal",
+  "פקודה": "Command",
   "מסכים חדשים (ניסיון)": "New screens (preview)",
   "הגרסה החדשה של המסך רצה כמו האפליקציות שבונים בבית. כיבוי מחזיר את המסך הקודם.": "The new version of the screen runs like the apps you build in Bayit. Turning it off brings back the old screen.",
 };

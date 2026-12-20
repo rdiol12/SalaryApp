@@ -12,6 +12,7 @@ import { t } from "../../../shared/i18n";
 import { darkTheme as T } from "../../../shared/theme.js";
 import { MONO } from "../../../shared/monoFont.js";
 import CodeEditor from "./CodeEditor.js";
+import ShellPanel from "./ShellPanel.js";
 import { tokenize, CODE_COLORS } from "./codeTokens.js";
 import { listAppFiles, writeAppFile, addModuleFile, deleteModuleFile } from "../appFiles.js";
 import { langFromFileName } from "../miniApps.js";
@@ -48,6 +49,7 @@ export default function AppWorkspace({ visible, app, onChange, onClose, startPat
   const [closed, setClosed] = useState({}); // folder -> collapsed
   const [newName, setNewName] = useState(null);
   const [cursor, setCursor] = useState(null);
+  const [terminal, setTerminal] = useState(false);
 
   const file = files.find((f) => f.path === active) || null;
   const openTabs = tabs.filter((p) => files.some((f) => f.path === p));
@@ -221,7 +223,7 @@ export default function AppWorkspace({ visible, app, onChange, onClose, startPat
   const editorArea = (
     <View style={{ flex: 1 }}>
       {tabBar}
-      <View style={{ flex: 1, padding: 8 }}>
+      <View style={{ flex: 1, padding: 8, display: terminal && !file ? "none" : "flex" }}>
         {!file ? (
           <View style={S.blank}>
             <Ionicons name="code-slash" size={40} color={c.gutterText} />
@@ -251,6 +253,11 @@ export default function AppWorkspace({ visible, app, onChange, onClose, startPat
           />
         )}
       </View>
+      {terminal ? (
+        <View style={{ flex: file ? 0.9 : 1 }}>
+          <ShellPanel app={app} onChange={onChange} host={host} onOpen={open} c={c} onClose={() => setTerminal(false)} />
+        </View>
+      ) : null}
     </View>
   );
 
@@ -268,6 +275,9 @@ export default function AppWorkspace({ visible, app, onChange, onClose, startPat
             {cursor && file && !file.readOnly ? (
               <RNText style={[S.headStatus, { color: c.gutterText }]}>{`${file.lang} · ${cursor.line}:${cursor.col + 1}`}</RNText>
             ) : null}
+            <TouchableOpacity onPress={() => setTerminal(!terminal)} hitSlop={10} accessibilityLabel={t("טרמינל")}>
+              <Ionicons name={terminal ? "terminal" : "terminal-outline"} size={19} color={c.caret} />
+            </TouchableOpacity>
             <TouchableOpacity onPress={onClose} hitSlop={10}>
               <RNText style={[S.done, { color: c.caret }]}>{t("סיום")}</RNText>
             </TouchableOpacity>

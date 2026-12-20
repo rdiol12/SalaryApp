@@ -29,7 +29,7 @@ export function screenColors(theme = T) {
   const pick = [
     "bg", "cardBg", "border", "text", "textSecondary", "textMuted", "textPlaceholder",
     "accent", "accentLight", "accentDark", "red", "green", "orange", "purple",
-    "cardBgElevated", "tint", "tintStrong", "glassBg", "glassBorder", "inputBg",
+    "cardBgElevated", "tint", "tintStrong", "glassBg", "glassBorder", "inputBg", "redLight", "divider",
   ];
   const out = {};
   for (const k of pick) out[k] = theme[k];
@@ -38,6 +38,7 @@ export function screenColors(theme = T) {
   out.radiusLg = theme.radiusLg;
   out.shadowSm = theme.shadows?.sm || null;
   out.shadowMd = theme.shadows?.md || null;
+  out.shadowLg = theme.shadows?.lg || null;
   return out;
 }
 

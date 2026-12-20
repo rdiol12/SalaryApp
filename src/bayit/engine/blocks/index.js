@@ -20,7 +20,7 @@ import ListView from "../../../apps/salary/components/ListView.js";
 import AdvancedStats, { MONTHLY_SECTIONS } from "../../../apps/salary/components/AdvancedStats.js";
 import YearlyStats, { YEARLY_SECTIONS } from "../../../apps/salary/components/YearlyStats.js";
 import MonthNavigator from "../../../apps/salary/components/MonthNavigator.js";
-import { SandboxListScreen, SandboxCalendarScreen, usesSandboxScreen } from "../../../apps/salary/sandbox/SandboxScreens.js";
+import { SandboxListScreen, SandboxCalendarScreen, SandboxMonthlyScreen, usesSandboxScreen } from "../../../apps/salary/sandbox/SandboxScreens.js";
 import { newBlockId } from "./basic.js";
 import "./script.js";
 import "./chart.js";
@@ -193,6 +193,9 @@ function ShiftListBlock({ engine }) {
 
 function MonthlyStatsBlock({ engine, sections }) {
   const a = engine.app;
+  if (usesSandboxScreen(a.config, "stats")) {
+    return <SandboxMonthlyScreen engine={engine} sections={sections} />;
+  }
   return (
     <AdvancedStats
       monthlyShifts={engine.data.month.shifts}

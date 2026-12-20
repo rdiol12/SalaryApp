@@ -29,6 +29,7 @@ import Animated, { FadeIn, FadeInUp, FadeInDown, SlideInRight, SlideInLeft, Zoom
 import { isRTL, t } from "../../../shared/i18n";
 import { nativeComponent, toPlain } from "../native/nativeBridge.js";
 import { nativeHostView } from "../native/hostView.js";
+import { scrollProps } from "./scrollStyle.js";
 import { AppBottomSheet, AppDatePicker, AppSwipeRow, AppStackHost, AppStackScreen, AppDrawPad, AppTouchArea, AppFollow, AppSwipeArea, GestureRefsContext } from "./AppParts.js";
 
 const SVG_PARTS = { Svg, Path, Circle, Rect, Line, Polyline, Polygon, G, Ellipse };
@@ -259,7 +260,7 @@ export const MiniNode = React.memo(function MiniNode({ node, send, inText = fals
     }
     case "ScrollView":
       return (
-        <ScrollView {...props} {...events}>
+        <ScrollView {...scrollProps(props)} {...events}>
           {renderChildren(node.children, send)}
         </ScrollView>
       );

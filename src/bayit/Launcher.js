@@ -1,0 +1,231 @@
+/**
+ * The home screen of בית (Bayit), the main app: every app it runs, as
+ * tiles. Salary is the first app; the apps the user built follow.
+ *
+ * Tap a tile to open the app. Long-press a tile to have Bayit open
+ * straight into that app at launch (fullConfig.startApp), or to go back to
+ * opening on this screen.
+ */
+import React from "react";
+import { View, ScrollView, TouchableOpacity, StyleSheet, Alert } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { LinearGradient } from "expo-linear-gradient";
+import * as Haptics from "expo-haptics";
+import Text from "../shared/i18n/Text";
+import Ionicons from "../shared/i18n/Ionicons";
+import { darkTheme as T, themedStyles } from "../shared/theme.js";
+import { t, appName } from "../shared/i18n";
+
+/** The app id of the salary app, for fullConfig.startApp. */
+export const SALARY_APP_ID = "salary";
+
+const tap = () => {
+  try {
+    Haptics.selectionAsync();
+  } catch (e) {
+    // no haptics (web)
+  }
+};
+
+function Tile({ label, sub, badge, isStart, onPress, onLongPress, children, testID }) {
+  return (
+    <TouchableOpacity
+      style={styles.tile}
+      activeOpacity={0.7}
+      onPress={() => {
+        tap();
+        onPress();
+      }}
+      onLongPress={onLongPress}
+      delayLongPress={400}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      testID={testID}
+    >
+      <View style={styles.iconWrap}>
+        {children}
+        {badge ? <View style={styles.badge} /> : null}
+        {isStart ? (
+          <View style={styles.startMark}>
+            <Ionicons name="flash" size={11} color="#fff" />
+          </View>
+        ) : null}
+      </View>
+      <Text style={styles.tileLabel} numberOfLines={1}>
+        {label}
+      </Text>
+      {sub ? (
+        <Text style={styles.tileSub} numberOfLines={1}>
+          {sub}
+        </Text>
+      ) : null}
+    </TouchableOpacity>
+  );
+}
+
+export default function Launcher({
+  apps = [],
+  startApp,
+  salaryNote,
+  clockedIn,
+  onOpenSalary,
+  onOpenApp,
+  onManageApps,
+  onOpenSettings,
+  onSetStartApp,
+}) {
+  const insets = useSafeAreaInsets();
+
+  // Long-press: open this app when Bayit starts, or stop doing that.
+  const askStart = (id, name) => {
+    const isStart = startApp === id;
+    Alert.alert(
+      name,
+      isStart
+        ? t("האפליקציה {0} נפתחת עכשיו ישר כש{1} נפתח.", name, appName())
+        : t("לפתוח את {0} ישר כש{1} נפתח?", name, appName()),
+      [
+        { text: t("ביטול"), style: "cancel" },
+        isStart
+          ? { text: t("לפתוח במסך הבית"), onPress: () => onSetStartApp(null) }
+          : { text: t("כן, לפתוח ישר"), onPress: () => onSetStartApp(id) },
+      ],
+    );
+  };
+
+  return (
+    <View
+      style={[StyleSheet.absoluteFill, styles.root, { paddingTop: insets.top }]}
+      testID="bayit-home"
+    >
+      <View style={styles.header}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.title}>{appName()}</Text>
+          <Text style={styles.subtitle}>{t("כל האפליקציות שלך במקום אחד")}</Text>
+        </View>
+        <TouchableOpacity
+          onPress={onOpenSettings}
+          hitSlop={10}
+          style={styles.headerBtn}
+          accessibilityLabel={t("הגדרות")}
+        >
+          <Ionicons name="settings-outline" size={22} color={T.text} />
+        </TouchableOpacity>
+      </View>
+
+      <ScrollView contentContainerStyle={[styles.grid, { paddingBottom: insets.bottom + 32 }]}>
+        <Tile
+          label={t("שכר")}
+          sub={salaryNote}
+          badge={clockedIn}
+          isStart={startApp === SALARY_APP_ID}
+          onPress={onOpenSalary}
+          onLongPress={() => askStart(SALARY_APP_ID, t("שכר"))}
+          testID="bayit-tile-salary"
+        >
+          <LinearGradient colors={T.gradients.accent} style={styles.icon}>
+            <Ionicons name="wallet" size={30} color="#fff" />
+          </LinearGradient>
+        </Tile>
+
+        {apps.map((app) => (
+          <Tile
+            key={app.id}
+            label={app.name || t("אפליקציה")}
+            isStart={startApp === app.id}
+            onPress={() => onOpenApp(app.id)}
+            onLongPress={() => askStart(app.id, app.name || t("אפליקציה"))}
+          >
+            <View style={[styles.icon, { backgroundColor: app.color || T.accent }]}>
+              <Text style={styles.emoji}>{app.emoji || "📱"}</Text>
+            </View>
+          </Tile>
+        ))}
+
+        <Tile label={t("האפליקציות שלי")} sub={t("חדשה או עריכה")} onPress={onManageApps}>
+          <View style={[styles.icon, styles.addIcon]}>
+            <Ionicons name="add" size={32} color={T.accent} />
+          </View>
+        </Tile>
+      </ScrollView>
+
+    </View>
+  );
+}
+
+const styles = themedStyles(() =>
+  StyleSheet.create({
+    // Above the salary app's tab bar (zIndex 1000), below an open app (1500).
+    root: { backgroundColor: T.bg, zIndex: 1400, elevation: 14 },
+    // Hebrew is the base layout (right to left); themedStyles mirrors it for English.
+    header: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      paddingHorizontal: 24,
+      paddingTop: 20,
+      paddingBottom: 12,
+    },
+    title: { color: T.text, fontSize: 34, fontWeight: "900", letterSpacing: -0.5 },
+    subtitle: { color: T.textSecondary, fontSize: 14, marginTop: 2 },
+    headerBtn: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: T.cardBg,
+      ...T.shadows.sm,
+    },
+    grid: {
+      flexDirection: "row-reverse",
+      flexWrap: "wrap",
+      paddingHorizontal: 12,
+      paddingTop: 12,
+    },
+    tile: { width: "33.33%", alignItems: "center", paddingVertical: 12, paddingHorizontal: 4 },
+    iconWrap: { width: 72, height: 72 },
+    icon: {
+      width: 72,
+      height: 72,
+      borderRadius: 18,
+      alignItems: "center",
+      justifyContent: "center",
+      ...T.shadows.md,
+    },
+    addIcon: {
+      backgroundColor: T.cardBg,
+      borderWidth: 1.5,
+      borderColor: T.border,
+      borderStyle: "dashed",
+      shadowOpacity: 0,
+      elevation: 0,
+    },
+    emoji: { fontSize: 36 },
+    badge: {
+      position: "absolute",
+      top: -3,
+      right: -3,
+      width: 16,
+      height: 16,
+      borderRadius: 8,
+      backgroundColor: T.green,
+      borderWidth: 2,
+      borderColor: T.bg,
+    },
+    startMark: {
+      position: "absolute",
+      bottom: -3,
+      left: -3,
+      width: 20,
+      height: 20,
+      borderRadius: 10,
+      backgroundColor: T.orange,
+      alignItems: "center",
+      justifyContent: "center",
+      borderWidth: 2,
+      borderColor: T.bg,
+    },
+    tileLabel: { color: T.text, fontSize: 14, fontWeight: "600", marginTop: 8 },
+    tileSub: { color: T.textSecondary, fontSize: 12, marginTop: 1 },
+  }),
+);

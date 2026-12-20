@@ -1,5 +1,5 @@
 // Builds the language runtimes the script sandbox can load (TypeScript,
-// Lua, Python) into src/engine/scripts/langs/runtimes.generated.js, as
+// Lua, Python) into src/bayit/engine/scripts/langs/runtimes.generated.js, as
 // plain text. Everything is bundled, so scripts in these languages run
 // with no network. Run after upgrading any of these devDependencies:
 //   node scripts/build-sandbox-langs.js
@@ -79,6 +79,6 @@ async function bundle(contents, resolveDir) {
   const file =
     `// Made by scripts/build-sandbox-langs.js (${versions}). Do not edit.\n` +
     `export const LANG_RUNTIMES = ${JSON.stringify({ ts, lua, python, jsx, sql })};\n`;
-  fs.writeFileSync(path.join(root, "src/engine/scripts/langs/runtimes.generated.js"), file);
+  fs.writeFileSync(path.join(root, "src/bayit/engine/scripts/langs/runtimes.generated.js"), file);
   console.log(`runtimes: ts ${ts.length}, lua ${lua.length}, python ${python.length}, jsx ${jsx.length}, sql ${sql.length} bytes`);
 })();

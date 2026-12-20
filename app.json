@@ -45,7 +45,10 @@
               ]
             }
           }
-        ]
+        ],
+        "CFBundleDisplayName": "בית",
+        "CFBundleDevelopmentRegion": "he",
+        "CFBundleAllowMixedLocalizations": true
       }
     },
     "android": {
@@ -168,7 +171,12 @@
           "recordAudioAndroid": false,
           "enableBackgroundPlayback": false
         }
-      ]
-    ]
+      ],
+      "./plugins/withAppName.js"
+    ],
+    "locales": {
+      "he": "./locales/he.json",
+      "en": "./locales/en.json"
+    }
   }
 }

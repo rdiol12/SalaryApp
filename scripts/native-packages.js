@@ -9,7 +9,7 @@
  *      Swift / Kotlin in the iOS and Android builds;
  *   2. adds their Expo config plugin (app.plugin.js) to app.json, which
  *      adds what they need (permissions, Info.plist keys);
- *   3. writes src/engine/native/nativePackages.generated.js, so the app can
+ *   3. writes src/bayit/engine/native/nativePackages.generated.js, so the app can
  *      load them (Metro only bundles packages named in the code).
  *
  *   node scripts/native-packages.js            # install and write
@@ -93,7 +93,7 @@ function main() {
     }
   }
   fs.writeFileSync(appJsonPath, `${JSON.stringify(appJson, null, 2)}\n`);
-  fs.writeFileSync(path.join(ROOT, "src/engine/native/nativePackages.generated.js"), generated(versions));
+  fs.writeFileSync(path.join(ROOT, "src/bayit/engine/native/nativePackages.generated.js"), generated(versions));
   console.log(`Wrote nativePackages.generated.js (${names.length} packages).`);
 }
 

@@ -1,8 +1,13 @@
 # Changelog
 
-Every change to SalaryApp, newest first, grouped by what it gave the user.
+Every change to בית (Bayit, formerly SalaryApp), newest first, grouped by what it gave the user.
 Each line links to its pull request. Builds are numbered by hand since PR 81,
 so a change reaches the phone in the first build made after it merged.
+
+## December 20, 2026
+
+### בית (Bayit), the main app
+- The app is now called בית (Bayit in English) and opens on its own home screen: salary is one app on it, next to the apps you built. Long-press a tile to open that app right away at launch. The salary screen has a home button, and closing any app returns home. The code is split to match: `src/bayit` (the main app and its app engine), `src/apps/salary` (the salary app) and `src/shared` ([#103](https://github.com/rdiol12/SalaryApp/pull/103))
 
 ## December 19, 2026
 
@@ -11,9 +16,8 @@ so a change reaches the phone in the first build made after it merged.
 - Swift by name, the rest: async functions, calls that describe themselves (`swift.auto`), up to 16 values, SalaryApp's own functions, and Kotlin functions by name on Android, including suspend functions ([#101](https://github.com/rdiol12/SalaryApp/pull/101))
 - Any Swift function by name, with nothing compiled: apps find a function in an iOS framework and call it, including generics, classes and thrown errors ([#100](https://github.com/rdiol12/SalaryApp/pull/100))
 - Swift-only parts of iOS for apps: real SwiftUI views and Swift Charts (Jetpack Compose on Android), CryptoKit, and Apple Intelligence on the phone ([#96](https://github.com/rdiol12/SalaryApp/pull/96))
-- More for every app: bottom sheets, the phone's date picker, swipe rows, reminders at a time or on repeat, sounds, the code scanner, an app's own files, opening and messaging other apps, salary values of any month, and a separate WebView (process) per app; example "ארגז כלים"
+- More for every app: bottom sheets, the phone's date picker, swipe rows, reminders at a time or on repeat, sounds, the code scanner, an app's own files, opening and messaging other apps, salary values of any month, and a separate WebView (process) per app; example "ארגז כלים" ([#99](https://github.com/rdiol12/SalaryApp/pull/99))
 - Speed test for salary in the sandbox: tap timing and the "מבחן מהירות" app ([#98](https://github.com/rdiol12/SalaryApp/pull/98))
-- Swift-only parts of iOS for apps: real SwiftUI views and Swift Charts (Jetpack Compose on Android), CryptoKit, and Apple Intelligence on the phone ([#96](https://github.com/rdiol12/SalaryApp/pull/96))
 - Direct phone access: callbacks (blocks, delegates, listeners), phone views inside app screens (an Apple map, an Android calendar), any data type, and a crash guard ([#95](https://github.com/rdiol12/SalaryApp/pull/95))
 - Plugin build workflow: pick the plugin from a menu ([#94](https://github.com/rdiol12/SalaryApp/pull/94))
 - Direct phone access with nothing compiled: apps call iPhone (Objective-C) and Android (Java) classes by name, after one permission; example "ישר לטלפון" ([#93](https://github.com/rdiol12/SalaryApp/pull/93))

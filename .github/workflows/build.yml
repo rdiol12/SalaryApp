@@ -230,9 +230,9 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.version.outputs.tag }}
-          name: "SalaryPro ${{ steps.version.outputs.tag }}"
+          name: "בית (Bayit) ${{ steps.version.outputs.tag }}"
           body: |
-            ## SalaryPro Release ${{ steps.version.outputs.tag }}
+            ## בית (Bayit) ${{ steps.version.outputs.tag }}
 
             ### Downloads
             - **Android**: `SalaryApp.apk` - Install directly on your device

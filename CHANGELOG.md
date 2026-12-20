@@ -18,6 +18,7 @@ so a change reaches the phone in the first build made after it merged.
 
 ### Apps feel native
 - Screens inside an app (`<Stack>`) follow the finger on a swipe back from the screen's edge, and each open screen keeps what it held. From an app's first screen the same swipe moves the whole app away, and pulling the handle at the top down drags the app closed. New parts drawn on the phone's side with no round trip: `<DrawPad>` (the line appears under the finger) and `<TouchArea>` with `<Follow>` (a part that sticks to the finger, for games). The example apps now use bottom sheets instead of pop-ups and swipe to delete rows ([#109](https://github.com/rdiol12/SalaryApp/pull/109))
+- Screens no longer slide sideways with the finger: the salary pages stay put (tabs change from the tab bar), and an app's first screen doesn't move on an edge swipe. Only a screen you opened inside an app slides back, and the handle pulls an app down ([#125](https://github.com/rdiol12/SalaryApp/pull/125))
 - Taps in apps are faster: after the first screen, the app's code sends only the parts that really changed, and only those are drawn again (before, the whole screen went back and forth and was redrawn on every tap). In a slowed-down browser the speed test's median went from about 75 ms to about 30 ms. The speed test now also shows where the time goes: the app's code, the way there and back, and drawing ([#124](https://github.com/rdiol12/SalaryApp/pull/124))
 
 ### Code editor

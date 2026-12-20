@@ -19,8 +19,7 @@ import { miniAppTabs } from "./miniApps.js";
 import { TabBarContext } from "./blocks/basic.js";
 import { appBack } from "./blocks/reactApp.js";
 import { darkTheme as T, flip } from "../../shared/theme.js";
-import { t, isRTL } from "../../shared/i18n";
-import { fromEdge, swipedBack } from "./react/AppParts.js";
+import { t } from "../../shared/i18n";
 
 export function useMiniAppEngine({ engine, app, layout, store, onSaveStore, onSetPermission, onSetWidget, onClose, pageId, setPageId }) {
   // Kept current during render (not in an effect), so blocks that run
@@ -135,12 +134,12 @@ export default function MiniAppScreen({ app, layout, miniEngine, pageId, setPage
     return () => sub.remove();
   }, []);
 
-  // The whole app follows the finger: sideways from the screen's edge (when
-  // no screen inside the app took the swipe to go back), and down from the handle.
-  const { width, height } = useWindowDimensions();
+  // The app follows the finger down from the handle, like a sheet. It never
+  // moves sideways: only a screen inside an app slides, on a swipe back.
+  const { height } = useWindowDimensions();
   const drag = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
   const live = useRef({});
-  live.current = { width, height, rtl: isRTL(), onClose };
+  live.current = { height, onClose };
   const native = Platform.OS !== "web";
   const leave = (to) => {
     if (closing.current) return;
@@ -148,26 +147,6 @@ export default function MiniAppScreen({ app, layout, miniEngine, pageId, setPage
     Animated.timing(drag, { toValue: to, duration: 190, easing: Easing.out(Easing.cubic), useNativeDriver: native }).start(() => live.current.onClose());
   };
   const settle = () => Animated.spring(drag, { toValue: { x: 0, y: 0 }, bounciness: 0, speed: 20, useNativeDriver: native }).start();
-  const edgePan = useRef(
-    PanResponder.create({
-      onMoveShouldSetPanResponder: (_e, g) => {
-        const c = live.current;
-        const dx = (c.rtl ? -1 : 1) * g.dx;
-        return fromEdge(g.moveX - g.dx, c.width, c.rtl) && dx > 8 && Math.abs(g.dy) < dx;
-      },
-      onPanResponderMove: (_e, g) => {
-        const c = live.current;
-        drag.setValue({ x: c.rtl ? Math.min(0, g.dx) : Math.max(0, g.dx), y: 0 });
-      },
-      onPanResponderRelease: (_e, g) => {
-        const c = live.current;
-        const s = c.rtl ? -1 : 1;
-        if (swipedBack(s * g.dx, s * g.vx, c.width)) leave({ x: s * c.width, y: 0 });
-        else settle();
-      },
-      onPanResponderTerminate: settle,
-    }),
-  ).current;
   const handlePan = useRef(
     PanResponder.create({
       onMoveShouldSetPanResponder: (_e, g) => g.dy > 6 && Math.abs(g.dx) < g.dy,
@@ -219,7 +198,7 @@ export default function MiniAppScreen({ app, layout, miniEngine, pageId, setPage
       ) : behavior.closeButton === false ? null : (
         <CloseHandle top={insets.top} onClose={close} handlers={handlePan.panHandlers} />
       )}
-      <View style={{ flex: 1 }} {...edgePan.panHandlers}>
+      <View style={{ flex: 1 }}>
         <EngineContext.Provider value={miniEngine}>
           <TabBarContext.Provider value={showTabs}>
             <PageView page={page} />

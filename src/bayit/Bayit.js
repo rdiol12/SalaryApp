@@ -986,7 +986,10 @@ export default function App() {
               alerts={shiftAlerts}
             />
 
+            {/* Off: a page that slides sideways with the finger feels like a
+                web page (ron, 2026-12-20). Screens change from the tab bar. */}
             <PanGestureHandler
+              enabled={false}
               onGestureEvent={handleGestureEvent}
               onHandlerStateChange={handleGestureStateChange}
               activeOffsetX={[-10, 10]}

@@ -11,6 +11,7 @@ export const SANDBOX_SCREENS = [
   { key: "shift", label: "הוספת משמרת ופרטי משמרת" },
   { key: "payslip", label: "תלוש שכר" },
   { key: "settings", label: "הגדרות" },
+  { key: "onboarding", label: "הפעלה ראשונה" },
 ];
 
 /** Whether the user turned on the sandbox version of this screen. */

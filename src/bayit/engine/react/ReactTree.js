@@ -39,6 +39,8 @@ const ENTERING = {
   zoom: () => ZoomIn.duration(220),
   // A new screen comes in from where "forward" is.
   slide: () => (isRTL() ? SlideInLeft : SlideInRight).duration(260),
+  // Going back: from the other side.
+  slideBack: () => (isRTL() ? SlideInRight : SlideInLeft).duration(260),
 };
 
 const NetContext = React.createContext(false);

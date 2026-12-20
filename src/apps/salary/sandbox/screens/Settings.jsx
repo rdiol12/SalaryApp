@@ -578,6 +578,12 @@ function Part({ p, C }) {
             ))}
           </View>
           <Hint text={p.hint} C={C} />
+          {p.button ? (
+            <TouchableOpacity style={{ flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: 6, marginTop: 10, paddingVertical: 6 }} onPress={() => act("settingsNative", { what: p.button.what })} activeOpacity={0.7}>
+              <Icon name={p.button.icon} size={16} color={C.accent} />
+              <Text style={{ color: C.accent, fontSize: 13, fontWeight: "700" }}>{p.button.label}</Text>
+            </TouchableOpacity>
+          ) : null}
         </View>
       );
     case "colors":

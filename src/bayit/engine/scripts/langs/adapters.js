@@ -465,7 +465,7 @@ const JSX = String.raw`
       data.length ? items : renderPart(p.ListEmptyComponent),
       renderPart(p.ListFooterComponent));
   }
-  // An animated box: entering = "fade" | "slide" | "zoom" | "up" | "down", layout = true to animate changes.
+  // An animated box: entering = "fade" | "slide" | "slideBack" | "zoom" | "up" | "down", layout = true to animate changes.
   function AnimatedView(p) { return h("AnimatedView", p); }
   function Icon(p) { return h("Icon", p); }
   // Drawn by the app, so drags and pickers stay smooth:

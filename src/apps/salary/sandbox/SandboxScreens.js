@@ -5,18 +5,23 @@
  * new ones become the default.
  */
 import React, { useMemo, useState } from "react";
-import { Platform } from "react-native";
+import { Platform, Dimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ReactAppBlock } from "../../../bayit/engine/blocks/reactApp.js";
 import { SALARY_SCREENS } from "./screens.generated.js";
 import { listScreenData, calendarScreenData } from "./screenData.js";
 import MonthYearPicker from "../components/MonthYearPicker.js";
 import { CALENDAR_SECTIONS } from "../components/CalendarView.js";
+import { MONTHLY_SECTIONS } from "../components/AdvancedStats.js";
+import { monthlyScreenData } from "./monthlyData.js";
+import { getThemeName } from "../../../shared/theme.js";
+import { getLanguage } from "../../../shared/i18n";
 
 /** The screens that have a sandbox version, in the order they were moved. */
 export const SANDBOX_SCREENS = [
   { key: "list", label: "רשימת משמרות" },
   { key: "calendar", label: "לוח שנה" },
+  { key: "stats", label: "סטטיסטיקות חודשיות" },
 ];
 
 /** Whether the user turned on the sandbox version of this screen. */
@@ -90,4 +95,26 @@ export function SandboxCalendarScreen({ engine, sections, onMonthChange, onDayPr
       />
     </>
   );
+}
+
+/** The monthly summary ("חודשי"), for one job or for all jobs together. */
+export function SandboxMonthlyScreen({ engine, sections }) {
+  const a = engine.app;
+  const bottomPad = useBottomPad();
+  // The pay math runs again only when what it reads changes (or the theme or language).
+  const screen = useMemo(() => monthlyScreenData({
+    monthlyShifts: engine.data.month.shifts,
+    shifts: a.shifts,
+    config: a.config,
+    fullConfig: a.fullConfig,
+    shiftsByJob: a.shiftsByJob,
+    displayDate: a.displayDate || new Date(),
+    calculateEarned: a.calculateEarned,
+    allJobs: a.allJobsView,
+    sections,
+    sectionIds: MONTHLY_SECTIONS.map((s) => s.id),
+    chartWidth: Math.max(Dimensions.get("window").width - 100, 250),
+    bottomPad,
+  }), [engine.data.month.shifts, a.shifts, a.config, a.fullConfig, a.shiftsByJob, a.displayDate, a.allJobsView, sections, bottomPad, getThemeName(), getLanguage()]);
+  return <ReactAppBlock code={SALARY_SCREENS.monthly} height={0} engine={engine} data={{ screen }} builtIn />;
 }

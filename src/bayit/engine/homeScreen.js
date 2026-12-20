@@ -41,6 +41,9 @@ export async function addToHomeScreen(app, iconBase64) {
     return { ok, method };
   }
   if (method === "shortcuts") {
+    // The picture first ("Save Image" puts it in Photos, ready for the
+    // last step in Shortcuts), then the link, then Shortcuts.
+    await shareIconPicture(app, iconBase64).catch(() => false);
     await copyLink(app);
     const ok = await openShortcutsApp();
     return { ok, method };
@@ -144,8 +147,8 @@ export const SHORTCUTS_STEPS = [
 
 /** iPhone: after the button copied the link and opened Shortcuts. */
 export const IPHONE_STEPS = [
-  "הכפתור מעתיק את הקישור ופותח קיצור חדש באפליקציית קיצורים.",
-  "מקישים \"הוספת פעולה\", מחפשים \"פתיחת URL\" ומדביקים את הקישור במקום \"URL\".",
-  "מקישים על השם למעלה ← \"הוספה למסך הבית\". נותנים שם, ובתמונה בוחרים \"בחירת תמונה\" (את תמונת האייקון אפשר לשמור קודם מהכפתור למטה).",
+  "בחלון השיתוף מקישים \"שמירת תמונה\": תמונת האייקון נשמרת בתמונות. אחר כך נפתח קיצור חדש באפליקציית קיצורים, והקישור כבר מועתק.",
+  "מקישים \"הוספת פעולה\", מחפשים \"בית\" ובוחרים \"פתיחת אפליקציה בבית\" ואת האפליקציה. (או: \"פתיחת URL\" ומדביקים את הקישור.)",
+  "מקישים על השם למעלה ← \"הוספה למסך הבית\". נותנים שם, מקישים על הסמל ← \"בחירת תמונה\" ובוחרים את התמונה ששמרתם.",
   "האייקון פותח ישר את האפליקציה בתוך בית, בלי Safari ובלי חלון נוסף.",
 ];

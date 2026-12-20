@@ -115,6 +115,8 @@ describe("home screen profile (iPhone)", () => {
     expect(xml).toContain("<data>QUJD</data>");
     expect(xml).toContain("Tips &amp; &lt;Co&gt;");
     expect(xml).not.toContain("<Co>");
+    // Not a full-screen web app: that showed a second card in the app switcher.
+    expect(xml).toMatch(/<key>FullScreen<\/key>\s*<false\/>/);
   });
   test("UUIDs are stable and well formed", () => {
     expect(uuidFrom("a")).toBe(uuidFrom("a"));

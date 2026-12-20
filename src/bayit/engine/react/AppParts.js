@@ -14,6 +14,7 @@ import { View, Pressable, Platform, Text as RNText, Animated, Easing, useWindowD
 import Svg, { Path } from "react-native-svg";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import { Ionicons } from "@expo/vector-icons";
+import Reanimated, { useAnimatedStyle } from "react-native-reanimated";
 import SwipeSheet from "../../../shared/components/SwipeSheet.js";
 import { darkTheme as T } from "../../../shared/theme.js";
 
@@ -116,6 +117,16 @@ export function AppDatePicker({ value, mode = "date", minimumDate, maximumDate, 
   );
 }
 
+/**
+ * The buttons behind a SwipeRow stay invisible until that side is swiped.
+ * Without this they showed through while the row faded in (the red and
+ * blue flash on the calendar's shift card; same fix as PR 50).
+ */
+function SwipeActions({ progress, children }) {
+  const shown = useAnimatedStyle(() => ({ opacity: progress && progress.value > 0 ? 1 : 0 }));
+  return <Reanimated.View style={[{ flexDirection: "row" }, shown]}>{children}</Reanimated.View>;
+}
+
 export function AppSwipeRow({ actions, leftActions, style, onAction, children }) {
   const ref = useRef(null);
   let Swipeable;
@@ -126,8 +137,8 @@ export function AppSwipeRow({ actions, leftActions, style, onAction, children })
   }
   const side = (list) =>
     Array.isArray(list) && list.length
-      ? () => (
-          <View style={{ flexDirection: "row" }}>
+      ? (progress) => (
+          <SwipeActions progress={progress}>
             {list.slice(0, 4).map((a) => (
               <Pressable
                 key={String(a.key)}
@@ -142,7 +153,7 @@ export function AppSwipeRow({ actions, leftActions, style, onAction, children })
                 {a.label ? <RNText style={{ color: a.textColor || "#fff", fontSize: 12, fontWeight: "600" }}>{String(a.label)}</RNText> : null}
               </Pressable>
             ))}
-          </View>
+          </SwipeActions>
         )
       : undefined;
   return (

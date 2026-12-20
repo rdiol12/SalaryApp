@@ -104,6 +104,7 @@ import {
   miniAppLayout,
   mergeFromFiles,
   createMiniApp,
+  miniAppIdFromUrl,
 } from "./engine/miniApps.js";
 import { themeOverrideOf, fontFamilyFor } from "./engine/miniAppTheme.js";
 import { readMiniAppFiles, writeMiniAppFiles, keepImage, readOutsideFile } from "./engine/miniAppFiles.js";
@@ -183,6 +184,35 @@ export default function App() {
   // salary app, which stays mounted under it so its month, tab and open
   // sheets are kept when the user comes back.
   const [homeOpen, setHomeOpen] = useState(true);
+  // The link that started בית, read before the first screen: an app's home
+  // screen icon opens straight into that app, without showing בית's home
+  // screen first. undefined = not read yet, null = no app link.
+  const [launchLink, setLaunchLink] = useState(undefined);
+  // A user-built app that the launch link is about to open (its files load
+  // a moment later): the home screen stays hidden until it is open.
+  const [launchApp, setLaunchApp] = useState(null);
+  useEffect(() => {
+    let done = false;
+    const finish = (url) => {
+      if (done) return;
+      done = true;
+      const id = miniAppIdFromUrl(url);
+      if (id === SALARY_APP_ID) setHomeOpen(false);
+      else if (id) setLaunchApp(id);
+      setLaunchLink(id || null);
+    };
+    Linking.getInitialURL().then(finish).catch(() => finish(null));
+    // Never wait long for it.
+    const timer = setTimeout(() => finish(null), 800);
+    return () => clearTimeout(timer);
+  }, []);
+  useEffect(() => {
+    if (!launchApp) return;
+    if (openMiniId) return setLaunchApp(null);
+    // The app was not found (or onboarding is still ahead): show home.
+    const timer = setTimeout(() => setLaunchApp(null), 4000);
+    return () => clearTimeout(timer);
+  }, [launchApp, openMiniId]);
   const openSalary = () => {
     setOpenMiniId(null);
     setHomeOpen(false);
@@ -960,7 +990,7 @@ export default function App() {
   };
 
   // Show loading spinner while checking AsyncStorage
-  if (onboardingDone === null || !settingsLoaded) {
+  if (onboardingDone === null || !settingsLoaded || launchLink === undefined) {
     return (
       <View style={{ flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: T.bg }}>
         <ActivityIndicator size="large" color={T.accent} />
@@ -1250,7 +1280,11 @@ export default function App() {
                 }
               }}
             />
-            {homeOpen ? (
+            {homeOpen && launchApp && !openMini ? (
+              // Opening an app from its own icon: a plain screen, not בית's home.
+              <View style={[StyleSheet.absoluteFill, { backgroundColor: T.bg, zIndex: 1400, elevation: 14 }]} />
+            ) : null}
+            {homeOpen && !launchApp ? (
               <Launcher
                 apps={miniApps}
                 startApp={fullConfig.startApp || null}

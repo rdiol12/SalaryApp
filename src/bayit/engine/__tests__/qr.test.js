@@ -39,3 +39,81 @@ describe("QR codes for screens", () => {
     expect(() => decodeLayoutQr("hello")).toThrow();
   });
 });
+
+describe("QR codes for apps", () => {
+  const { encodeAppQr, createAppQrCollector, parseAppQrPart, isAppQr, APP_QR_MAX_PARTS } = require("../qr.js");
+  const { buildMiniAppFile, createMiniApp, parseMiniAppFile } = require("../miniApps.js");
+  const { EXAMPLE_APPS } = require("../examples.generated.js");
+  const { appsFromFiles } = require("../miniApps.js");
+
+  const bigApp = () => {
+    const app = createMiniApp({ name: "בדיקה", now: 1 });
+    // Random-ish code so it doesn't compress to nothing: several parts.
+    let code = "";
+    for (let i = 0; i < 400; i++) code += `export const v${i} = ${(i * 7919) % 104729};\n`;
+    return { ...app, modules: [{ name: "big", lang: "js", code }] };
+  };
+
+  test("an app splits into parts that come back in any order", () => {
+    const file = buildMiniAppFile(bigApp());
+    const codes = encodeAppQr(file, { id: "abc" });
+    expect(codes.length).toBeGreaterThan(1);
+    codes.forEach((c, i) => {
+      expect(isAppQr(c)).toBe(true);
+      expect(parseAppQrPart(c)).toMatchObject({ id: "abc", part: i + 1, count: codes.length });
+      expect(qrMatrix(c).length).toBeGreaterThan(20);
+    });
+    const col = createAppQrCollector();
+    const order = codes.map((_, i) => i).reverse();
+    let r;
+    for (const i of order) {
+      r = col.add(codes[i]);
+      r = col.add(codes[i]); // seen twice
+    }
+    expect(r.done).toBe(true);
+    expect(JSON.parse(r.text)).toEqual(file);
+    expect(parseMiniAppFile(r.text, isKnown).app.modules[0].name).toBe("big");
+  });
+
+  test("progress, wrong codes, and a new app starting over", () => {
+    const a = encodeAppQr(buildMiniAppFile(bigApp()), { id: "aaa" });
+    const b = encodeAppQr(buildMiniAppFile(bigApp()), { id: "bbb" });
+    const col = createAppQrCollector();
+    expect(col.add("hello")).toEqual({ wrong: true });
+    expect(col.add(encodeLayoutQr(buildPageFile(layout, "p1")))).toEqual({ wrong: true });
+    expect(col.add(a[0])).toEqual({ got: 1, count: a.length });
+    expect(col.add(b[1])).toEqual({ got: 1, count: b.length });
+    let r;
+    for (const c of b) r = col.add(c);
+    expect(r.done).toBe(true);
+  });
+
+  test("bad parts are refused", () => {
+    expect(parseAppQrPart("BAYIT-APP:1:abc:0/3:AAAA")).toBeNull();
+    expect(parseAppQrPart("BAYIT-APP:1:abc:4/3:AAAA")).toBeNull();
+    expect(parseAppQrPart(`BAYIT-APP:1:abc:1/${APP_QR_MAX_PARTS + 1}:AAAA`)).toBeNull();
+    expect(parseAppQrPart("BAYIT-APP:1:abc:1/2:not base64!")).toBeNull();
+  });
+
+  test("every example app fits and loads back as an app", () => {
+    for (const ex of EXAMPLE_APPS) {
+      const { apps } = appsFromFiles(ex.files, { name: ex.name, isKnownType: () => true });
+      const codes = encodeAppQr(buildMiniAppFile(apps[0]));
+      expect(codes).not.toBeNull();
+      const col = createAppQrCollector();
+      let r;
+      for (const c of codes) r = col.add(c);
+      expect(r.done).toBe(true);
+      const back = appsFromFiles([{ name: "app.json", text: r.text }], { isKnownType: () => true }).apps[0];
+      expect(back.name).toBe(apps[0].name);
+      expect(back.modules.length).toBe(apps[0].modules.length);
+    }
+  });
+
+  test("too big for codes gives null", () => {
+    const app = createMiniApp({ name: "x", now: 1 });
+    let code = "";
+    for (let i = 0; i < 30000; i++) code += Math.random().toString(36);
+    expect(encodeAppQr(buildMiniAppFile({ ...app, modules: [{ name: "r", lang: "js", code }] }))).toBeNull();
+  });
+});

@@ -275,6 +275,9 @@ export function uuidFrom(text) {
  * the mini app's link. iconBase64 is a PNG, without the data: prefix.
  * The profile is unsigned, so iOS shows it as "Not Verified"; that's normal.
  */
+// FullScreen stays false: a full-screen web clip starts its own web-app
+// window, which then hands the link to בית, so the app switcher showed two
+// cards. A plain web clip with an app link opens בית directly.
 export function buildHomeScreenProfile(app, { iconBase64, scheme = "salarypro" } = {}) {
   const label = clean(app.name, 30) || "SalaryApp";
   const ident = `com.salarypro.app.miniapp.${app.id.replace(/[^a-z0-9]/gi, "")}`;
@@ -291,7 +294,7 @@ export function buildHomeScreenProfile(app, { iconBase64, scheme = "salarypro" }
   <array>
     <dict>
       <key>FullScreen</key>
-      <true/>
+      <false/>
       <key>IsRemovable</key>
       <true/>
       <key>Precomposed</key>

@@ -6,7 +6,7 @@
  * here leads to them.
  */
 import React from "react";
-import { Modal, View, ScrollView, TouchableOpacity, StyleSheet, Image } from "react-native";
+import { Modal, View, ScrollView, TouchableOpacity, StyleSheet, Image, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Text from "../shared/i18n/Text";
 import Ionicons from "../shared/i18n/Ionicons";
@@ -69,6 +69,7 @@ export default function BayitSettings({
   isOnHome, // (appId) => true when its icon was added
   onOpenSalarySettings,
   onManageApps,
+  onOpenIpa,
 }) {
   const insets = useSafeAreaInsets();
   const themeMode = fullConfig.themeMode || "system";
@@ -140,11 +141,21 @@ export default function BayitSettings({
               </View>
               <Ionicons name="chevron-back" size={16} color={T.textSecondary} />
             </TouchableOpacity>
-            <TouchableOpacity style={styles.row} onPress={onManageApps}>
+            <TouchableOpacity style={[styles.row, Platform.OS === "ios" && onOpenIpa && styles.rowBorder]} onPress={onManageApps}>
               <Ionicons name="apps-outline" size={22} color={T.accent} />
               <Text style={[styles.rowLabel, { flex: 1 }]}>{t("האפליקציות שלי")}</Text>
               <Ionicons name="chevron-back" size={16} color={T.textSecondary} />
             </TouchableOpacity>
+            {Platform.OS === "ios" && onOpenIpa ? (
+              <TouchableOpacity style={styles.row} onPress={onOpenIpa}>
+                <Ionicons name="logo-apple" size={22} color={T.accent} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.rowLabel}>{t("אפליקציות iPhone")}</Text>
+                  <Text style={styles.sub}>{t("הרצה ועריכה של קובצי .ipa")}</Text>
+                </View>
+                <Ionicons name="chevron-back" size={16} color={T.textSecondary} />
+              </TouchableOpacity>
+            ) : null}
           </View>
         </ScrollView>
       </View>

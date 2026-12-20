@@ -1,0 +1,9 @@
+{
+  "name": "bayit-ipa",
+  "version": "1.0.0",
+  "description": "Runs iPhone apps (.ipa) inside Bayit: unpack, edit, repack for SwiftIPA, launch",
+  "private": true,
+  "license": "MIT",
+  "author": "SalaryPro",
+  "homepage": "https://github.com/rdiol12/SalaryApp"
+}

@@ -88,7 +88,7 @@ import { EngineContext, PageView } from "./engine/Renderer.js";
 import LayoutEditor from "./engine/LayoutEditor.js";
 import { getCustomFields } from "./engine/customFields.js";
 import { widgetCardOf } from "./engine/widgetCard.js";
-import { t as tr, setLanguage, detectLanguage } from "../shared/i18n";
+import { t as tr, setLanguage, detectLanguage, appName } from "../shared/i18n";
 import { ScriptHostProvider, useScriptHost } from "./engine/scripts/ScriptHost.js";
 import { ScriptTriggers } from "./engine/scripts/triggers.js";
 import { runScriptWith } from "./engine/blocks/script.js";
@@ -121,6 +121,8 @@ import { NotifyIconKeeper } from "./engine/AppIconMaker.js";
 import { deleteAppFiles } from "./engine/deleteApp.js";
 import Launcher, { SALARY_APP_ID } from "./Launcher.js";
 import BayitSettings from "./BayitSettings.js";
+import IpaApps from "./IpaApps.js";
+import { lastLaunchError } from "./engine/ipaApps.js";
 import { SALARY_ICON_BASE64 } from "../apps/salary/salaryIcon.js";
 
 /** Time in the background after which the app lock asks again. */
@@ -797,7 +799,19 @@ export default function App() {
   // Opened from a home screen icon.
   // A file opened with SalaryPro from another app (Files, Mail, a chat):
   // an app file, code, or a whole app in a .zip.
+  // iPhone apps (.ipa): { importUri? } while the screen is open.
+  const [ipaScreen, setIpaScreen] = useState(null);
+  // An .ipa that didn't start after "open": say why, once.
+  useEffect(() => {
+    lastLaunchError()
+      .then((e) => e && Alert.alert(tr("האפליקציה לא נפתחה"), tr("{0} חזר במקום. הסיבה: {1}", appName(), e)))
+      .catch(() => {});
+  }, []);
   const openOutsideFile = async (url) => {
+    if (/\.ipa(\?|$)/i.test(String(url))) {
+      setIpaScreen({ importUri: copyOpenedFile(url) });
+      return;
+    }
     try {
       const picked = await readOutsideFile(copyOpenedFile(url));
       const { apps: added, modules, problems } = importPicked([picked]);
@@ -1306,6 +1320,16 @@ export default function App() {
                 setBayitSettings(false);
                 setTimeout(() => setMiniManager({}), 450);
               }}
+              onOpenIpa={() => {
+                setBayitSettings(false);
+                setTimeout(() => setIpaScreen({}), 450);
+              }}
+            />
+            <IpaApps
+              visible={!!ipaScreen}
+              importUri={ipaScreen?.importUri}
+              onImported={() => setIpaScreen((s) => (s ? { ...s, importUri: null } : s))}
+              onClose={() => setIpaScreen(null)}
             />
             {homeSheet && homeSheetApp ? (
               <HomeScreenSheet

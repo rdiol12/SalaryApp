@@ -116,8 +116,22 @@ function MiniTextInput({ node, send }) {
   const { value, ...rest } = node.props;
   const [text, setText] = useState(value ?? rest.defaultValue ?? "");
   const last = useRef(value);
+  // What was typed but not yet answered: the app's value comes back a moment
+  // after each key, so an older answer must not wipe the keys typed since.
+  const typed = useRef([]);
   useEffect(() => {
-    if (value !== undefined && value !== last.current) setText(String(value));
+    if (value !== undefined && value !== last.current) {
+      const v = String(value);
+      const i = typed.current.indexOf(v);
+      if (i >= 0) {
+        // An answer to typing: keep the text unless nothing newer is on its way.
+        typed.current = typed.current.slice(i + 1);
+      } else {
+        // The app set the value itself.
+        typed.current = [];
+        setText(v);
+      }
+    }
     last.current = value;
   }, [value]);
   const events = eventProps(node, send);
@@ -128,7 +142,12 @@ function MiniTextInput({ node, send }) {
       value={String(text)}
       onChangeText={(v) => {
         setText(v);
+        if (value !== undefined) typed.current = [...typed.current.slice(-20), v];
         events.onChangeText?.(v);
+      }}
+      onBlur={(e) => {
+        typed.current = [];
+        events.onBlur?.(e);
       }}
     />
   );

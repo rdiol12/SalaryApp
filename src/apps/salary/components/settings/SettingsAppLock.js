@@ -7,6 +7,33 @@ import { darkTheme as T, themedStyles } from "../../../../shared/theme.js";
 import { t } from "../../../../shared/i18n";
 
 /**
+ * Ask for Face ID (or the passcode) before the lock is turned on, so it is
+ * never turned on by someone who cannot open it. True when confirmed.
+ * Shared with the settings sheet in the sandbox.
+ */
+export async function confirmAppLock() {
+  try {
+    const hasHardware = await LocalAuthentication.hasHardwareAsync();
+    const enrolled = await LocalAuthentication.isEnrolledAsync();
+    if (!hasHardware || !enrolled) {
+      Alert.alert(
+        t("אין Face ID"),
+        t("כדי לנעול את האפליקציה צריך להגדיר Face ID או קוד גישה בהגדרות הטלפון."),
+      );
+      return false;
+    }
+    const result = await LocalAuthentication.authenticateAsync({
+      promptMessage: t("אישור נעילת האפליקציה"),
+      cancelLabel: t("ביטול"),
+    });
+    return !!result.success;
+  } catch (e) {
+    Alert.alert(t("שגיאה"), t("לא הצלחנו להפעיל את הנעילה."));
+    return false;
+  }
+}
+
+/**
  * Person-level setting: lock the app with Face ID (or the phone passcode)
  * when it opens and after a minute in the background.
  */
@@ -18,26 +45,7 @@ export default function SettingsAppLock({ config, onChange }) {
       onChange("appLock", false);
       return;
     }
-    try {
-      const hasHardware = await LocalAuthentication.hasHardwareAsync();
-      const enrolled = await LocalAuthentication.isEnrolledAsync();
-      if (!hasHardware || !enrolled) {
-        Alert.alert(
-          t("אין Face ID"),
-          t("כדי לנעול את האפליקציה צריך להגדיר Face ID או קוד גישה בהגדרות הטלפון."),
-        );
-        return;
-      }
-      // Confirm once, so the lock is never turned on by someone who cannot
-      // open it.
-      const result = await LocalAuthentication.authenticateAsync({
-        promptMessage: t("אישור נעילת האפליקציה"),
-        cancelLabel: t("ביטול"),
-      });
-      if (result.success) onChange("appLock", true);
-    } catch (e) {
-      Alert.alert(t("שגיאה"), t("לא הצלחנו להפעיל את הנעילה."));
-    }
+    if (await confirmAppLock()) onChange("appLock", true);
   };
 
   return (

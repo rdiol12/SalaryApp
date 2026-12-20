@@ -42,6 +42,7 @@ import {
   calculateShiftEarned,
 } from "../utils/jobs.js";
 import { t } from "../../../shared/i18n";
+import { jobErrorsOf } from "../sandbox/settingsForm.js";
 
 // Titles of the parts the side menu opens on their own.
 const SECTION_TITLES = {
@@ -96,52 +97,7 @@ export default function SettingsModal({
   const errors = useMemo(() => validateConfig(localConfig), [localConfig]);
 
   // Every job must be valid before saving, not only the one on screen.
-  const jobErrors = useMemo(() => {
-    const out = {};
-    jobs.forEach((j) => {
-      if (!j.name || !j.name.trim()) {
-        out[j.id] = t("חסר שם לעבודה");
-        return;
-      }
-      if (!j.isPrimary && j.taxCoordination) {
-        const rate = Number(j.coordinatedTaxRate);
-        if (j.coordinatedTaxRate === "" || !Number.isFinite(rate) || rate < 0 || rate > 50) {
-          out[j.id] = t("שיעור מס בתיאום: 0-50%");
-          return;
-        }
-        if (j.coordinationThreshold !== undefined && String(j.coordinationThreshold).trim() !== "") {
-          const threshold = Number(j.coordinationThreshold);
-          if (!Number.isFinite(threshold) || threshold < 0) {
-            out[j.id] = t("סכום התיאום חייב להיות מספר חיובי");
-            return;
-          }
-          // A monthly gross below ₪1,000 is almost surely typed in thousands
-          // ("24" for 24,000), which taxes nearly all pay at the higher rate.
-          if (threshold > 0 && threshold < 1000) {
-            out[j.id] = t("הזן את הסכום המלא בשקלים, למשל 24000 (לא 24)");
-            return;
-          }
-          const above = Number(j.coordinationAboveRate);
-          if (
-            threshold > 0 &&
-            (String(j.coordinationAboveRate ?? "").trim() === "" ||
-              !Number.isFinite(above) || above < 0 || above > 50)
-          ) {
-            out[j.id] = t("שיעור מס מעל הסכום: 0-50%");
-            return;
-          }
-          const startMonth = Number(j.coordinationStartMonth ?? 1);
-          if (threshold > 0 && !(Number.isInteger(startMonth) && startMonth >= 1 && startMonth <= 12)) {
-            out[j.id] = t("חודש תחילת התיאום: 1-12");
-            return;
-          }
-        }
-      }
-      const errs = validateConfig(normalizeConfig(getJobConfig(localFull, j.id)));
-      if (Object.keys(errs).length > 0) out[j.id] = t("יש שדות לא תקינים בהגדרות של עבודה זו");
-    });
-    return out;
-  }, [localFull]);
+  const jobErrors = useMemo(() => jobErrorsOf(localFull), [localFull]);
 
   const canSave =
     Object.keys(errors).length === 0 && Object.keys(jobErrors).length === 0;

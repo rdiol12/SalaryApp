@@ -20,18 +20,7 @@ import { generateMonthlyReport, shareText } from "../utils/exportUtils.js";
 import { getThemeName } from "../../../shared/theme.js";
 import { getLanguage } from "../../../shared/i18n";
 
-/** The screens that have a sandbox version, in the order they were moved. */
-export const SANDBOX_SCREENS = [
-  { key: "list", label: "רשימת משמרות" },
-  { key: "calendar", label: "לוח שנה" },
-  { key: "stats", label: "סטטיסטיקות חודשיות" },
-  { key: "yearly", label: "סיכום שנתי" },
-  { key: "shift", label: "הוספת משמרת ופרטי משמרת" },
-  { key: "payslip", label: "תלוש שכר" },
-];
-
-/** Whether the user turned on the sandbox version of this screen. */
-export const usesSandboxScreen = (config, key) => config?.sandboxScreens?.[key] === true;
+export { SANDBOX_SCREENS, usesSandboxScreen } from "./sandboxScreenList.js";
 
 const useBottomPad = () => {
   const insets = useSafeAreaInsets();

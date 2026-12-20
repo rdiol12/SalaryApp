@@ -39,9 +39,11 @@ describe("list screen data", () => {
     expect(d.jobTitle).toBe("משמרות במוזיאון");
   });
 
-  test("the bundled screen matches its source file", () => {
-    const src = fs.readFileSync(path.join(__dirname, "..", "screens", "List.jsx"), "utf8");
-    expect(SALARY_SCREENS.list).toBe(src);
+  test("the bundled screens match their source files (node scripts/make-salary-screens.js)", () => {
+    const dir = path.join(__dirname, "..", "screens");
+    const files = fs.readdirSync(dir).filter((f) => f.endsWith(".jsx"));
+    expect(Object.keys(SALARY_SCREENS).sort()).toEqual(files.map((f) => f.replace(/\.jsx$/, "").toLowerCase()).sort());
+    for (const f of files) expect(SALARY_SCREENS[f.replace(/\.jsx$/, "").toLowerCase()]).toBe(fs.readFileSync(path.join(dir, f), "utf8"));
   });
 });
 

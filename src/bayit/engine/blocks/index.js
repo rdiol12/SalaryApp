@@ -20,7 +20,7 @@ import ListView from "../../../apps/salary/components/ListView.js";
 import AdvancedStats, { MONTHLY_SECTIONS } from "../../../apps/salary/components/AdvancedStats.js";
 import YearlyStats, { YEARLY_SECTIONS } from "../../../apps/salary/components/YearlyStats.js";
 import MonthNavigator from "../../../apps/salary/components/MonthNavigator.js";
-import { SandboxListScreen, usesSandboxScreen } from "../../../apps/salary/sandbox/SandboxScreens.js";
+import { SandboxListScreen, SandboxCalendarScreen, usesSandboxScreen } from "../../../apps/salary/sandbox/SandboxScreens.js";
 import { newBlockId } from "./basic.js";
 import "./script.js";
 import "./chart.js";
@@ -120,6 +120,35 @@ registerBlock("text", {
 
 function CalendarBlock({ engine, sections }) {
   const a = engine.app;
+  const onMonthChange = (nextDate) => {
+    a.setDisplayDate(nextDate);
+    const first = new Date(nextDate.getFullYear(), nextDate.getMonth(), 1);
+    a.setSelectedDate(formatDateLocal(first));
+    a.setLastTappedDate(null);
+  };
+  const onDayPress = (dateString) => {
+    a.setSelectedDate(dateString);
+    a.setDisplayDate(parseDateLocal(dateString));
+    if (a.shifts[dateString]) {
+      if (a.lastTappedDate === dateString) {
+        a.openEditModal(dateString, a.shifts[dateString]);
+      } else {
+        a.setLastTappedDate(dateString);
+      }
+    } else {
+      a.openAddModal(dateString);
+    }
+  };
+  if (usesSandboxScreen(a.config, "calendar")) {
+    return (
+      <SandboxCalendarScreen
+        engine={engine}
+        sections={sections}
+        onMonthChange={onMonthChange}
+        onDayPress={onDayPress}
+      />
+    );
+  }
   return (
     <CalendarView
       monthPanRef={a.calendarMonthPanRef}
@@ -130,25 +159,8 @@ function CalendarBlock({ engine, sections }) {
       displayDate={a.displayDate}
       calculateEarned={a.calculateEarned}
       onDeleteShift={a.handleDeleteShift}
-      onMonthChange={(nextDate) => {
-        a.setDisplayDate(nextDate);
-        const first = new Date(nextDate.getFullYear(), nextDate.getMonth(), 1);
-        a.setSelectedDate(formatDateLocal(first));
-        a.setLastTappedDate(null);
-      }}
-      onDayPress={(dateString) => {
-        a.setSelectedDate(dateString);
-        a.setDisplayDate(parseDateLocal(dateString));
-        if (a.shifts[dateString]) {
-          if (a.lastTappedDate === dateString) {
-            a.openEditModal(dateString, a.shifts[dateString]);
-          } else {
-            a.setLastTappedDate(dateString);
-          }
-        } else {
-          a.openAddModal(dateString);
-        }
-      }}
+      onMonthChange={onMonthChange}
+      onDayPress={onDayPress}
     />
   );
 }

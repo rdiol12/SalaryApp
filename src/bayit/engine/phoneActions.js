@@ -43,6 +43,7 @@ export async function runPhoneAction(name, args = {}, { appId } = {}) {
   switch (name) {
     case "haptic": {
       const style = String(args.style || "light");
+      if (style === "selection") return Haptics.selectionAsync();
       if (NOTICE[style]) return Haptics.notificationAsync(Haptics.NotificationFeedbackType[NOTICE[style]]);
       return Haptics.impactAsync(Haptics.ImpactFeedbackStyle[IMPACT[style] || "Light"]);
     }

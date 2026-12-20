@@ -16,15 +16,23 @@ import { Ionicons } from "@expo/vector-icons";
 import SwipeSheet from "../../../shared/components/SwipeSheet.js";
 import { darkTheme as T } from "../../../shared/theme.js";
 
-export function AppBottomSheet({ visible, backgroundColor, handleColor, style, onClose, children }) {
+/**
+ * header: what stays above the scrolling part (from <SheetHeader>); dragging
+ * it moves the sheet. padding: the scrolling part's padding (default 16).
+ */
+export function AppBottomSheet({ visible, backgroundColor, handleColor, style, padding, header, onClose, children }) {
+  const pad = Number.isFinite(Number(padding)) ? Number(padding) : 16;
   return (
     <SwipeSheet visible={!!visible} onClose={onClose || (() => {})} backgroundColor={backgroundColor || T.cardBg}>
       {({ dragHandlers, SheetScrollView }) => (
         <View style={{ flex: 1 }}>
-          <View {...dragHandlers} style={{ alignItems: "center", paddingTop: 10, paddingBottom: 8 }}>
-            <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: handleColor || "#8884" }} />
+          <View {...dragHandlers}>
+            <View style={{ alignItems: "center", paddingTop: 10, paddingBottom: 8 }}>
+              <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: handleColor || "#8884" }} />
+            </View>
+            {header}
           </View>
-          <SheetScrollView contentContainerStyle={[{ padding: 16, paddingBottom: 40 }, style]} keyboardShouldPersistTaps="handled">
+          <SheetScrollView contentContainerStyle={[{ padding: pad, paddingBottom: 40 }, style]} keyboardShouldPersistTaps="handled">
             {children}
           </SheetScrollView>
         </View>

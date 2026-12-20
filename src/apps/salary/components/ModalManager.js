@@ -2,6 +2,8 @@ import SettingsModal from "./SettingsModal.js";
 import ShiftDetailsModal from "./ShiftDetailsModal.js";
 import AddShiftModal from "./AddShiftModal.js";
 import PayslipModal from "./PayslipModal.js";
+import SandboxShiftSheet from "../sandbox/ShiftSheet.js";
+import { usesSandboxScreen } from "../sandbox/SandboxScreens.js";
 import AboutModal from "./AboutModal.js";
 
 export default function ModalManager({
@@ -35,27 +37,56 @@ export default function ModalManager({
 
   return (
     <>
-      <ShiftDetailsModal
-        visible={modals.add}
-        date={selectedDate}
-        existingData={editingData}
-        onSave={onSaveShift}
-        onDuplicate={onDuplicateShift}
-        templates={config.shiftTemplates || []}
-        config={config}
-        onClose={closeAdd}
-      />
+      {usesSandboxScreen(config, "shift") ? (
+        <>
+          <SandboxShiftSheet
+            mode="details"
+            visible={!!modals.add}
+            date={selectedDate}
+            existingData={editingData}
+            onSave={onSaveShift}
+            onDuplicate={onDuplicateShift}
+            templates={config.shiftTemplates || []}
+            presets={config.presets}
+            config={config}
+            onClose={closeAdd}
+          />
+          <SandboxShiftSheet
+            mode="add"
+            visible={!!modals.quickAdd}
+            date={selectedDate}
+            onSave={onSaveShift}
+            templates={config.shiftTemplates || []}
+            presets={config.presets || []}
+            config={config}
+            onClose={closeQuickAdd}
+          />
+        </>
+      ) : (
+        <>
+        <ShiftDetailsModal
+          visible={modals.add}
+          date={selectedDate}
+          existingData={editingData}
+          onSave={onSaveShift}
+          onDuplicate={onDuplicateShift}
+          templates={config.shiftTemplates || []}
+          config={config}
+          onClose={closeAdd}
+        />
 
-      <AddShiftModal
-        visible={modals.quickAdd}
-        date={selectedDate}
-        onSave={onSaveShift}
-        templates={config.shiftTemplates || []}
-        presets={config.presets || []}
-        jobName={config.hasMultipleJobs ? config.jobName : null}
-        config={config}
-        onClose={closeQuickAdd}
-      />
+        <AddShiftModal
+          visible={modals.quickAdd}
+          date={selectedDate}
+          onSave={onSaveShift}
+          templates={config.shiftTemplates || []}
+          presets={config.presets || []}
+          jobName={config.hasMultipleJobs ? config.jobName : null}
+          config={config}
+          onClose={closeQuickAdd}
+        />
+        </>
+      )}
 
       <SettingsModal
         visible={!!modals.settings}

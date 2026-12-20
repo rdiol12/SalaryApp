@@ -555,6 +555,7 @@ export default {
   "מס": "Tax",
   "בחירת שנה": "Pick a year",
   "סיכום שנתי": "Yearly summary",
+  "הוספת משמרת ופרטי משמרת": "Add shift and shift details",
   "אין נתונים לשנת": "No data for",
   "הערכת החזר מס": "Tax refund estimate",
   "נטו לפי חודש": "Net by month",

@@ -283,12 +283,24 @@ export function MiniNode({ node, send, inText = false }) {
           <ModalBody style={props.style}>{renderChildren(node.children, send)}</ModalBody>
         </Modal>
       );
-    case "BottomSheet":
+    case "BottomSheet": {
+      // <SheetHeader> children stay at the top; the rest scrolls.
+      const isHead = (c) => c && typeof c === "object" && c.type === "SheetHeader";
+      const kids = node.children || [];
+      const head = kids.filter(isHead);
       return (
-        <AppBottomSheet {...props} onClose={events.onClose}>
-          <ModalBody style={{ flex: 0 }}>{renderChildren(node.children, send)}</ModalBody>
+        <AppBottomSheet
+          {...props}
+          onClose={events.onClose}
+          header={head.length ? head.map((c, i) => <View key={c.id ?? i} style={c.props?.style}>{renderChildren(c.children, send)}</View>) : null}
+        >
+          <ModalBody style={{ flex: 0 }}>{renderChildren(kids.filter((c) => !isHead(c)), send)}</ModalBody>
         </AppBottomSheet>
       );
+    }
+    case "SheetHeader":
+      // Outside a <BottomSheet> it is a plain view.
+      return <View style={props.style}>{renderChildren(node.children, send)}</View>;
     case "DatePicker":
       return <AppDatePicker {...props} onChange={events.onChange} />;
     case "SwipeRow":

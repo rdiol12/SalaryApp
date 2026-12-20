@@ -1531,4 +1531,13 @@ export default {
   "צריך בדיוק {0} בתים בהקסה (למשל 4f 6b)": "Exactly {0} bytes in hex are needed (e.g. 4f 6b)",
   "קבצים, פרטים ועוד": "Files, details and more",
   "תצוגה רגילה": "Normal view",
+  "הכפתור מעתיק את הקישור ופותח קיצור חדש באפליקציית קיצורים.": "The button copies the link and opens a new shortcut in the Shortcuts app.",
+  "מקישים \"הוספת פעולה\", מחפשים \"פתיחת URL\" ומדביקים את הקישור במקום \"URL\".": "Tap \"Add Action\", search for \"Open URLs\" and paste the link in place of \"URL\".",
+  "מקישים על השם למעלה ← \"הוספה למסך הבית\". נותנים שם, ובתמונה בוחרים \"בחירת תמונה\" (את תמונת האייקון אפשר לשמור קודם מהכפתור למטה).": "Tap the name at the top → \"Add to Home Screen\". Give it a name, and for the picture choose \"Choose Photo\" (you can save the icon picture first with the button below).",
+  "האייקון פותח ישר את האפליקציה בתוך בית, בלי Safari ובלי חלון נוסף.": "The icon opens straight into the app inside Bayit, with no Safari and no extra window.",
+  "הוספה דרך קיצורים": "Add with Shortcuts",
+  "באייפון: אייקון דרך קיצורים": "On iPhone: an icon through Shortcuts",
+  "הקישור הועתק.": "Link copied.",
+  "שמירת תמונת האייקון": "Save the icon picture",
+  "תמונת האייקון": "Icon picture",
 };

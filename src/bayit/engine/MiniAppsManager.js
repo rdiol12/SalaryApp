@@ -54,6 +54,9 @@ import {
   PROFILE_STEPS,
   openSettingsApp,
   SHORTCUTS_STEPS,
+  IPHONE_STEPS,
+  copyLink,
+  shareIconPicture,
 } from "./homeScreen.js";
 import { plainIconBase64 } from "./iconPng.js";
 import IconMaker, { notifyIconKey } from "./AppIconMaker.js";
@@ -165,7 +168,8 @@ export function HomeScreenSheet({ app, visible, onClose, onAdded, fixedIcon, aut
 
   // Starts by itself once the sheet is up (and the emoji picture is drawn).
   useEffect(() => {
-    if (!visible || !autoAdd || method === "needsBuild") return undefined;
+    // iPhone: the steps come first (the button leaves for Shortcuts).
+    if (!visible || !autoAdd || method === "needsBuild" || method === "shortcuts") return undefined;
     const timer = setTimeout(() => add(), 600);
     return () => clearTimeout(timer);
   }, [visible, autoAdd]);
@@ -256,7 +260,7 @@ export function HomeScreenSheet({ app, visible, onClose, onAdded, fixedIcon, aut
             <TouchableOpacity style={[styles.bigBtn, busy && { opacity: 0.6 }]} onPress={add} disabled={busy}>
               <Ionicons name="add-circle" size={20} color="#fff" />
               <Text style={styles.bigBtnText}>
-                {method === "pin" || (method === "profile" && profileSteps() !== PROFILE_STEPS) ? t("הוספה למסך הבית") : method === "profile" ? t("יצירת קובץ האייקון") : t("הורדת קובץ האייקון")}
+                {method === "shortcuts" ? t("הוספה דרך קיצורים") : method === "pin" || (method === "profile" && profileSteps() !== PROFILE_STEPS) ? t("הוספה למסך הבית") : method === "profile" ? t("יצירת קובץ האייקון") : t("הורדת קובץ האייקון")}
               </Text>
             </TouchableOpacity>
           ) : null}
@@ -274,9 +278,27 @@ export function HomeScreenSheet({ app, visible, onClose, onAdded, fixedIcon, aut
               ) : null}
             </View>
           ) : null}
+          {method === "shortcuts" ? (
+            <View style={[styles.card, { padding: 14, gap: 8 }]}>
+              <Text style={styles.cardTitle}>{t("באייפון: אייקון דרך קיצורים")}</Text>
+              {IPHONE_STEPS.map((s, i) => (
+                <Text key={i} style={styles.step}>{`${i + 1}. ${t(s)}`}</Text>
+              ))}
+              <Text style={[styles.step, styles.mono]} selectable>{miniAppLink(app.id)}</Text>
+              {done === "shortcuts" ? <Text style={styles.ok}>{t("הקישור הועתק.")}</Text> : null}
+              <View style={flip({ flexDirection: "row-reverse", gap: 16, flexWrap: "wrap" })}>
+                <TouchableOpacity onPress={() => copyLink(app).then(() => setDone("shortcuts"))}>
+                  <Text style={styles.link}>{t("העתקת הקישור")}</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => iconBase64().then((b64) => shareIconPicture(app, b64)).catch(() => {})}>
+                  <Text style={styles.link}>{t("שמירת תמונת האייקון")}</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ) : null}
           {done === "pin" ? <Text style={styles.ok}>{t("אשרו את ההוספה בחלון של הטלפון. האייקון יופיע במסך הבית.")}</Text> : null}
 
-          {Platform.OS !== "android" || method === "needsBuild" ? (
+          {(Platform.OS !== "android" && method !== "shortcuts") || method === "needsBuild" ? (
             <View style={[styles.card, { padding: 14, gap: 8 }]}>
               <Text style={styles.cardTitle}>{t("דרך נוספת: אפליקציית קיצורים")}</Text>
               {SHORTCUTS_STEPS.map((s, i) => (

@@ -114,6 +114,10 @@ jobs:
           /usr/libexec/PlistBuddy -c "Add :com.apple.developer.usernotifications.communication bool true" "$APP_ENT"
           BIN=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$APP_PATH/Info.plist")
           ldid -S"$APP_ENT" "$APP_PATH/$BIN"
+          # The .ipa check's test library (modules/bayit-ipa/ios/test): an
+          # ad hoc signed file that Bayit signs with the user's certificate.
+          xcrun -sdk iphoneos clang -arch arm64 -dynamiclib -miphoneos-version-min=16.4 \
+            -o "$APP_PATH/BayitIPATest.bin" modules/bayit-ipa/ios/test/IPATest.c
           ls "$APP_PATH/PlugIns"
           # The terminal's command engine (ios_system) must be inside the app.
           ls "$APP_PATH/Frameworks" | grep -E "^(ios_system|files|text|shell|tar|awk)\.framework$"

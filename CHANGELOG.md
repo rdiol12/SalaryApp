@@ -6,6 +6,9 @@ so a change reaches the phone in the first build made after it merged.
 
 ## December 20, 2026
 
+### iPhone apps (.ipa) inside בית
+- בית opens `.ipa` files: pick one in בית's settings → "אפליקציות iPhone", or "Open in בית" from Files. You can browse and edit all its files (Info.plist and other plists as JSON, texts, images; any file can be replaced). Web/JS apps run right away. For native apps, "prepare install" builds a copy of בית with the app's code inside, which you install with SwiftIPA (signed with your own certificate, data kept). After that a tap restarts בית straight into the app, and three fingers held for a second come back. Needs the new build; App Store copies must be decrypted ([#135](https://github.com/rdiol12/SalaryApp/pull/135))
+
 ### Ways around what the phone doesn't let apps inside בית do
 - iPhone home screen icon in one go: בית serves the icon's profile from the phone itself, Safari opens it and hands it to Settings, so there is no saving to Files first. A "פתיחת ההגדרות" link goes straight to the install screen ([#134](https://github.com/rdiol12/SalaryApp/pull/134))
 - The widget list always has one spare "האפליקציה הבאה" entry, so an app made after this build still gets its own widget without waiting for the next one ([#134](https://github.com/rdiol12/SalaryApp/pull/134))
@@ -21,6 +24,7 @@ so a change reaches the phone in the first build made after it merged.
 - בית in the phone's share menu: share text, a link, pictures or files from any app to בית, pick which app gets them, and the app reads them with `api.share.received()` (it asks once with `api.share.accept`) ([#133](https://github.com/rdiol12/SalaryApp/pull/133))
 - Maps: `<Map>` with markers and taps, with no Google key (OpenStreetMap, the same on both phones). Code written for react-native-maps works too. The map pictures need the app's internet permission, asked once ([#133](https://github.com/rdiol12/SalaryApp/pull/133))
 - "בדיקת הטלפון" in בית's settings checks the new build's phone parts in one tap. New example app "מקומות" uses all of the above. Everything here except maps needs the new build ([#133](https://github.com/rdiol12/SalaryApp/pull/133))
+
 ### Share apps by QR code
 - An app can now be shared as QR codes, not only as a file: app settings → קבצים → "שיתוף בקוד QR" shows the app as a few codes that change on screen, and on the other phone האפליקציות שלי → "סריקת קוד QR" collects them with the camera and adds the app. No internet needed. Very big apps (over about 60 KB) still go as a file ([#132](https://github.com/rdiol12/SalaryApp/pull/132))
 

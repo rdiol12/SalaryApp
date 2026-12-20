@@ -28,6 +28,14 @@
               "public.script",
               "com.salarypro.react-source"
             ]
+          },
+          {
+            "CFBundleTypeName": "iPhone app (.ipa)",
+            "CFBundleTypeRole": "Viewer",
+            "LSHandlerRank": "Alternate",
+            "LSItemContentTypes": [
+              "com.apple.itunes.ipa"
+            ]
           }
         ],
         "UTImportedTypeDeclarations": [
@@ -42,6 +50,19 @@
               "public.filename-extension": [
                 "jsx",
                 "tsx"
+              ]
+            }
+          },
+          {
+            "UTTypeIdentifier": "com.apple.itunes.ipa",
+            "UTTypeDescription": "iPhone app",
+            "UTTypeConformsTo": [
+              "public.data",
+              "public.zip-archive"
+            ],
+            "UTTypeTagSpecification": {
+              "public.filename-extension": [
+                "ipa"
               ]
             }
           }

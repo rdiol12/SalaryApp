@@ -173,7 +173,8 @@
         }
       ],
       "./plugins/withAppName.js",
-      "expo-secure-store"
+      "expo-secure-store",
+      "./plugins/withNoNativeRTL.js"
     ],
     "locales": {
       "he": "./locales/he.json",

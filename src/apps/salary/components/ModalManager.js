@@ -3,6 +3,7 @@ import ShiftDetailsModal from "./ShiftDetailsModal.js";
 import AddShiftModal from "./AddShiftModal.js";
 import PayslipModal from "./PayslipModal.js";
 import SandboxShiftSheet from "../sandbox/ShiftSheet.js";
+import SandboxPayslipSheet from "../sandbox/PayslipSheet.js";
 import { usesSandboxScreen } from "../sandbox/SandboxScreens.js";
 import AboutModal from "./AboutModal.js";
 
@@ -107,13 +108,23 @@ export default function ModalManager({
         onClose={closeSettings}
       />
 
-      <PayslipModal
-        visible={modals.payslip}
-        onClose={closePayslip}
-        shifts={monthlyShifts}
-        config={config}
-        displayDate={displayDate}
-      />
+      {usesSandboxScreen(config, "payslip") ? (
+        <SandboxPayslipSheet
+          visible={!!modals.payslip}
+          onClose={closePayslip}
+          shifts={monthlyShifts}
+          config={config}
+          displayDate={displayDate}
+        />
+      ) : (
+        <PayslipModal
+          visible={modals.payslip}
+          onClose={closePayslip}
+          shifts={monthlyShifts}
+          config={config}
+          displayDate={displayDate}
+        />
+      )}
 
       <AboutModal visible={!!modals.about} onClose={closeAbout} />
     </>

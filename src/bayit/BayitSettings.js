@@ -6,7 +6,7 @@
  * here leads to them.
  */
 import React from "react";
-import { Modal, View, ScrollView, TouchableOpacity, StyleSheet, Image, Platform } from "react-native";
+import { Modal, View, ScrollView, TouchableOpacity, StyleSheet, Image, Alert, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Text from "../shared/i18n/Text";
 import Ionicons from "../shared/i18n/Ionicons";
@@ -14,6 +14,18 @@ import { darkTheme as T, themedStyles } from "../shared/theme.js";
 import { t, isRTL, appName } from "../shared/i18n";
 import { SALARY_ICON_URI } from "../apps/salary/salaryIcon.js";
 import { SALARY_APP_ID } from "./Launcher.js";
+import { nativeSelfTest } from "../shared/widgetBridge.js";
+
+/** Checks this build's phone parts (widgets, Siri, share menu, Live Activities…) and shows the result. */
+function runSelfTest() {
+  const rows = nativeSelfTest();
+  if (!rows) {
+    Alert.alert(t("בדיקת הטלפון"), t("הבדיקה צריכה גרסה חדשה של {0}.", appName()));
+    return;
+  }
+  const lines = rows.map((r) => `${r.ok ? "✓" : "✗"} ${r.name}${r.note && !r.ok ? ` (${r.note})` : ""}`);
+  Alert.alert(t("בדיקת הטלפון"), lines.join("\n"));
+}
 
 const THEMES = [
   { key: "system", label: "לפי הטלפון", icon: "phone-portrait-outline" },
@@ -156,6 +168,16 @@ export default function BayitSettings({
                 <Ionicons name="chevron-back" size={16} color={T.textSecondary} />
               </TouchableOpacity>
             ) : null}
+          </View>
+
+          <View style={[styles.card, { marginTop: 16 }]}>
+            <TouchableOpacity style={styles.row} onPress={runSelfTest} testID="bayit-self-test">
+              <Ionicons name="pulse-outline" size={22} color={T.accent} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.rowLabel}>{t("בדיקת הטלפון")}</Text>
+                <Text style={styles.sub}>{t("ווידג׳טים, Siri, תפריט השיתוף, פעילות חיה וגישה ישירה לטלפון")}</Text>
+              </View>
+            </TouchableOpacity>
           </View>
         </ScrollView>
       </View>

@@ -118,3 +118,81 @@ export function addShiftStopListener(fn) {
     return { remove() {} };
   }
 }
+
+// ---- The apps inside בית, in the phone's own places (engine/appSystem.js) ----
+
+const has = (name) => typeof Native?.[name] === "function";
+const safe = (fn, fallback) => {
+  try {
+    return fn();
+  } catch (e) {
+    console.warn("bayit system:", e?.message || e);
+    return fallback;
+  }
+};
+
+/**
+ * Every app (appSystem.appIndex): iPhone search (Spotlight), Siri and
+ * Shortcuts read it; the share menu uses it to pick an app. Also the widget
+ * slots ({ appId: slot }) so each app's widget is its own entry in the
+ * widget list. False on builds without it.
+ */
+export const setAppIndex = (index, slots = {}) =>
+  has("setAppIndex") ? safe(() => !!Native.setAppIndex(JSON.stringify({ apps: index, slots })), false) : false;
+
+/** True when this build can show an app's Live Activity (iOS) / ongoing notification (Android). */
+export const canShowAppActivity = () => has("setAppActivity");
+
+/** Shows or updates an app's Live Activity (appSystem.activityPayload), or ends it with null. */
+export const setAppActivity = (appId, payload) =>
+  has("setAppActivity") ? safe(() => !!Native.setAppActivity(String(appId), payload ? JSON.stringify(payload) : null), false) : false;
+
+/**
+ * A link Siri or Shortcuts asked בית to open (salarypro://app?id=..), or
+ * null. Read once.
+ */
+export const takePendingLink = () => (has("takePendingLink") ? safe(() => Native.takePendingLink() || null, null) : null);
+
+/** Calls fn when Siri / Shortcuts asks to open an app while בית runs. */
+export function addPendingLinkListener(fn) {
+  if (typeof Native?.addListener !== "function" || !has("takePendingLink")) return { remove() {} };
+  return safe(() => Native.addListener("onPendingLink", fn), { remove() {} });
+}
+
+/**
+ * Things shared to בית from the share menu, not yet handed to an app:
+ * [{ id, at, items: [{ kind, text?, url?, file?, name?, mime?, size? }] }].
+ * Files are already copied into בית's own folder. Read once.
+ */
+export function takeSharedItems() {
+  if (!has("takeSharedItems")) return [];
+  const text = safe(() => Native.takeSharedItems(), null);
+  if (!text) return [];
+  try {
+    const list = JSON.parse(text);
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Calls fn when something is shared to בית while it runs (Android). */
+export function addSharedListener(fn) {
+  if (typeof Native?.addListener !== "function" || !has("takeSharedItems")) return { remove() {} };
+  return safe(() => Native.addListener("onShared", fn), { remove() {} });
+}
+
+/** Android: asks the launcher to add the "אפליקציות בית" widget already showing this app. */
+export const canPinAppWidget = () => Platform.OS === "android" && has("pinAppWidget");
+export const pinAppWidget = (appId) => (canPinAppWidget() ? safe(() => !!Native.pinAppWidget(String(appId)), false) : false);
+
+/** What this build's native parts can do, checked on the phone: [{ name, ok, note }]. */
+export function nativeSelfTest() {
+  if (!has("selfTest")) return null;
+  const text = safe(() => Native.selfTest(), null);
+  try {
+    return text ? JSON.parse(text) : null;
+  } catch {
+    return null;
+  }
+}

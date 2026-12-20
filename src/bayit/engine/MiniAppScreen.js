@@ -23,7 +23,7 @@ import { t, isRTL } from "../../shared/i18n";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import { EDGE, backSwipeTarget, swipedBack } from "./react/AppParts.js";
 
-export function useMiniAppEngine({ engine, app, layout, store, onSaveStore, onSetPermission, onSetWidget, onClose, pageId, setPageId }) {
+export function useMiniAppEngine({ engine, app, layout, store, onSaveStore, onSetPermission, onSetWidget, onUpdateApp, onClose, pageId, setPageId }) {
   // Kept current during render (not in an effect), so blocks that run
   // scripts in their own effects already see the saved store.
   const storeRef = useRef(store || {});
@@ -75,6 +75,11 @@ export function useMiniAppEngine({ engine, app, layout, store, onSaveStore, onSe
           get: () => app.widget || null,
           set: (w) => onSetWidget?.(w),
         },
+        // Badge, Siri / Shortcuts actions and share kinds (engine/appSystem.js).
+        badge: app.badge || 0,
+        actions: app.actions || [],
+        receives: app.receives || [],
+        update: (patch) => onUpdateApp?.(patch),
       },
     };
   }, [engine, app, layout, store, pageId]);

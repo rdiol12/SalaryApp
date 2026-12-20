@@ -24,7 +24,7 @@ const APP_GROUP = "group.com.salarypro.app";
 const SOURCES_DIR = path.join("targets", "widget");
 // Shared with the app-side module: the App Group lookup and the running
 // shift's Live Activity type (ActivityKit needs the same type on both sides).
-const SHARED_SWIFT = ["SharedGroup.swift", "ShiftActivityAttributes.swift", "ShiftStopIntent.swift"].map((name) =>
+const SHARED_SWIFT = ["SharedGroup.swift", "ShiftActivityAttributes.swift", "ShiftStopIntent.swift", "AppActivityAttributes.swift"].map((name) =>
   path.join("modules", "salary-widget", "ios", name),
 );
 // The app's own minimum (app.json); the Live Activity needs 16.1.

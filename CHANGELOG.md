@@ -9,6 +9,15 @@ so a change reaches the phone in the first build made after it merged.
 ### iPhone apps (.ipa) inside בית
 - בית opens `.ipa` files: pick one in בית's settings → "אפליקציות iPhone", or "Open in בית" from Files. You can browse and edit all its files (Info.plist and other plists as JSON, texts, images; any file can be replaced). Web/JS apps run right away. For native apps, "prepare install" builds a copy of בית with the app's code inside, which you install with SwiftIPA (signed with your own certificate, data kept). After that a tap restarts בית straight into the app, and three fingers held for a second come back. Needs the new build; App Store copies must be decrypted ([#135](https://github.com/rdiol12/SalaryApp/pull/135))
 
+### Apps inside בית behave like installed apps
+- Search and Siri: every app is in iPhone search (Spotlight) and opens from there, and in Siri and the Shortcuts app ("פתח את מים בבית"). An app can name things it does (`api.actions.set`), and each one becomes a Shortcuts action and a Siri phrase that opens the app with it. The apps you opened last are on the long-press menu of בית's icon (on Android also in the launcher's search) ([#133](https://github.com/rdiol12/SalaryApp/pull/133))
+- Each app's own widget in the phone's widget list (iPhone, from iOS 16.4), next to "אפליקציות בית". Long-press a tile → "Add widget": on Android the launcher adds it already showing that app ([#133](https://github.com/rdiol12/SalaryApp/pull/133))
+- Badges: an app sets a number (`api.badge.set`). It shows in red on its tile and its long-press menu item, and בית's icon shows the sum ([#133](https://github.com/rdiol12/SalaryApp/pull/133))
+- A Live Activity for any app (`api.liveActivity.start`): a title, a value, a progress bar and a timer the phone counts, with one button, on the lock screen and in the Dynamic Island. On Android it is an ongoing notification, shown as a status bar chip on Android 16 ([#133](https://github.com/rdiol12/SalaryApp/pull/133))
+- בית in the phone's share menu: share text, a link, pictures or files from any app to בית, pick which app gets them, and the app reads them with `api.share.received()` (it asks once with `api.share.accept`) ([#133](https://github.com/rdiol12/SalaryApp/pull/133))
+- Maps: `<Map>` with markers and taps, with no Google key (OpenStreetMap, the same on both phones). Code written for react-native-maps works too. The map pictures need the app's internet permission, asked once ([#133](https://github.com/rdiol12/SalaryApp/pull/133))
+- "בדיקת הטלפון" in בית's settings checks the new build's phone parts in one tap. New example app "מקומות" uses all of the above. Everything here except maps needs the new build ([#133](https://github.com/rdiol12/SalaryApp/pull/133))
+
 ### Share apps by QR code
 - An app can now be shared as QR codes, not only as a file: app settings → קבצים → "שיתוף בקוד QR" shows the app as a few codes that change on screen, and on the other phone האפליקציות שלי → "סריקת קוד QR" collects them with the camera and adds the app. No internet needed. Very big apps (over about 60 KB) still go as a file ([#132](https://github.com/rdiol12/SalaryApp/pull/132))
 

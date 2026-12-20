@@ -117,6 +117,43 @@
               "mimeType": "text/*"
             }
           ]
+        },
+        {
+          "action": "SEND",
+          "category": [
+            "DEFAULT"
+          ],
+          "data": [
+            {
+              "mimeType": "text/*"
+            },
+            {
+              "mimeType": "image/*"
+            },
+            {
+              "mimeType": "video/*"
+            },
+            {
+              "mimeType": "application/*"
+            }
+          ]
+        },
+        {
+          "action": "SEND_MULTIPLE",
+          "category": [
+            "DEFAULT"
+          ],
+          "data": [
+            {
+              "mimeType": "image/*"
+            },
+            {
+              "mimeType": "video/*"
+            },
+            {
+              "mimeType": "application/*"
+            }
+          ]
         }
       ]
     },
@@ -161,6 +198,8 @@
       ],
       "./plugins/withSalaryWidget.js",
       "./plugins/withAppNotifications.js",
+      "./plugins/withShareExtension.js",
+      "./plugins/withAppIntents.js",
       [
         "expo-location",
         {

@@ -80,6 +80,53 @@ class SalaryWidgetBridgeModule : Module() {
       }
     }
 
+    /** Every app inside בית (src/bayit/engine/appSystem.js), kept for the widget and the share menu. */
+    Function("setAppIndex") { json: String ->
+      val context = appContext.reactContext?.applicationContext
+      if (context == null) false else {
+        BayitSystem.saveIndex(context, json)
+        true
+      }
+    }
+
+    /** An app's "Live Activity": an ongoing notification (null ends it). */
+    Function("setAppActivity") { appId: String, json: String? ->
+      val context = appContext.reactContext?.applicationContext
+      if (context == null) false else BayitSystem.setActivity(context, appId, json)
+    }
+
+    /** Siri / Shortcuts are iPhone only: nothing waits here. */
+    Function("takePendingLink") { "" }
+
+    /** Things shared to בית from the share menu (JSON), read once. */
+    Function("takeSharedItems") {
+      val context = appContext.reactContext?.applicationContext
+      if (context == null) null else {
+        BayitSystem.takeIntent(context, appContext.currentActivity?.intent)
+        BayitSystem.takeShares(context)
+      }
+    }
+
+    /** Asks the launcher to add the "אפליקציות בית" widget already showing this app. */
+    Function("pinAppWidget") { appId: String ->
+      val context = appContext.reactContext?.applicationContext
+      if (context == null) false else BayitSystem.pinAppWidget(context, appId)
+    }
+
+    /** What this build's native parts can do, checked on the phone (JSON). */
+    Function("selfTest") {
+      val context = appContext.reactContext?.applicationContext
+      if (context == null) "[]" else BayitSystem.selfTest(context)
+    }
+
+    Events("onShared", "onPendingLink")
+
+    // A share while בית is already open arrives as a new intent.
+    OnNewIntent { intent ->
+      val context = appContext.reactContext?.applicationContext
+      if (context != null && BayitSystem.takeIntent(context, intent)) sendEvent("onShared", mapOf<String, Any>())
+    }
+
     /** Android needs no App Group: the widget runs in the app's own process. */
     Function("getAppGroup") {
       WidgetStore.PREFS

@@ -24,6 +24,7 @@ import {
 import Text from "../../../shared/i18n/Text";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
+import AppMap from "./MapPart.js";
 import Svg, { Path, Circle, Rect, Line, Polyline, Polygon, G, Text as SvgTextBase, Ellipse } from "react-native-svg";
 import Animated, { FadeIn, FadeInUp, FadeInDown, SlideInRight, SlideInLeft, ZoomIn, FadeOut, LinearTransition } from "react-native-reanimated";
 import { isRTL, t } from "../../../shared/i18n";
@@ -327,6 +328,22 @@ export const MiniNode = React.memo(function MiniNode({ node, send, inText = fals
       return <View style={props.style}>{renderChildren(node.children, send)}</View>;
     case "DatePicker":
       return <AppDatePicker {...props} onChange={events.onChange} />;
+    case "Map": {
+      // A real map (OpenStreetMap, no Google key): only with the app's internet permission.
+      // Its events carry places, not finger positions.
+      const mapEvent = (name) =>
+        (node.events || []).includes(name) ? (arg) => send({ type: "event", h: `${node.id}:${name}`, args: [toPlain(arg) ?? null] }) : undefined;
+      return (
+        <AppMap
+          {...props}
+          allowNet={allowNet}
+          rtl={dir === "rtl"}
+          onPress={mapEvent("onPress")}
+          onMarkerPress={mapEvent("onMarkerPress")}
+          onRegionChange={mapEvent("onRegionChange")}
+        />
+      );
+    }
     case "SwipeRow":
       return (
         <AppSwipeRow {...props} onAction={events.onAction}>

@@ -14,6 +14,9 @@ import MonthYearPicker from "../components/MonthYearPicker.js";
 import { CALENDAR_SECTIONS } from "../components/CalendarView.js";
 import { MONTHLY_SECTIONS } from "../components/AdvancedStats.js";
 import { monthlyScreenData } from "./monthlyData.js";
+import { yearlyScreenData, yearlyMonthSummary } from "./yearlyData.js";
+import { YEARLY_SECTIONS } from "../components/YearlyStats.js";
+import { generateMonthlyReport, shareText } from "../utils/exportUtils.js";
 import { getThemeName } from "../../../shared/theme.js";
 import { getLanguage } from "../../../shared/i18n";
 
@@ -22,6 +25,7 @@ export const SANDBOX_SCREENS = [
   { key: "list", label: "רשימת משמרות" },
   { key: "calendar", label: "לוח שנה" },
   { key: "stats", label: "סטטיסטיקות חודשיות" },
+  { key: "yearly", label: "סיכום שנתי" },
 ];
 
 /** Whether the user turned on the sandbox version of this screen. */
@@ -117,4 +121,43 @@ export function SandboxMonthlyScreen({ engine, sections }) {
     bottomPad,
   }), [engine.data.month.shifts, a.shifts, a.config, a.fullConfig, a.shiftsByJob, a.displayDate, a.allJobsView, sections, bottomPad, getThemeName(), getLanguage()]);
   return <ReactAppBlock code={SALARY_SCREENS.monthly} height={0} engine={engine} data={{ screen }} builtIn />;
+}
+
+/**
+ * The yearly summary ("שנתי"). The main app keeps the picked year, so the
+ * arrows ask for a new one and the numbers are worked out here again.
+ */
+export function SandboxYearlyScreen({ engine, sections }) {
+  const a = engine.app;
+  const bottomPad = useBottomPad();
+  const [year, setYear] = useState(() => new Date().getFullYear());
+  const screen = useMemo(() => yearlyScreenData({
+    shifts: a.shifts,
+    config: a.config,
+    fullConfig: a.fullConfig,
+    shiftsByJob: a.shiftsByJob,
+    year,
+    calculateEarned: a.calculateEarned,
+    sections,
+    sectionIds: YEARLY_SECTIONS.map((s) => s.id),
+    bottomPad,
+  }), [a.shifts, a.config, a.fullConfig, a.shiftsByJob, a.calculateEarned, year, sections, bottomPad, getThemeName(), getLanguage()]);
+  const onAction = (spec) => {
+    const args = spec.args || {};
+    if (spec.action === "yearlyYear") {
+      const offset = Math.max(-1, Math.min(1, Math.round(Number(args.offset) || 0)));
+      if (offset) setYear((y) => y + offset);
+      return true;
+    }
+    if (spec.action === "yearlyShare") {
+      const month = Math.round(Number(args.month));
+      if (month >= 0 && month < 12) {
+        const summary = yearlyMonthSummary({ shifts: a.shifts, config: a.config, year, month, calculateEarned: a.calculateEarned });
+        if (summary && summary.shiftCount > 0) shareText(generateMonthlyReport(summary)).catch(() => {});
+      }
+      return true;
+    }
+    return false;
+  };
+  return <ReactAppBlock code={SALARY_SCREENS.yearly} height={0} engine={engine} data={{ screen }} builtIn onAction={onAction} />;
 }

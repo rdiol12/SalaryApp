@@ -30,6 +30,7 @@ export function screenColors(theme = T) {
     "bg", "cardBg", "border", "text", "textSecondary", "textMuted", "textPlaceholder",
     "accent", "accentLight", "accentDark", "red", "green", "orange", "purple",
     "cardBgElevated", "tint", "tintStrong", "glassBg", "glassBorder", "inputBg", "redLight", "divider",
+    "greenLight", "yellow",
   ];
   const out = {};
   for (const k of pick) out[k] = theme[k];

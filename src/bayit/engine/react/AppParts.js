@@ -19,15 +19,16 @@ import { darkTheme as T } from "../../../shared/theme.js";
 /**
  * header: what stays above the scrolling part (from <SheetHeader>); dragging
  * it moves the sheet. padding: the scrolling part's padding (default 16).
+ * handleBackground: the color behind the handle (to match a colored header).
  */
-export function AppBottomSheet({ visible, backgroundColor, handleColor, style, padding, header, onClose, children }) {
+export function AppBottomSheet({ visible, backgroundColor, handleColor, handleBackground, style, padding, header, onClose, children }) {
   const pad = Number.isFinite(Number(padding)) ? Number(padding) : 16;
   return (
     <SwipeSheet visible={!!visible} onClose={onClose || (() => {})} backgroundColor={backgroundColor || T.cardBg}>
       {({ dragHandlers, SheetScrollView }) => (
         <View style={{ flex: 1 }}>
           <View {...dragHandlers}>
-            <View style={{ alignItems: "center", paddingTop: 10, paddingBottom: 8 }}>
+            <View style={{ alignItems: "center", paddingTop: 10, paddingBottom: 8, backgroundColor: handleBackground || "transparent" }}>
               <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: handleColor || "#8884" }} />
             </View>
             {header}

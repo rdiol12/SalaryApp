@@ -27,6 +27,7 @@ export const SANDBOX_SCREENS = [
   { key: "stats", label: "סטטיסטיקות חודשיות" },
   { key: "yearly", label: "סיכום שנתי" },
   { key: "shift", label: "הוספת משמרת ופרטי משמרת" },
+  { key: "payslip", label: "תלוש שכר" },
 ];
 
 /** Whether the user turned on the sandbox version of this screen. */

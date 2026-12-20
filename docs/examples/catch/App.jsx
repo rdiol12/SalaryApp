@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { View, Text, Pressable, Modal, Dimensions } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { useStore, api, Icon, AnimatedView } from "salaryapp";
+import { useStore, api, Icon, AnimatedView, TouchArea, Follow } from "salaryapp";
 
 // A game: drag the wallet to catch coins and bills. Tax bills take a life.
 const { width: W, height: H } = Dimensions.get("window");
@@ -22,7 +22,6 @@ const pick = () => {
 export default function App() {
   const [best, setBest] = useStore("best", 0);
   const [state, setState] = useState("ready"); // ready | play | over
-  const [x, setX] = useState(W / 2);
   const [items, setItems] = useState([]);
   const [score, setScore] = useState(0);
   const [lives, setLives] = useState(3);
@@ -67,7 +66,8 @@ export default function App() {
     return () => clearInterval(timer);
   }, [state]);
 
-  const move = (e) => { g.current.x = e.pageX; setX(e.pageX); };
+  // The phone moves the wallet with the finger; the game only needs to know where it is.
+  const move = (p) => { g.current.x = p.x; };
 
   return (
     <LinearGradient colors={["#1B1464", "#3A1C71", "#6A3093"]} style={{ flex: 1 }}>
@@ -81,7 +81,7 @@ export default function App() {
         </View>
       </View>
 
-      <View style={{ flex: 1 }} onTouchStart={move} onTouchMove={move}>
+      <TouchArea style={{ flex: 1 }} startX={W / 2} every={30} onMove={move}>
         {items.map((it) => (
           <View key={it.id} style={{ position: "absolute", left: it.x, top: it.y, transform: [{ rotate: it.spin + "deg" }] }}>
             {it.kind === "coin" ? (
@@ -96,10 +96,10 @@ export default function App() {
             <Text style={{ color: pop.color, fontSize: 24, fontWeight: "900" }}>{pop.text}</Text>
           </AnimatedView>
         ) : null}
-        <View style={{ position: "absolute", top: FIELD - 64, left: x - WALLET / 2, width: WALLET, height: 52, borderRadius: 16, backgroundColor: "#FFB547", alignItems: "center", justifyContent: "center", borderBottomWidth: 6, borderColor: "#C77A1F" }}>
+        <Follow axis="x" offsetX={-WALLET / 2} style={{ top: FIELD - 64, width: WALLET, height: 52, borderRadius: 16, backgroundColor: "#FFB547", alignItems: "center", justifyContent: "center", borderBottomWidth: 6, borderColor: "#C77A1F" }}>
           <Icon name="wallet" size={30} color="#3A1C71" />
-        </View>
-      </View>
+        </Follow>
+      </TouchArea>
 
       <Modal visible={state !== "play"} transparent animationType="fade">
         <View style={{ flex: 1, backgroundColor: "rgba(20,8,50,0.7)", alignItems: "center", justifyContent: "center", padding: 30 }}>

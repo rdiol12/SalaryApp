@@ -296,11 +296,76 @@ export default () => <Stack screens={{ home: Home, item: Item }} options={{ home
     tree = lastTree();
     expect(find(tree, (n) => n.props?.testID === "item").children).toEqual(["item ", "7"]);
     expect(find(tree, (n) => n.type === "Icon").props.name).toBe("chevron-forward");
-    expect(find(tree, (n) => n.type === "AnimatedView").props.entering).toBe("slide");
+    // The first screen stays alive under the new one, which can be swiped back.
+    const roles = () => lastTree()[0].children.map((n) => [n.type, n.props.role, !!n.props.swipe]);
+    expect(lastTree()[0].type).toBe("StackHost");
+    expect(roles()).toEqual([["StackScreen", "under", false], ["StackScreen", "top", true]]);
+    expect(find(tree, (n) => n.props?.testID === "go")).toBeTruthy();
     const back = find(tree, (n) => n.type === "Pressable" && find(n.children, (c) => c.type === "Icon"));
     send({ type: "event", h: `${back.id}:onPress`, args: [] });
     await wait();
     expect(find(lastTree(), (n) => n.props?.testID === "go")).toBeTruthy();
+    expect(roles()).toEqual([["StackScreen", "top", false]]);
+  });
+
+  test("Stack: a screen keeps what it held while another is open, and a swipe goes back", async () => {
+    start(`import { useState } from "react";
+import { Text, Pressable } from "react-native";
+import { Stack, useNav } from "salaryapp";
+function Home() {
+  const nav = useNav();
+  const [n, setN] = useState(0);
+  return <>
+    <Pressable testID="add" onPress={() => setN(n + 1)}><Text testID="n">{n}</Text></Pressable>
+    <Pressable testID="go" onPress={() => nav.push("item")}><Text>go</Text></Pressable>
+  </>;
+}
+function Item() { return <Text testID="item">item</Text>; }
+export default () => <Stack screens={{ home: Home, item: Item }} />;`);
+    await wait();
+    const press = async (id) => {
+      send({ type: "event", h: `${find(lastTree(), (n) => n.props?.testID === id).id}:onPress`, args: [] });
+      await wait();
+    };
+    await press("add");
+    await press("add");
+    await press("go");
+    await press("go");
+    expect(lastTree()[0].children.map((n) => n.props.role)).toEqual(["hidden", "under", "top"]);
+    // The swipe is finished on the phone's side, which then says "back".
+    const top = lastTree()[0].children[2];
+    expect(top.events).toContain("onBack");
+    send({ type: "event", h: `${top.id}:onBack`, args: [] });
+    await wait();
+    send({ type: "event", h: `${lastTree()[0].children[1].id}:onBack`, args: [] });
+    await wait();
+    expect(lastTree()[0].children.length).toBe(1);
+    expect(find(lastTree(), (n) => n.props?.testID === "n").children).toEqual(["2"]);
+  });
+
+  test("DrawPad, TouchArea and Follow reach the phone, and send back plain values", async () => {
+    start(`import { useState } from "react";
+import { Text } from "react-native";
+import { DrawPad, TouchArea, Follow } from "salaryapp";
+export default () => {
+  const [strokes, setStrokes] = useState([]);
+  const [x, setX] = useState(0);
+  return <>
+    <DrawPad strokes={strokes} color="#f00" width={5} onStroke={(s) => setStrokes([...strokes, s])} />
+    <TouchArea startX={10} onMove={(p) => setX(p.x)}><Follow axis="x" offsetX={-4}><Text testID="x">{x}</Text></Follow></TouchArea>
+  </>;
+};`);
+    await wait();
+    const pad = find(lastTree(), (n) => n.type === "DrawPad");
+    expect(pad.props).toMatchObject({ strokes: [], color: "#f00", width: 5 });
+    send({ type: "event", h: `${pad.id}:onStroke`, args: [{ c: "#f00", w: 5, p: [[1, 2], [3, 4]] }] });
+    await wait();
+    expect(find(lastTree(), (n) => n.type === "DrawPad").props.strokes).toEqual([{ c: "#f00", w: 5, p: [[1, 2], [3, 4]] }]);
+    const area = find(lastTree(), (n) => n.type === "TouchArea");
+    expect(find(area.children, (n) => n.type === "Follow").props).toMatchObject({ axis: "x", offsetX: -4 });
+    send({ type: "event", h: `${area.id}:onMove`, args: [{ x: 120, y: 8 }] });
+    await wait();
+    expect(find(lastTree(), (n) => n.props?.testID === "x").children).toEqual(["120"]);
   });
 
   test("FlatList draws every row, with separators and an empty message", async () => {
@@ -655,7 +720,7 @@ const Detail = () => <Text testID="v">detail</Text>;
 export default function App() { return <Stack screens={{ Home, Detail }} header={false} />; }`,
     );
     await wait();
-    const text = () => find(lastTree(), (n) => n.props?.testID === "v").children;
+    const text = () => find([find(lastTree(), (n) => n.props?.role === "top")], (n) => n.props?.testID === "v").children;
     const back = async (id) => {
       send({ type: "navBack", id });
       await wait();

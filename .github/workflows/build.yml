@@ -1,6 +1,6 @@
-name: Build iOS & Android
+name: Build בית (Bayit)
 
-# Runs only when started by hand (Actions > Build iOS & Android > Run
+# Runs only when started by hand (Actions > Build בית (Bayit) > Run
 # workflow), with the build number typed in. Pushes no longer start it.
 on:
   workflow_dispatch:
@@ -119,12 +119,12 @@ jobs:
           mkdir -p dist/Payload
           APP_PATH=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
           cp -R "$APP_PATH" dist/Payload/
-          python3 scripts/pack_ipa.py dist dist/SalaryApp.ipa
+          python3 scripts/pack_ipa.py dist dist/Bayit.ipa
       - name: Upload IPA
         uses: actions/upload-artifact@v7
         with:
-          name: SalaryApp-iOS
-          path: dist/SalaryApp.ipa
+          name: Bayit-iOS
+          path: dist/Bayit.ipa
 
   build-android:
     needs: check-input
@@ -190,13 +190,13 @@ jobs:
         run: |
           mkdir -p dist
           APK_PATH=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
-          cp "$APK_PATH" dist/SalaryApp.apk
+          cp "$APK_PATH" dist/Bayit.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
-          name: SalaryApp-Android
-          path: dist/SalaryApp.apk
+          name: Bayit-Android
+          path: dist/Bayit.apk
 
   release:
     needs: [build-ios, build-android]
@@ -212,13 +212,13 @@ jobs:
       - name: Download iOS artifact
         uses: actions/download-artifact@v8
         with:
-          name: SalaryApp-iOS
+          name: Bayit-iOS
           path: release-assets
 
       - name: Download Android artifact
         uses: actions/download-artifact@v8
         with:
-          name: SalaryApp-Android
+          name: Bayit-Android
           path: release-assets
 
       - name: Get version
@@ -237,12 +237,12 @@ jobs:
             ## בית (Bayit) ${{ steps.version.outputs.tag }}
 
             ### Downloads
-            - **Android**: `SalaryApp.apk` - Install directly on your device
-            - **iOS**: `SalaryApp.ipa` - Install via AltStore, Sideloadly, or similar
+            - **Android**: `Bayit.apk` - Install directly on your device
+            - **iOS**: `Bayit.ipa` - Install via AltStore, Sideloadly, or similar
 
             Built from commit ${{ github.sha }}
           files: |
-            release-assets/SalaryApp.apk
-            release-assets/SalaryApp.ipa
+            release-assets/Bayit.apk
+            release-assets/Bayit.ipa
           draft: false
           prerelease: false

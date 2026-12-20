@@ -1358,4 +1358,6 @@ export default {
   "ניקוי המסך": "Clear the screen",
   "סגירת הטרמינל": "Close the terminal",
   "פקודה": "Command",
+  "מסכים חדשים (ניסיון)": "New screens (preview)",
+  "הגרסה החדשה של המסך רצה כמו האפליקציות שבונים בבית. כיבוי מחזיר את המסך הקודם.": "The new version of the screen runs like the apps you build in Bayit. Turning it off brings back the old screen.",
 };

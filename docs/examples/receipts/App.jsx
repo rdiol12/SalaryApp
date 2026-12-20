@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { View, Text, Pressable, ScrollView, Modal, TextInput, Image } from "react-native";
-import { db, useQuery, api, Icon, AnimatedView, BarChart } from "salaryapp";
+import { View, Text, Pressable, ScrollView, TextInput, Image } from "react-native";
+import { db, useQuery, api, Icon, BottomSheet, AnimatedView, BarChart } from "salaryapp";
 import dayjs from "dayjs";
 import _ from "lodash";
 
@@ -114,35 +114,33 @@ export default function App() {
         <Text style={{ color: "#fff", fontSize: 17, fontWeight: "800" }}>צילום קבלה</Text>
       </Pressable>
 
-      <Modal visible={!!draft} transparent animationType="slide" onRequestClose={() => setDraft(null)}>
-        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.4)", justifyContent: "flex-end" }}>
-          {draft ? (
-            <View style={{ backgroundColor: "#fff", borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 20, paddingBottom: 36, gap: 14 }}>
-              <View style={{ flexDirection: "row", gap: 14, alignItems: "center" }}>
-                {draft.photo ? <Image source={{ uri: draft.photo }} style={{ width: 70, height: 90, borderRadius: 12 }} /> : (
-                  <View style={{ width: 70, height: 90, borderRadius: 12, backgroundColor: C.bg, alignItems: "center", justifyContent: "center" }}><Icon name="receipt-outline" size={28} color={C.soft} /></View>
-                )}
-                <TextInput value={draft.amount} onChangeText={(v) => setDraft({ ...draft, amount: v })} placeholder="₪0" keyboardType="decimal-pad" autoFocus
-                  style={{ flex: 1, fontSize: 40, fontWeight: "900", color: C.ink }} />
-              </View>
-              <View style={{ flexDirection: "row", gap: 8 }}>
-                {Object.entries(KINDS).map(([k, v]) => (
-                  <Pressable key={k} onPress={() => setDraft({ ...draft, kind: k })}
-                    style={{ flex: 1, alignItems: "center", gap: 4, paddingVertical: 10, borderRadius: 14, backgroundColor: draft.kind === k ? v.color : C.bg }}>
-                    <Icon name={v.icon} size={20} color={draft.kind === k ? "#fff" : v.color} />
-                    <Text style={{ fontSize: 12, fontWeight: "700", color: draft.kind === k ? "#fff" : C.ink }}>{v.name}</Text>
-                  </Pressable>
-                ))}
-              </View>
-              <TextInput value={draft.note} onChangeText={(v) => setDraft({ ...draft, note: v })} placeholder="על מה?"
-                style={{ backgroundColor: C.bg, borderRadius: 14, padding: 14, fontSize: 16 }} />
-              <Pressable onPress={save} style={{ backgroundColor: C.ink, borderRadius: 16, paddingVertical: 15, alignItems: "center" }}>
-                <Text style={{ color: "#fff", fontSize: 17, fontWeight: "800" }}>שמירת הקבלה</Text>
-              </Pressable>
+      <BottomSheet visible={!!draft} onClose={() => setDraft(null)} backgroundColor="#fff">
+        {draft ? (
+          <View style={{ gap: 14 }}>
+            <View style={{ flexDirection: "row", gap: 14, alignItems: "center" }}>
+              {draft.photo ? <Image source={{ uri: draft.photo }} style={{ width: 70, height: 90, borderRadius: 12 }} /> : (
+                <View style={{ width: 70, height: 90, borderRadius: 12, backgroundColor: C.bg, alignItems: "center", justifyContent: "center" }}><Icon name="receipt-outline" size={28} color={C.soft} /></View>
+              )}
+              <TextInput value={draft.amount} onChangeText={(v) => setDraft({ ...draft, amount: v })} placeholder="₪0" keyboardType="decimal-pad" autoFocus
+                style={{ flex: 1, fontSize: 40, fontWeight: "900", color: C.ink }} />
             </View>
-          ) : null}
-        </View>
-      </Modal>
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              {Object.entries(KINDS).map(([k, v]) => (
+                <Pressable key={k} onPress={() => setDraft({ ...draft, kind: k })}
+                  style={{ flex: 1, alignItems: "center", gap: 4, paddingVertical: 10, borderRadius: 14, backgroundColor: draft.kind === k ? v.color : C.bg }}>
+                  <Icon name={v.icon} size={20} color={draft.kind === k ? "#fff" : v.color} />
+                  <Text style={{ fontSize: 12, fontWeight: "700", color: draft.kind === k ? "#fff" : C.ink }}>{v.name}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <TextInput value={draft.note} onChangeText={(v) => setDraft({ ...draft, note: v })} placeholder="על מה?"
+              style={{ backgroundColor: C.bg, borderRadius: 14, padding: 14, fontSize: 16 }} />
+            <Pressable onPress={save} style={{ backgroundColor: C.ink, borderRadius: 16, paddingVertical: 15, alignItems: "center" }}>
+              <Text style={{ color: "#fff", fontSize: 17, fontWeight: "800" }}>שמירת הקבלה</Text>
+            </Pressable>
+          </View>
+        ) : null}
+      </BottomSheet>
     </View>
   );
 }

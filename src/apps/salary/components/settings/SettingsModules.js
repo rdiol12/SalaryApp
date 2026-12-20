@@ -4,6 +4,7 @@ import Text from "../../../../shared/i18n/Text";
 import Ionicons from "../../../../shared/i18n/Ionicons";
 import { darkTheme as T, themedStyles, flip } from "../../../../shared/theme.js";
 import { t as tr, isRTL } from "../../../../shared/i18n";
+import { SANDBOX_SCREENS } from "../../sandbox/SandboxScreens.js";
 
 const MODULES = [
   { key: "calendar", label: "לוח שנה", icon: "calendar-outline" },
@@ -200,6 +201,38 @@ export default function SettingsModules({ config, onChange }) {
           })}
         </View>
         <Text style={styles.hint}>{tr("לפחות מודול אחד חייב להישאר פעיל")}</Text>
+      </View>
+
+      {/* Salary screens rebuilt to run like the apps in בית (one at a
+          time); off goes back to the old screen. */}
+      <View style={styles.section}>
+        <Text style={styles.groupTitle}>{tr("מסכים חדשים (ניסיון)")}</Text>
+        <View style={styles.card}>
+          {SANDBOX_SCREENS.map((m, i) => {
+            const on = config.sandboxScreens?.[m.key] === true;
+            return (
+              <View key={m.key}>
+                <View style={styles.moduleRow}>
+                  <Switch
+                    value={on}
+                    onValueChange={(v) => onChange("sandboxScreens", { ...(config.sandboxScreens || {}), [m.key]: v })}
+                    trackColor={{ false: T.border, true: T.green }}
+                    thumbColor="#fff"
+                    accessibilityLabel={tr(m.label)}
+                  />
+                  <View style={styles.moduleInfo}>
+                    <Ionicons name="flask-outline" size={16} color={on ? T.accent : T.textMuted} />
+                    <Text style={[styles.moduleLabel, !on && styles.moduleLabelDisabled]}>{tr(m.label)}</Text>
+                  </View>
+                </View>
+                {i < SANDBOX_SCREENS.length - 1 && <View style={styles.divider} />}
+              </View>
+            );
+          })}
+        </View>
+        <Text style={styles.hint}>
+          {tr("הגרסה החדשה של המסך רצה כמו האפליקציות שבונים בבית. כיבוי מחזיר את המסך הקודם.")}
+        </Text>
       </View>
     </View>
   );

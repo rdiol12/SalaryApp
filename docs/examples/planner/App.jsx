@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { View, Text, Pressable, ScrollView, Modal } from "react-native";
-import { useData, useStore, api, Icon, AnimatedView } from "salaryapp";
+import { View, Text, Pressable, ScrollView } from "react-native";
+import { useData, useStore, api, Icon, BottomSheet, AnimatedView } from "salaryapp";
 import dayjs from "dayjs";
 
 // Plan next month's shifts on a calendar, see what they will pay,
@@ -132,10 +132,9 @@ export default function App() {
         </View>
       </ScrollView>
 
-      <Modal visible={!!day} transparent animationType="slide" onRequestClose={() => setDay(null)}>
-        <Pressable style={{ flex: 1, backgroundColor: "rgba(18,26,46,0.45)" }} onPress={() => setDay(null)} />
+      <BottomSheet visible={!!day} onClose={() => setDay(null)} backgroundColor="#fff">
         {day ? (
-          <View style={{ backgroundColor: "#fff", borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 20, paddingBottom: 36, gap: 12 }}>
+          <View style={{ gap: 12 }}>
             <Text style={{ color: C.ink, fontSize: 22, fontWeight: "900" }}>יום {["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"][day.day()]}, {day.format("D/M")}</Text>
             {worked[day.format("YYYY-MM-DD")] ? (
               <Text style={{ color: C.soft }}>עבדת {worked[day.format("YYYY-MM-DD")].totalHours} שעות ביום הזה</Text>
@@ -169,7 +168,7 @@ export default function App() {
             ) : null}
           </View>
         ) : null}
-      </Modal>
+      </BottomSheet>
     </View>
   );
 }

@@ -17,6 +17,8 @@ import Foundation
 enum SalarySharedGroup {
   static let defaultGroup = "group.com.salarypro.app"
   static let snapshotKey = "widgetSnapshot"
+  /// Every app's widget, one feed (the "אפליקציות בית" widget).
+  static let appWidgetsKey = "appWidgets"
 
   /// The App Group both sides can open, or nil when signing granted none.
   static func resolve() -> String? {

@@ -715,6 +715,20 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
           send: function (app, message) { return request("apps", { op: "send", app: String(app), message: message === undefined ? null : message }); },
           inbox: function (keep) { return request("apps", { op: "inbox", keep: keep === true }); },
         },
+        // The app's home screen widget: what it shows, filled by בית from the
+        // app's store ({{name}} slots), so it stays up to date by itself.
+        // api.widget.set({ items: [{ type: "value", text: "{{count}}" }] }).
+        widget: {
+          set: function (w) { return request("widget", { op: "set", widget: w }); },
+          clear: function () { return request("widget", { op: "clear" }); },
+          get: function () { return request("widget", { op: "get" }); },
+          // The button on the widget that opened the app, or null.
+          action: function () {
+            return request("apps", { op: "launch" }).then(function (l) {
+              return l && l.from && l.from.id === "widget" && l.params ? l.params.action || null : null;
+            });
+          },
+        },
         // Salary values of any month, and the jobs.
         salary: {
           month: function (year, month) { return request("salary", { op: "month", year: year, month: month }); },

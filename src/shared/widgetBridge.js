@@ -22,6 +22,20 @@ export function setWidgetSnapshot(snapshot) {
   }
 }
 
+/**
+ * Every app's widget as one feed (src/bayit/engine/appWidgets.js), for the
+ * "אפליקציות בית" widget. False on builds without it.
+ */
+export function setAppWidgets(feed) {
+  if (typeof Native?.setAppWidgets !== "function") return false;
+  try {
+    return !!Native.setAppWidgets(JSON.stringify(feed));
+  } catch (e) {
+    console.warn("widget: could not save app widgets", e);
+    return false;
+  }
+}
+
 /** The App Group the widget reads from, or null when signing gave none. */
 export function getWidgetAppGroup() {
   if (!Native) return null;

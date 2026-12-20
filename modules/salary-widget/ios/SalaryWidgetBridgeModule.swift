@@ -21,6 +21,20 @@ public class SalaryWidgetBridgeModule: Module {
       return true
     }
 
+    /// Every app's widget, as one feed (src/bayit/engine/appWidgets.js), for
+    /// the "אפליקציות בית" widget. Reloads only that widget.
+    Function("setAppWidgets") { (json: String) -> Bool in
+      guard let defaults = SalarySharedGroup.defaults() else { return false }
+      if defaults.string(forKey: SalarySharedGroup.appWidgetsKey) == json { return true }
+      defaults.set(json, forKey: SalarySharedGroup.appWidgetsKey)
+      #if canImport(WidgetKit)
+      if #available(iOS 14.0, *) {
+        WidgetCenter.shared.reloadTimelines(ofKind: "BayitApps")
+      }
+      #endif
+      return true
+    }
+
     /// Shows, updates or ends the running shift's Live Activity. Pass the
     /// activity as JSON ({ jobName, timerStart, clockStart, targetAt,
     /// alertHours, alertAt }, dates as ISO strings) while a shift is clocked

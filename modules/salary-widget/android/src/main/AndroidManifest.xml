@@ -12,5 +12,27 @@
         android:name="android.appwidget.provider"
         android:resource="@xml/salary_widget_info" />
     </receiver>
+    <!-- "אפליקציות בית": any app's own widget (AppsWidgetProvider). -->
+    <receiver
+      android:name="expo.modules.salarywidget.AppsWidgetProvider"
+      android:exported="true"
+      android:label="@string/apps_widget_label">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/apps_widget_info" />
+    </receiver>
+    <!-- Picks which app a new "אפליקציות בית" widget shows. -->
+    <activity
+      android:name="expo.modules.salarywidget.AppsWidgetConfigureActivity"
+      android:exported="true"
+      android:excludeFromRecents="true"
+      android:theme="@android:style/Theme.DeviceDefault.Light.Dialog">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+      </intent-filter>
+    </activity>
   </application>
 </manifest>

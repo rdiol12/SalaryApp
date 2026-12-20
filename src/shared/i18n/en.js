@@ -1374,4 +1374,6 @@ export default {
   "פקודה": "Command",
   "מסכים חדשים (ניסיון)": "New screens (preview)",
   "הגרסה החדשה של המסך רצה כמו האפליקציות שבונים בבית. כיבוי מחזיר את המסך הקודם.": "The new version of the screen runs like the apps you build in Bayit. Turning it off brings back the old screen.",
+  "לאפליקציה הזו אין ווידג׳ט": "This app has no widget",
+  "הווידג׳ט ריק: צריך לפחות פריט אחד": "The widget is empty: it needs at least one item",
 };

@@ -22,7 +22,7 @@ import { darkTheme as T, flip } from "../../shared/theme.js";
 import { t, isRTL } from "../../shared/i18n";
 import { fromEdge, swipedBack } from "./react/AppParts.js";
 
-export function useMiniAppEngine({ engine, app, layout, store, onSaveStore, onSetPermission, onClose, pageId, setPageId }) {
+export function useMiniAppEngine({ engine, app, layout, store, onSaveStore, onSetPermission, onSetWidget, onClose, pageId, setPageId }) {
   // Kept current during render (not in an effect), so blocks that run
   // scripts in their own effects already see the saved store.
   const storeRef = useRef(store || {});
@@ -69,6 +69,11 @@ export function useMiniAppEngine({ engine, app, layout, store, onSaveStore, onSe
         // What the user allowed this app ({ internet: true|false }).
         permissions: app.permissions || {},
         setPermission: (key, value) => onSetPermission?.(key, value),
+        // Its home screen widget (engine/appWidgets.js): api.widget.*
+        widget: {
+          get: () => app.widget || null,
+          set: (w) => onSetWidget?.(w),
+        },
       },
     };
   }, [engine, app, layout, store, pageId]);

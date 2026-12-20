@@ -279,6 +279,10 @@ async function files(args, ctx) {
 const launches = {}; // appId -> what it was opened with, read once
 const INBOX_KEY = "app_inbox";
 const MAX_INBOX = 50;
+/** Opens an app with values, as api.apps.launch() gives them (a widget button's action). */
+export function setLaunch(appId, launch) {
+  if (appId) launches[appId] = launch;
+}
 export function takeLaunch(appId) {
   const v = launches[appId] ?? null;
   delete launches[appId];
@@ -348,4 +352,24 @@ function salary(args, ctx) {
   throw new Error(t("פעולה לא מוכרת: {0}", op));
 }
 
-export const EXTRA_KINDS = { remind, sound, scanCode, files, apps, salary };
+// ---- the app's home screen widget (engine/appWidgets.js) ----
+function widget(args, ctx) {
+  const op = String(args.op || "get");
+  const w = ctx.widget;
+  if (!w) throw new Error(t("לאפליקציה הזו אין ווידג׳ט"));
+  if (op === "get") return w.get() ?? null;
+  if (op === "clear") {
+    w.set(null);
+    return true;
+  }
+  if (op === "set") {
+    const { cleanWidget } = require("./appWidgets.js");
+    const spec = cleanWidget(args.widget);
+    if (!spec) throw new Error(t("הווידג׳ט ריק: צריך לפחות פריט אחד"));
+    w.set(spec);
+    return spec;
+  }
+  throw new Error(t("פעולה לא מוכרת: {0}", op));
+}
+
+export const EXTRA_KINDS = { remind, sound, scanCode, files, apps, salary, widget };

@@ -136,7 +136,14 @@ const Field = ({ label, children, hint }) => (
 
 // ---------- the home screen sheet ----------
 
-function HomeScreenSheet({ app, visible, onClose, onAdded }) {
+/**
+ * Adds an app's icon to the phone's home screen. Also used by בית's home
+ * screen (long-press on a tile, and the one-time question when an app is
+ * first opened): fixedIcon is an app's own picture (the salary app's),
+ * with no choice of icon; autoAdd starts adding as soon as it opens, so
+ * the phone's own prompt (Android) or share sheet (iPhone) comes up by itself.
+ */
+export function HomeScreenSheet({ app, visible, onClose, onAdded, fixedIcon, autoAdd }) {
   const insets = useSafeAreaInsets();
   const [iconKind, setIconKind] = useState("emoji"); // emoji | original | photo
   const [photo, setPhoto] = useState(null);
@@ -151,6 +158,13 @@ function HomeScreenSheet({ app, visible, onClose, onAdded }) {
       setBusy(false);
     }
   }, [visible]);
+
+  // Starts by itself once the sheet is up (and the emoji picture is drawn).
+  useEffect(() => {
+    if (!visible || !autoAdd || method === "needsBuild") return undefined;
+    const timer = setTimeout(() => add(), 600);
+    return () => clearTimeout(timer);
+  }, [visible, autoAdd]);
 
   const pickPhoto = async () => {
     const r = await ImagePicker.launchImageLibraryAsync({
@@ -167,6 +181,7 @@ function HomeScreenSheet({ app, visible, onClose, onAdded }) {
   };
 
   const iconBase64 = async () => {
+    if (fixedIcon) return fixedIcon;
     if (iconKind === "original") return originalIconBase64();
     if (iconKind === "photo" && photo?.base64) return photo.base64;
     return maker.current ? maker.current.capture() : plainIconBase64(app.color);
@@ -204,7 +219,11 @@ function HomeScreenSheet({ app, visible, onClose, onAdded }) {
         </View>
         <ScrollView contentContainerStyle={styles.body}>
           <View style={[styles.card, { padding: 16, alignItems: "center", gap: 10 }]}>
-            {iconKind === "photo" && photo?.uri ? (
+            {fixedIcon ? (
+              <View style={{ width: 72, height: 72, borderRadius: 17, overflow: "hidden" }}>
+                <ImageView uri={`data:image/png;base64,${fixedIcon}`} />
+              </View>
+            ) : iconKind === "photo" && photo?.uri ? (
               <View style={{ width: 72, height: 72, borderRadius: 17, overflow: "hidden" }}>
                 <ImageView uri={photo.uri} />
               </View>
@@ -217,9 +236,11 @@ function HomeScreenSheet({ app, visible, onClose, onAdded }) {
             )}
             <Text style={{ color: T.text, fontSize: 14 }}>{app.name}</Text>
           </View>
-          <Field label={t("איזה אייקון")}>
-            <Chips items={iconChoices} selected={iconKind} onSelect={(k) => (k === "photo" ? pickPhoto() : setIconKind(k))} />
-          </Field>
+          {fixedIcon ? null : (
+            <Field label={t("איזה אייקון")}>
+              <Chips items={iconChoices} selected={iconKind} onSelect={(k) => (k === "photo" ? pickPhoto() : setIconKind(k))} />
+            </Field>
+          )}
 
           {method === "needsBuild" ? (
             <Text style={styles.warn}>

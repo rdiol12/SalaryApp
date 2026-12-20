@@ -92,7 +92,7 @@ import { ScriptHostProvider, useScriptHost } from "./engine/scripts/ScriptHost.j
 import { ScriptTriggers } from "./engine/scripts/triggers.js";
 import { runScriptWith } from "./engine/blocks/script.js";
 import MiniAppScreen, { useMiniAppEngine } from "./engine/MiniAppScreen.js";
-import MiniAppsManager, { importPicked } from "./engine/MiniAppsManager.js";
+import MiniAppsManager, { importPicked, HomeScreenSheet } from "./engine/MiniAppsManager.js";
 import {
   getMiniApps,
   findMiniApp,
@@ -113,11 +113,13 @@ import useAppWidgets from "./hooks/useAppWidgets.js";
 import { setLaunch } from "./engine/appExtras.js";
 import { isKnownBlockType } from "./engine/registry.js";
 import { runPhoneAction } from "./engine/phoneActions.js";
-import { scheduleAppNotification, notificationsAllowed, mayShowNotification, askNotificationsText } from "./engine/appNotifications.js";
+import { scheduleAppNotification, notificationsAllowed, mayShowNotification, askNotificationsText, saveAppNotificationIcon } from "./engine/appNotifications.js";
 import { setNotificationFilter } from "../shared/notifications.js";
 import { NotifyIconKeeper } from "./engine/AppIconMaker.js";
 import { deleteAppFiles } from "./engine/deleteApp.js";
 import Launcher, { SALARY_APP_ID } from "./Launcher.js";
+import BayitSettings from "./BayitSettings.js";
+import { SALARY_ICON_BASE64 } from "../apps/salary/salaryIcon.js";
 
 /** Time in the background after which the app lock asks again. */
 const LOCK_AFTER_MS = 60 * 1000;
@@ -829,9 +831,59 @@ export default function App() {
     return () => setNotificationFilter(null);
   }, []);
 
+  // ---- Phone home screen icons for the apps ----
+  // The first time an app is opened from בית's home screen, בית asks once
+  // whether to add it to the phone's home screen. Long-press on a tile and
+  // בית's settings add it any time. fullConfig.homeScreenAsked / homeScreenAdded
+  // are { [appId]: true }; a user-built app also keeps app.homeIconAdded.
+  const [homeSheet, setHomeSheet] = useState(null); // { id, auto } while open
+  const [bayitSettings, setBayitSettings] = useState(false);
+  const homeAskedNow = useRef({});
+  const isOnHomeScreen = (id, c = fullConfigRef.current) =>
+    !!c.homeScreenAdded?.[id] || (id !== SALARY_APP_ID && !!findMiniApp(c, id)?.homeIconAdded);
+  const markOnHomeScreen = (id) =>
+    updateFullConfig((c) =>
+      c.homeScreenAdded?.[id] ? null : { ...c, homeScreenAdded: { ...(c.homeScreenAdded || {}), [id]: true } },
+    );
+  const homeAppOf = (id) =>
+    id === SALARY_APP_ID ? { id, name: tr("שכר"), color: "#1E5AA8" } : findMiniApp(fullConfigRef.current, id);
+  const askAddToHomeOnce = (id) => {
+    const c = fullConfigRef.current;
+    if (homeAskedNow.current[id] || c.homeScreenAsked?.[id] || isOnHomeScreen(id, c)) return;
+    const app = homeAppOf(id);
+    if (!app) return;
+    homeAskedNow.current[id] = true;
+    updateFullConfig((x) => ({ ...x, homeScreenAsked: { ...(x.homeScreenAsked || {}), [id]: true } }));
+    const name = app.name || tr("אפליקציה");
+    // After the app has come up, so the question is asked over it.
+    setTimeout(() => {
+      Alert.alert(tr("להוסיף את {0} למסך הבית?", name), tr("אייקון במסך הבית של הטלפון יפתח את {0} ישר.", name), [
+        { text: tr("לא עכשיו"), style: "cancel" },
+        { text: tr("הוספה למסך הבית"), onPress: () => setHomeSheet({ id, auto: true }) },
+      ]);
+    }, 450);
+  };
+  const homeSheetApp = homeSheet ? homeAppOf(homeSheet.id) : null;
+  const onHomeIconAdded = (id, iconB64) => {
+    markOnHomeScreen(id);
+    if (id === SALARY_APP_ID) return;
+    const a = findMiniApp(fullConfigRef.current, id);
+    if (!a) return;
+    // The same picture on its notifications, unless a photo was chosen for them.
+    const usePic = iconB64 && a.notifyPicture !== "photo";
+    if (usePic) saveAppNotificationIcon(id, iconB64).catch(() => {});
+    changeMiniApp(id, (x) => ({ ...x, homeIconAdded: true, ...(usePic ? { notifyPicture: "home" } : {}) }));
+  };
+
   useMiniAppLinks({
     ready: settingsLoaded && miniFilesLoaded && onboardingDone === true,
     onOpen: (id, opts) => {
+      // The salary app's own home screen icon (salarypro://app?id=salary).
+      if (id === SALARY_APP_ID) {
+        if (!opts?.action) markOnHomeScreen(id);
+        openSalary();
+        return;
+      }
       // A button on the app's widget: the app reads it with api.widget.action().
       if (opts?.action) setLaunch(id, { from: { id: "widget", name: "widget" }, params: { action: opts.action } });
       openMiniAppById(id);
@@ -1145,13 +1197,18 @@ export default function App() {
                 startApp={fullConfig.startApp || null}
                 salaryNote={salaryNote()}
                 clockedIn={clock.clockedIn}
-                onOpenSalary={openSalary}
-                onOpenApp={openMiniAppById}
-                onManageApps={() => setMiniManager({})}
-                onOpenSettings={() => {
+                onOpenSalary={() => {
                   openSalary();
-                  setModals((m) => ({ ...m, settings: true }));
+                  askAddToHomeOnce(SALARY_APP_ID);
                 }}
+                onOpenApp={(id) => {
+                  openMiniAppById(id);
+                  askAddToHomeOnce(id);
+                }}
+                onManageApps={() => setMiniManager({})}
+                // בית's own settings; the salary app's settings are inside it.
+                onOpenSettings={() => setBayitSettings(true)}
+                onAddToHome={(id) => setHomeSheet({ id, auto: true })}
                 onSetStartApp={(id) =>
                   updateFullConfig((c) => {
                     const { startApp, ...rest } = c;
@@ -1176,6 +1233,47 @@ export default function App() {
               />
             ) : null}
             <NotifyIconKeeper apps={miniApps} />
+            <BayitSettings
+              visible={bayitSettings}
+              onClose={() => setBayitSettings(false)}
+              fullConfig={fullConfig}
+              apps={miniApps}
+              onChange={(key, value) =>
+                updateFullConfig((c) => {
+                  if (key === "startApp") {
+                    const { startApp, ...rest } = c;
+                    return value ? { ...rest, startApp: value } : rest;
+                  }
+                  return { ...c, [key]: value };
+                })
+              }
+              isOnHome={(id) => isOnHomeScreen(id, fullConfig)}
+              onAddToHome={(id) => {
+                // One sheet at a time: this one closes first.
+                setBayitSettings(false);
+                setTimeout(() => setHomeSheet({ id, auto: true }), 450);
+              }}
+              onOpenSalarySettings={() => {
+                setBayitSettings(false);
+                openSalary();
+                setTimeout(() => setModals((m) => ({ ...m, settings: true })), 450);
+              }}
+              onManageApps={() => {
+                setBayitSettings(false);
+                setTimeout(() => setMiniManager({}), 450);
+              }}
+            />
+            {homeSheet && homeSheetApp ? (
+              <HomeScreenSheet
+                key={homeSheet.id}
+                app={homeSheetApp}
+                visible
+                autoAdd={homeSheet.auto}
+                fixedIcon={homeSheet.id === SALARY_APP_ID ? SALARY_ICON_BASE64 : undefined}
+                onClose={() => setHomeSheet(null)}
+                onAdded={(iconB64) => onHomeIconAdded(homeSheet.id, iconB64)}
+              />
+            ) : null}
             <MiniAppsManager
               visible={!!miniManager}
               initialAppId={miniManager?.appId}

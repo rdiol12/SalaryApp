@@ -6,6 +6,10 @@ so a change reaches the phone in the first build made after it merged.
 
 ## December 20, 2026
 
+### Apps on the phone's home screen, and בית's own settings
+- The first time you open an app from בית (salary included), בית asks once whether to add it to the phone's home screen. Long-press any tile for its menu: "Add to home screen" starts right away (Android shows its own add prompt; on iPhone the icon file opens in the share sheet, then it's installed in Settings), or open that app straight when בית starts. The salary app has its own ₪ icon again, bundled with it, on its tile and its home screen icon, which opens straight into salary.
+- The gear on בית's home screen opens בית's own settings (colors, language, what opens at launch, home screen icons for every app) instead of the salary settings, which stay inside the salary app and are one tap away from there (#PR)
+
 ### A widget for every app
 - Every app inside בית can have its own home screen widget: the app describes it (a title, a big number, lines, side-by-side stats, a list, a progress bar, buttons, plus the lock screen), and בית fills `{{name}}` slots from the app's data, so the widget updates by itself whenever the data changes, even with the app closed. Add the new "אפליקציות בית" widget and pick an app in its settings: every app that has a widget, salary included, is listed there on its own, with no new build per app. A button on the widget opens the app with that action. Apps use `api.widget.set()` or a `widget` field in app.json; new example app "מים". iPhone needs iOS 17, and both phones need the new build ([#115](https://github.com/rdiol12/SalaryApp/pull/115))
 

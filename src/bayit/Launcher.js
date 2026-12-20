@@ -2,19 +2,19 @@
  * The home screen of בית (Bayit), the main app: every app it runs, as
  * tiles. Salary is the first app; the apps the user built follow.
  *
- * Tap a tile to open the app. Long-press a tile to have Bayit open
- * straight into that app at launch (fullConfig.startApp), or to go back to
- * opening on this screen.
+ * Tap a tile to open the app. Long-press a tile for its menu: add it to
+ * the phone's home screen, or have Bayit open straight into it at launch
+ * (fullConfig.startApp), or go back to opening on this screen.
  */
 import React from "react";
-import { View, ScrollView, TouchableOpacity, StyleSheet, Alert } from "react-native";
+import { View, ScrollView, TouchableOpacity, StyleSheet, Alert, Image } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import Text from "../shared/i18n/Text";
 import Ionicons from "../shared/i18n/Ionicons";
 import { darkTheme as T, themedStyles } from "../shared/theme.js";
 import { t, appName } from "../shared/i18n";
+import { SALARY_ICON_URI } from "../apps/salary/salaryIcon.js";
 
 /** The app id of the salary app, for fullConfig.startApp. */
 export const SALARY_APP_ID = "salary";
@@ -73,22 +73,28 @@ export default function Launcher({
   onManageApps,
   onOpenSettings,
   onSetStartApp,
+  onAddToHome,
 }) {
   const insets = useSafeAreaInsets();
 
-  // Long-press: open this app when Bayit starts, or stop doing that.
-  const askStart = (id, name) => {
+  // Long-press: the tile's menu. Add it to the phone's home screen, or
+  // open it (or stop opening it) when Bayit starts.
+  const showMenu = (id, name) => {
+    try {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    } catch (e) {
+      // no haptics (web)
+    }
     const isStart = startApp === id;
     Alert.alert(
       name,
-      isStart
-        ? t("האפליקציה {0} נפתחת עכשיו ישר כש{1} נפתח.", name, appName())
-        : t("לפתוח את {0} ישר כש{1} נפתח?", name, appName()),
+      isStart ? t("האפליקציה {0} נפתחת עכשיו ישר כש{1} נפתח.", name, appName()) : undefined,
       [
-        { text: t("ביטול"), style: "cancel" },
+        { text: t("הוספה למסך הבית"), onPress: () => onAddToHome?.(id) },
         isStart
           ? { text: t("לפתוח במסך הבית"), onPress: () => onSetStartApp(null) }
-          : { text: t("כן, לפתוח ישר"), onPress: () => onSetStartApp(id) },
+          : { text: t("לפתוח ישר כש{0} נפתח", appName()), onPress: () => onSetStartApp(id) },
+        { text: t("ביטול"), style: "cancel" },
       ],
     );
   };
@@ -120,12 +126,13 @@ export default function Launcher({
           badge={clockedIn}
           isStart={startApp === SALARY_APP_ID}
           onPress={onOpenSalary}
-          onLongPress={() => askStart(SALARY_APP_ID, t("שכר"))}
+          onLongPress={() => showMenu(SALARY_APP_ID, t("שכר"))}
           testID="bayit-tile-salary"
         >
-          <LinearGradient colors={T.gradients.accent} style={styles.icon}>
-            <Ionicons name="wallet" size={30} color="#fff" />
-          </LinearGradient>
+          {/* The salary app's own icon (bundled with it, src/apps/salary/assets). */}
+          <View style={[styles.icon, styles.imageIcon]}>
+            <Image source={{ uri: SALARY_ICON_URI }} style={styles.iconImage} accessibilityIgnoresInvertColors />
+          </View>
         </Tile>
 
         {apps.map((app) => (
@@ -134,7 +141,7 @@ export default function Launcher({
             label={app.name || t("אפליקציה")}
             isStart={startApp === app.id}
             onPress={() => onOpenApp(app.id)}
-            onLongPress={() => askStart(app.id, app.name || t("אפליקציה"))}
+            onLongPress={() => showMenu(app.id, app.name || t("אפליקציה"))}
           >
             <View style={[styles.icon, { backgroundColor: app.color || T.accent }]}>
               <Text style={styles.emoji}>{app.emoji || "📱"}</Text>
@@ -192,6 +199,8 @@ const styles = themedStyles(() =>
       justifyContent: "center",
       ...T.shadows.md,
     },
+    imageIcon: { backgroundColor: "#0B1E3F" },
+    iconImage: { width: 72, height: 72, borderRadius: 18 },
     addIcon: {
       backgroundColor: T.cardBg,
       borderWidth: 1.5,

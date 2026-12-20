@@ -3,10 +3,12 @@
  *
  * Android: the app asks the launcher to pin an icon (one tap to accept).
  *   Needs a build that has pinShortcut (modules/salary-widget).
- * iPhone: apps can't add icons themselves, so the app makes a small
- *   settings profile (.mobileconfig) with one home screen icon that opens
- *   the mini app's link. The user saves it to Files, opens it, and installs
- *   it in Settings. The Shortcuts app is the other way (see the guide).
+ * iPhone: apps can't add icons themselves. The icon is a shortcut in the
+ *   Shortcuts app ("Open URL" with the app's link, added to the home
+ *   screen): it opens בית straight into the app. A web clip profile
+ *   (.mobileconfig) went through Safari ("Open in בית?") or a web-app
+ *   window, which showed as a second card in the app switcher, so the
+ *   iPhone no longer uses it.
  * Web: downloads the profile file.
  */
 import { Platform, Linking, Share } from "react-native";
@@ -19,7 +21,7 @@ import { t } from "../../shared/i18n";
 
 export const homeScreenMethod = () => {
   if (Platform.OS === "android") return canPinShortcut() ? "pin" : "needsBuild";
-  if (Platform.OS === "ios") return "profile";
+  if (Platform.OS === "ios") return "shortcuts";
   return "download";
 };
 
@@ -27,7 +29,8 @@ export const originalIconBase64 = () => APP_ICON_BASE64;
 
 /**
  * Adds the icon. Resolves with { ok, method } — method "pin" (Android
- * prompt shown), "profile" (share sheet with the profile file opened),
+ * prompt shown), "shortcuts" (iPhone: link copied, Shortcuts opened),
+ * "profile" (share sheet with the profile file opened),
  * "download" (web) or "needsBuild" (Android build without the feature).
  */
 export async function addToHomeScreen(app, iconBase64) {
@@ -35,6 +38,11 @@ export async function addToHomeScreen(app, iconBase64) {
   if (method === "needsBuild") return { ok: false, method };
   if (method === "pin") {
     const ok = pinShortcut({ id: app.id, label: app.name, url: miniAppLink(app.id), iconBase64 });
+    return { ok, method };
+  }
+  if (method === "shortcuts") {
+    await copyLink(app);
+    const ok = await openShortcutsApp();
     return { ok, method };
   }
   const profile = buildHomeScreenProfile(app, { iconBase64 });
@@ -74,7 +82,38 @@ export async function shareLinkForShortcuts(app) {
   return link;
 }
 
-export const openShortcutsApp = () => Linking.openURL("shortcuts://create-shortcut").catch(() => Linking.openURL("shortcuts://").catch(() => {}));
+/** Opens a new shortcut in the Shortcuts app; true when it opened. */
+export const openShortcutsApp = () =>
+  Linking.openURL("shortcuts://create-shortcut").then(
+    () => true,
+    () => Linking.openURL("shortcuts://").then(() => true, () => false),
+  );
+
+/** Copies the app's link, ready to paste into "Open URL". */
+export async function copyLink(app) {
+  const link = miniAppLink(app.id);
+  try {
+    const Clipboard = require("expo-clipboard");
+    await Clipboard.setStringAsync(link);
+  } catch {
+    await shareLinkForShortcuts(app);
+  }
+  return link;
+}
+
+/**
+ * Shares the icon picture, so it can be saved to Photos ("Save Image") and
+ * picked as the shortcut's picture on the home screen.
+ */
+export async function shareIconPicture(app, iconBase64) {
+  if (!iconBase64) return false;
+  const name = `${String(app.name || "app").replace(/[\\/:*?"<>|\s]/g, "-") || "app"}.png`;
+  const path = `${FileSystem.cacheDirectory}${name}`;
+  await FileSystem.writeAsStringAsync(path, String(iconBase64), { encoding: FileSystem.EncodingType.Base64 });
+  if (!(await Sharing.isAvailableAsync())) return false;
+  await Sharing.shareAsync(path, { mimeType: "image/png", UTI: "public.png", dialogTitle: t("תמונת האייקון") });
+  return true;
+}
 
 /** Steps shown on iPhone, for the profile and for Shortcuts. */
 export const PROFILE_STEPS = [
@@ -101,4 +140,12 @@ export const SHORTCUTS_STEPS = [
   "מעתיקים את הקישור (חלון השיתוף ← העתקה).",
   "באפליקציית קיצורים: קיצור חדש ← הוספת פעולה ← \"פתיחת URL\" ← מדביקים את הקישור.",
   "מקישים על שם הקיצור ← \"הוספה למסך הבית\", בוחרים שם ותמונה.",
+];
+
+/** iPhone: after the button copied the link and opened Shortcuts. */
+export const IPHONE_STEPS = [
+  "הכפתור מעתיק את הקישור ופותח קיצור חדש באפליקציית קיצורים.",
+  "מקישים \"הוספת פעולה\", מחפשים \"פתיחת URL\" ומדביקים את הקישור במקום \"URL\".",
+  "מקישים על השם למעלה ← \"הוספה למסך הבית\". נותנים שם, ובתמונה בוחרים \"בחירת תמונה\" (את תמונת האייקון אפשר לשמור קודם מהכפתור למטה).",
+  "האייקון פותח ישר את האפליקציה בתוך בית, בלי Safari ובלי חלון נוסף.",
 ];

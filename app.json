@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "SalaryPro",
+    "name": "Bayit",
     "slug": "salary-tracker-pro",
     "scheme": "salarypro",
     "version": "1.0.0",
@@ -17,7 +17,7 @@
         "LSSupportsOpeningDocumentsInPlace": true,
         "CFBundleDocumentTypes": [
           {
-            "CFBundleTypeName": "SalaryApp mini app files",
+            "CFBundleTypeName": "Bayit app files",
             "CFBundleTypeRole": "Viewer",
             "LSHandlerRank": "Alternate",
             "LSItemContentTypes": [
@@ -55,7 +55,7 @@
       "package": "com.salarypro.app",
       "versionCode": 1,
       "adaptiveIcon": {
-        "foregroundImage": "./assets/icon.png",
+        "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#3E8ED0"
       },
       "permissions": [

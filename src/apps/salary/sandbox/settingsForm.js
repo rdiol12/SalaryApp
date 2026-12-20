@@ -739,6 +739,8 @@ export function settingsScreenData({
       key: "sandboxScreens",
       title: t("מסכים חדשים (ניסיון)"),
       hint: t("הגרסה החדשה של המסך רצה כמו האפליקציות שבונים בבית. כיבוי מחזיר את המסך הקודם."),
+      // The first launch runs once, so its new version can be looked at here.
+      button: { label: t("הצגת ההפעלה הראשונה"), icon: "eye-outline", what: "previewOnboarding" },
       options: SANDBOX_SCREENS.map((m) => ({
         key: m.key,
         label: t(m.label),

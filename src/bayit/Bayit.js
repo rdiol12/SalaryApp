@@ -71,6 +71,7 @@ import useNotificationPermissionAtLaunch from "./hooks/useNotificationPermission
 import useWidgetSync from "../apps/salary/hooks/useWidgetSync.js";
 import useWidgetLinks from "../apps/salary/hooks/useWidgetLinks.js";
 import OnboardingScreen from "../apps/salary/screens/OnboardingScreen.js";
+import SandboxOnboardingScreen from "../apps/salary/sandbox/OnboardingScreen.js";
 import AuthScreen from "./AuthScreen.js";
 import JobSwitcher from "../apps/salary/components/JobSwitcher.js";
 import { MAIN_JOB_ID, getJobs } from "../apps/salary/utils/jobs.js";
@@ -855,19 +856,27 @@ export default function App() {
     );
   }
 
-  // Show onboarding on first launch
+  // Show onboarding on first launch. The sandbox version once its switch is
+  // on (only a later phase or a test can turn it on before the first launch;
+  // Settings can show it as a preview).
   if (onboardingDone === false) {
+    const Onboarding = fullConfig.sandboxScreens?.onboarding === true ? SandboxOnboardingScreen : OnboardingScreen;
     return (
       <SafeAreaProvider key={themeName + language}>
         <StatusBar style={T.statusBar} />
-        <OnboardingScreen
-          language={language}
-          onLanguageChange={(lang) => saveFullConfig({ ...fullConfig, language: lang })}
-          onComplete={handleOnboardingComplete}
-          onRestore={(data) => {
-            // preview only — actual restore happens in handleOnboardingComplete
-          }}
-        />
+        {/* The sandbox version runs in the same script host as the app. */}
+        <GestureHandlerRootView style={styles.root}>
+          <ScriptHostProvider>
+            <Onboarding
+              language={language}
+              onLanguageChange={(lang) => saveFullConfig({ ...fullConfig, language: lang })}
+              onComplete={handleOnboardingComplete}
+              onRestore={(data) => {
+                // preview only — actual restore happens in handleOnboardingComplete
+              }}
+            />
+          </ScriptHostProvider>
+        </GestureHandlerRootView>
       </SafeAreaProvider>
     );
   }

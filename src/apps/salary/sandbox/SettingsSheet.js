@@ -37,13 +37,14 @@ export default function SandboxSettingsSheet({
   initialSection,
   onThemeChange,
   onLanguageChange,
+  onPreviewOnboarding,
 }) {
   const [draft, setDraft] = useState(() => newSettingsDraft(fullConfig));
   const [openKey, setOpenKey] = useState(0);
   const [notifyStatus, setNotifyStatus] = useState(null);
   const [lastBackupAt, setLastBackupAt] = useState(null);
   const live = useRef({});
-  live.current = { draft, fullConfig, displayDate, onSave, onClose, onThemeChange, onLanguageChange, backupPayload, onRestore };
+  live.current = { draft, fullConfig, displayDate, onSave, onClose, onThemeChange, onLanguageChange, backupPayload, onRestore, onPreviewOnboarding };
 
   const loadLastBackup = () =>
     AsyncStorage.getItem(LAST_BACKUP_KEY)
@@ -114,6 +115,9 @@ export default function SandboxSettingsSheet({
         return;
       case "restore":
         pickAndRestoreBackup(L.onRestore);
+        return;
+      case "previewOnboarding":
+        L.onPreviewOnboarding?.();
         return;
       default:
     }

@@ -5,6 +5,11 @@ import PayslipModal from "./PayslipModal.js";
 import SandboxShiftSheet from "../sandbox/ShiftSheet.js";
 import SandboxPayslipSheet from "../sandbox/PayslipSheet.js";
 import SandboxSettingsSheet from "../sandbox/SettingsSheet.js";
+import SandboxOnboardingScreen from "../sandbox/OnboardingScreen.js";
+import SwipeSheet from "../../../shared/components/SwipeSheet.js";
+import { View } from "react-native";
+import { darkTheme as T } from "../../../shared/theme.js";
+import { getLanguage } from "../../../shared/i18n";
 import { usesSandboxScreen } from "../sandbox/SandboxScreens.js";
 import AboutModal from "./AboutModal.js";
 
@@ -36,6 +41,7 @@ export default function ModalManager({
     setModals((prev) => ({ ...prev, quickAdd: false }));
   const closePayslip = () => setModals((prev) => ({ ...prev, payslip: false }));
   const closeAbout = () => setModals((prev) => ({ ...prev, about: false }));
+  const closeOnboardingPreview = () => setModals((prev) => ({ ...prev, onboardingPreview: false }));
 
   return (
     <>
@@ -109,6 +115,7 @@ export default function ModalManager({
             }}
             onSave={onSaveConfig}
             onThemeChange={onThemeChange}
+            onPreviewOnboarding={() => setModals((prev) => ({ ...prev, settings: false, onboardingPreview: true }))}
             onClose={closeSettings}
           />
         );
@@ -133,6 +140,21 @@ export default function ModalManager({
       )}
 
       <AboutModal visible={!!modals.about} onClose={closeAbout} />
+
+      {/* The sandbox first launch, opened from Settings to look at: nothing
+          is saved, and the last button closes it. */}
+      <SwipeSheet visible={!!modals.onboardingPreview} onClose={closeOnboardingPreview} backgroundColor={T.cardBg}>
+        {({ dragHandlers }) => (
+          <View style={{ flex: 1 }}>
+            <View {...dragHandlers} style={{ alignItems: "center", paddingTop: 10, paddingBottom: 8 }}>
+              <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: T.textMuted }} />
+            </View>
+            {modals.onboardingPreview ? (
+              <SandboxOnboardingScreen preview language={getLanguage()} onClose={closeOnboardingPreview} />
+            ) : null}
+          </View>
+        )}
+      </SwipeSheet>
     </>
   );
 }

@@ -33,7 +33,7 @@ const VIEWS = [
   { key: "yearly", label: "שנתי", icon: "trophy-outline" },
 ];
 
-export default function SettingsModules({ config, onChange }) {
+export default function SettingsModules({ config, onChange, onPreviewOnboarding }) {
   const enabledModules = config.enabledModules || {};
   const defaultView = config.defaultView || "calendar";
   const themeMode = config.themeMode || "system";
@@ -233,6 +233,13 @@ export default function SettingsModules({ config, onChange }) {
         <Text style={styles.hint}>
           {tr("הגרסה החדשה של המסך רצה כמו האפליקציות שבונים בבית. כיבוי מחזיר את המסך הקודם.")}
         </Text>
+        {/* The first launch runs once, so its new version can be looked at here. */}
+        {onPreviewOnboarding ? (
+          <TouchableOpacity style={styles.previewBtn} onPress={onPreviewOnboarding} activeOpacity={0.7}>
+            <Ionicons name="eye-outline" size={16} color={T.accent} />
+            <Text style={styles.previewText}>{tr("הצגת ההפעלה הראשונה")}</Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
     </View>
   );
@@ -316,6 +323,15 @@ const styles = themedStyles(() => StyleSheet.create({
   moduleLabelDisabled: {
     color: T.textMuted,
   },
+  previewBtn: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    alignSelf: "flex-end",
+    gap: 6,
+    marginTop: 10,
+    paddingVertical: 6,
+  },
+  previewText: { color: T.accent, fontSize: 13, fontWeight: "700" },
   hint: {
     color: T.textMuted,
     fontSize: 11,

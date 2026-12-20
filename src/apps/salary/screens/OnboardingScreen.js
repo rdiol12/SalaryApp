@@ -17,6 +17,7 @@ import * as DocumentPicker from "expo-document-picker";
 import { parseBackup, BackupError } from "../utils/backup.js";
 import { darkTheme as T, themedStyles } from "../../../shared/theme.js";
 import { t, isRTL } from "../../../shared/i18n";
+import { onboardingConfig } from "../sandbox/onboardingForm.js";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const TOTAL_STEPS = 4; // steps 1–4 (step 5 is "done")
@@ -97,26 +98,12 @@ export default function OnboardingScreen({ onComplete, onRestore, language, onLa
     }
   };
 
-  // End of month: the 1st to the month's last day. Otherwise the cycle ends
-  // the day before the start day.
-  const cycleConfig = () => {
-    const start = parseInt(salaryStartDay, 10);
-    if (cycleEndOfMonth || start === 1)
-      return { salaryCycleEndOfMonth: true, salaryStartDay: "1", salaryEndDay: "31" };
-    const day = Number.isInteger(start) && start > 1 && start <= 31 ? start : 25;
-    return { salaryCycleEndOfMonth: false, salaryStartDay: String(day), salaryEndDay: String(day - 1) };
-  };
-
+  // The same rules as the sandbox version (sandbox/onboardingForm.js).
   const handleFinish = () => {
-    const config = {
-      userName: userName.trim() || t("משתמש"),
-      employmentType,
-      hourlyRate: hourlyRate || "40",
-      ...(employmentType === "global" ? { monthlySalary: monthlySalary || "0" } : {}),
-      travelDaily: travelDaily || "0",
-      ...cycleConfig(),
+    const config = onboardingConfig(
+      { userName, employmentType, hourlyRate, monthlySalary, travelDaily, salaryStartDay, cycleEndOfMonth },
       language,
-    };
+    );
     onComplete(config, restoredData);
   };
 

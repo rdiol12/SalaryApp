@@ -63,6 +63,7 @@ export default function SettingsModal({
   backupPayload,
   initialSection,
   onThemeChange,
+  onPreviewOnboarding,
   onLanguageChange,
 }) {
   const sheet = useModalSheet(visible, onClose);
@@ -441,6 +442,7 @@ export default function SettingsModal({
                 if (field === "themeMode") onThemeChange?.(value);
                 if (field === "language") onLanguageChange?.(value);
               }}
+              onPreviewOnboarding={onPreviewOnboarding}
             />
             <SettingsShiftColors
               config={localConfig}

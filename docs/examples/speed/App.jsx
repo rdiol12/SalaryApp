@@ -61,6 +61,11 @@ function SpeedCard({ stats, onReset }) {
       <Text style={{ color: C.dim, fontSize: 12 }}>
         {stats?.count ? `${stats.count} נגיעות · ${stats.nodes} רכיבים במסך` : "נגעו בימים ובחודשים כמה פעמים, והמספרים יופיעו כאן"}
       </Text>
+      {stats?.parts?.draw != null ? (
+        <Text style={{ color: C.dim, fontSize: 12 }}>
+          מתוך זה: הקוד של האפליקציה {stats.parts.code} ms · הדרך הלוך וחזור {stats.parts.way} ms · ציור {stats.parts.draw} ms
+        </Text>
+      ) : null}
     </View>
   );
 }

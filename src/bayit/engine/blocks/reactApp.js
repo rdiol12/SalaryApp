@@ -29,6 +29,7 @@ import { askNotificationsText } from "../appNotifications.js";
 import ReactTree from "../react/ReactTree.js";
 import { loadAppDb, saveAppDb, usesAppDb } from "../appDb.js";
 import { t, isRTL } from "../../../shared/i18n";
+import { applyTree } from "../react/treePatch.js";
 
 export const EXAMPLE_REACT = `import { useState } from "react";
 import { View, Text, Pressable, TextInput, StyleSheet } from "react-native";
@@ -210,19 +211,30 @@ export function ReactAppBlock({ code, height, engine, data: screenData = null, b
   const notificationsOn = () => engineRef.current?.miniApp?.permissions?.notifications === true || asking.current.notifications?.ok === true;
   // Tap timing (api.perf()): from a tap sent to the sandbox until the
   // screen it answered with is on the phone. The salary app's speed test.
-  const perf = useRef({ taps: [], pending: null, nodes: 0 });
+  // `parts` splits each tap: the app's own code, the way there and back,
+  // and drawing the answer.
+  const perf = useRef({ taps: [], parts: [], pending: null, nodes: 0 });
+  const known = useRef(new Map());
   const answer = async (msg) => {
     let reply;
     if (msg.kind === "perf") {
       const taps = perf.current.taps;
       const sorted = [...taps].sort((a, b) => a - b);
       const at = (q) => (sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] : null);
-      if (msg.args?.reset) perf.current.taps = [];
+      const mid = (key) => {
+        const list = perf.current.parts.map((x) => x[key]).sort((a, b) => a - b);
+        return list.length ? list[Math.floor(list.length / 2)] : null;
+      };
+      const parts = { code: mid("code"), way: mid("way"), draw: mid("draw") };
+      if (msg.args?.reset) {
+        perf.current.taps = [];
+        perf.current.parts = [];
+      }
       session.current?.send({
         type: "response",
         rid: msg.rid,
         ok: true,
-        value: { count: taps.length, last: taps[taps.length - 1] ?? null, median: at(0.5), p90: at(0.9), nodes: perf.current.nodes },
+        value: { count: taps.length, last: taps[taps.length - 1] ?? null, median: at(0.5), p90: at(0.9), nodes: perf.current.nodes, parts },
       });
       return;
     }
@@ -276,8 +288,16 @@ export function ReactAppBlock({ code, height, engine, data: screenData = null, b
         },
         (msg) => {
           if (msg.type === "tree") {
-            if (perf.current.pending) perf.current.pending.tree = true;
-            setTree(msg.tree);
+            // Only what changed arrives; the rest stays the same objects.
+            const next = applyTree(known.current, msg.tree, msg.patch === true);
+            if (!next) return s?.send({ type: "resync" });
+            const p = perf.current.pending;
+            if (p && !p.tree) {
+              p.tree = true;
+              p.got = Date.now();
+              p.code = Number(msg.ms) || 0;
+            }
+            setTree(next);
             setError((e) => (e?.where === "start" || e?.fatal ? e : null));
           } else if (msg.type === "actions") runActions(msg.actions);
           else if (msg.type === "request") answer(msg);
@@ -361,7 +381,9 @@ export function ReactAppBlock({ code, height, engine, data: screenData = null, b
     const p = perf.current.pending;
     if (!tree || !p?.tree) return;
     perf.current.pending = null;
-    perf.current.taps = [...perf.current.taps.slice(-199), Date.now() - p.at];
+    const now = Date.now();
+    perf.current.taps = [...perf.current.taps.slice(-199), now - p.at];
+    perf.current.parts = [...perf.current.parts.slice(-199), { code: p.code, way: Math.max(0, p.got - p.at - p.code), draw: now - p.got }];
     let n = 0;
     const count = (list) => (list || []).forEach((c) => { n++; if (c && typeof c === "object") count(c.children); });
     count(tree);

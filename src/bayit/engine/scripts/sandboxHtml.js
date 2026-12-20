@@ -829,6 +829,7 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
           } else begin();
         } else if (session && m.type === "event") session.event(m.h, m.args);
         else if (session && m.type === "data") session.data(m.data, m.appStore);
+        else if (session && m.type === "resync") { if (session.resync) session.resync(); }
         else if (m.type === "navBack") postMessage({ type: "navBack", id: m.id, handled: !!(session && session.back && session.back()) });
         else if (m.type === "stop") {
           if (session) session.stop();

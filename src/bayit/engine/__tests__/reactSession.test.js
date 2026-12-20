@@ -6,6 +6,7 @@
  */
 import { SANDBOX_HTML, LANG_SOURCES } from "../scripts/sandboxHtml.js";
 import { EXAMPLE_APPS } from "../examples.generated.js";
+import { applyTree, treeKeeper } from "../react/treePatch.js";
 
 const src = SANDBOX_HTML.slice(SANDBOX_HTML.indexOf("function sessionMain()"), SANDBOX_HTML.indexOf("  var sessionUrls"));
 const runRequestSrc = SANDBOX_HTML.slice(SANDBOX_HTML.indexOf("function runRequest(req)"), SANDBOX_HTML.indexOf("  var workerUrls"));
@@ -13,6 +14,7 @@ const runRequestSrc = SANDBOX_HTML.slice(SANDBOX_HTML.indexOf("function runReque
 const runRequest = new Function(`${runRequestSrc}; return runRequest;`)();
 
 let out = [];
+const keeper = treeKeeper();
 beforeAll(() => {
   globalThis.self = globalThis;
   globalThis.location = { href: "file:///sandbox" };
@@ -21,7 +23,10 @@ beforeAll(() => {
     if (globalThis.__sandboxLangs[lang]) return;
     (0, eval)(LANG_SOURCES[lang]);
   };
-  globalThis.postMessage = (m) => out.push(JSON.parse(JSON.stringify(m)));
+  globalThis.postMessage = (m) => {
+    keeper.take(m);
+    out.push(JSON.parse(JSON.stringify(m)));
+  };
   // eslint-disable-next-line no-new-func
   new Function(`${src}; sessionMain();`)();
 });
@@ -29,7 +34,8 @@ afterEach(() => globalThis.onmessage({ data: { type: "stop" } }));
 
 const wait = (ms = 60) => new Promise((r) => setTimeout(r, ms));
 const send = (m) => globalThis.onmessage({ data: m });
-const lastTree = () => [...out].reverse().find((m) => m.type === "tree")?.tree;
+// The sandbox sends the whole tree once and then only what changed.
+const lastTree = () => keeper.tree();
 const find = (nodes, pred) => {
   for (const n of nodes || []) {
     if (typeof n === "object" && n) {
@@ -274,6 +280,100 @@ export default function App() {
     send({ type: "response", rid: req.rid, ok: true, value: { latitude: 32.1, longitude: 34.8 } });
     await wait();
     expect(lastTree()[0].children).toEqual(["32.1,34.8"]);
+  });
+});
+
+describe("only what changed is sent", () => {
+  const app = `import { useState } from "react";
+import { View, Text, Pressable } from "react-native";
+function Counter() {
+  const [n, setN] = useState(0);
+  return <Pressable testID="add" onPress={() => setN(n + 1)}><Text testID="n">{n}</Text></Pressable>;
+}
+export default () => (
+  <View testID="root">
+    <View testID="still"><Text>a</Text><Text>b</Text><Text>c</Text></View>
+    <Counter />
+  </View>
+);`;
+  const trees = () => out.filter((m) => m.type === "tree");
+  const count = (list) => (list || []).reduce((sum, n) => sum + (typeof n === "object" && n.$ === undefined ? 1 + count(n.children) : 0), 0);
+
+  test("the first tree is whole; a tap sends the changed part and its path, the rest by id", async () => {
+    start(app);
+    await wait();
+    const whole = trees().find((m) => m.tree.length);
+    expect(whole.patch).toBe(false);
+    expect(count(whole.tree)).toBe(7);
+    const before = lastTree();
+    const still = find(before, (n) => n.props?.testID === "still");
+    send({ type: "event", h: `${find(before, (n) => n.props?.testID === "add").id}:onPress`, args: [] });
+    await wait();
+    const patch = trees()[trees().length - 1];
+    expect(patch.patch).toBe(true);
+    // root, the button and its text are sent; the three still texts and their box are not.
+    expect(count(patch.tree)).toBe(3);
+    expect(patch.tree[0].children[0]).toEqual({ $: still.id });
+    expect(find(lastTree(), (n) => n.props?.testID === "n").children).toEqual(["1"]);
+    // The handler of a part that was not sent again still works.
+    send({ type: "event", h: `${find(lastTree(), (n) => n.props?.testID === "add").id}:onPress`, args: [] });
+    await wait();
+    expect(find(lastTree(), (n) => n.props?.testID === "n").children).toEqual(["2"]);
+  });
+
+  test("a redraw of the whole app sends only the parts whose values changed", async () => {
+    start(`import { useState } from "react";
+import { View, Text, Pressable } from "react-native";
+export default () => {
+  const [day, setDay] = useState(1);
+  return (
+    <View>
+      {[1, 2, 3, 4, 5, 6].map((d) => (
+        <Pressable key={d} testID={"d" + d} onPress={() => setDay(d)} style={{ padding: 4, backgroundColor: d === day ? "#00f" : "#fff" }}>
+          <Text style={{ color: "#000" }}>{d}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+};`);
+    await wait();
+    send({ type: "event", h: `${find(lastTree(), (n) => n.props?.testID === "d4").id}:onPress`, args: [] });
+    await wait();
+    const patch = trees()[trees().length - 1];
+    // The box, and the two days whose color changed. Not the other four, not the texts.
+    expect(count(patch.tree)).toBe(3);
+    expect(find(lastTree(), (n) => n.props?.testID === "d4").props.style.backgroundColor).toBe("#00f");
+    expect(find(lastTree(), (n) => n.props?.testID === "d1").props.style.backgroundColor).toBe("#fff");
+    // A day that was not sent again calls its newest handler.
+    send({ type: "event", h: `${find(lastTree(), (n) => n.props?.testID === "d6").id}:onPress`, args: [] });
+    await wait();
+    expect(find(lastTree(), (n) => n.props?.testID === "d6").props.style.backgroundColor).toBe("#00f");
+    expect(find(lastTree(), (n) => n.props?.testID === "d4").props.style.backgroundColor).toBe("#fff");
+  });
+
+  test("the app keeps the same objects for what did not change, and can ask for everything", async () => {
+    start(app);
+    await wait();
+    const known = new Map();
+    const copy = (m) => JSON.parse(JSON.stringify(m.tree));
+    const sent = trees().length;
+    let first;
+    for (const m of trees()) first = applyTree(known, copy(m), m.patch);
+    send({ type: "event", h: `${find(first, (n) => n.props?.testID === "add").id}:onPress`, args: [] });
+    await wait();
+    const second = applyTree(known, copy(trees()[sent]), true);
+    const part = (tree, id) => find(tree, (n) => n.props?.testID === id);
+    expect(part(second, "still")).toBe(part(first, "still"));
+    expect(part(second, "add")).not.toBe(part(first, "add"));
+    expect(part(second, "root")).not.toBe(part(first, "root"));
+    // A copy that lost a part gets nothing, until the whole tree comes again.
+    expect(applyTree(new Map(), copy(trees()[sent]), true)).toBeNull();
+    send({ type: "resync" });
+    await wait();
+    const again = trees()[trees().length - 1];
+    expect(again.patch).toBe(false);
+    expect(count(again.tree)).toBe(7);
+    expect(part(applyTree(new Map(), copy(again), false), "n").children).toEqual(["1"]);
   });
 });
 

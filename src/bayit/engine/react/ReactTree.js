@@ -207,7 +207,9 @@ function nativeElement(node, send, key) {
   return React.createElement(Comp, { key, ...props, ...events }, ...(kids.length ? kids : __text !== undefined ? [__text] : []));
 }
 
-export function MiniNode({ node, send, inText = false }) {
+// Drawn again only when its own node changed: the tree keeps the same
+// objects for the parts a change didn't touch (see treePatch.js).
+export const MiniNode = React.memo(function MiniNode({ node, send, inText = false }) {
   const allowNet = React.useContext(NetContext);
   const dir = React.useContext(DirContext);
   // On the phone, text starts at the right in a right-to-left app; the web
@@ -390,7 +392,7 @@ export function MiniNode({ node, send, inText = false }) {
         </View>
       );
   }
-}
+});
 
 /**
  * In Hebrew the app's own screens are laid out by hand, but a user's app

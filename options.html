@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="popup.css" />
+    <title>Udemy Downloader Bridge — Settings</title>
+    <style>
+      body { width: 480px; }
+    </style>
+  </head>
+  <body>
+    <header><h1>Bridge settings</h1><span id="health" class="pill pill-wait">checking…</span></header>
+
+    <div id="banner" class="banner" hidden></div>
+
+    <section>
+      <label for="apiBase">API base URL</label>
+      <input id="apiBase" type="url" placeholder="http://127.0.0.1:8787" />
+      <p class="hint">Where the udemy-downloader container listens. Change this only if you edited the port in docker-compose.server.yml.</p>
+    </section>
+
+    <section>
+      <label for="apiToken">API token</label>
+      <input id="apiToken" type="password" placeholder="value of UD_API_TOKEN from .env" />
+      <p class="hint">Must match <code>UD_API_TOKEN</code> in the repo's <code>.env</code>. Without it the API rejects every request.</p>
+    </section>
+
+    <section>
+      <label for="parallel">Parallel downloads</label>
+      <input id="parallel" type="number" min="1" max="8" value="3" />
+      <p class="hint">How many files download at once in browser mode. 1080p lectures
+      have their own control in the popup's Advanced section.</p>
+    </section>
+
+    <div class="actions">
+      <button id="btnTest" class="secondary">Test connection</button>
+      <button id="btnSave" class="primary">Save</button>
+    </div>
+
+    <section>
+      <label>Local helper (browser mode)</label>
+      <p class="hint">
+        Moves finished courses out of the browser download folder to anywhere on
+        disk, so no tab needs to stay open. Register it once with
+        <code>native\install.ps1</code>, then restart Brave.
+      </p>
+      <div class="dest-row">
+        <span id="helperState" class="dest-path">not checked</span>
+        <button id="btnHelper" class="small">Test helper</button>
+      </div>
+    </section>
+
+    <section>
+      <p class="hint">
+        Downloaded courses land in the repo's <code>output/</code> folder on the host.
+        DRM-protected lectures are not supported and are skipped.
+      </p>
+    </section>
+
+    <section id="prdSection">
+      <label for="prdFile">PRD1 device file</label>
+      <p class="hint">Import a PRD1 container for local file management. The extension checks its PRD1 header, metadata, section lengths, and file boundaries. It does not use the private-key section.</p>
+      <p class="hint"><strong>Storage warning:</strong> the complete original file, including its private-key section, is saved in Chrome extension local storage. This storage is not encrypted by this feature. Only import a file if you accept that risk; clear it when no longer needed.</p>
+      <input id="prdFile" type="file" accept=".prd,application/octet-stream" />
+      <div class="actions">
+        <button id="btnPrdImport" class="primary" type="button">Import / Replace</button>
+        <button id="btnPrdClear" class="secondary" type="button">Clear</button>
+      </div>
+      <p id="prdStatus" class="hint" role="status" aria-live="polite">Checking PRD1 status…</p>
+    </section>
+
+    <script type="module" src="options.js"></script>
+  </body>
+</html>

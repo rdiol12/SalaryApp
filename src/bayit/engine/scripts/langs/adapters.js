@@ -629,7 +629,9 @@ const JSX = String.raw`
       return new Function("return " + toJs(code, false))()(api, req);
     },
     // start: { code, modules, data, appStore, os, window, scheme }.
-    // post(msg): { type: "tree", tree } | { type: "actions", actions }
+    // post(msg): { type: "tree", tree, patch } | { type: "actions", actions }
+    // After the first tree only what changed is sent: a part that is as the
+    // app already has it comes as { $: id } (see react/treePatch.js).
     //   | { type: "store", appStore } | { type: "alert", message } | { type: "error", ... }
     session: function (start, post, makeApi) {
       var Reconciler = self.__Reconciler;
@@ -650,18 +652,61 @@ const JSX = String.raw`
       // ---- the renderer: instances are plain objects ----
       var nextId = 1;
       var container = { children: [] };
+      // Every instance by id (events find their handler here), and which
+      // ones changed since the last tree was sent, with the path up to them.
+      var instances = {};
+      var sentOnce = false;
+      var eventAt = 0;
+      function touch(i) { while (i) { i.touched = true; i = i.parent; } }
       function remove(list, child) { var i = list.indexOf(child); if (i >= 0) list.splice(i, 1); }
       function insert(list, child, before) {
         remove(list, child);
         var i = list.indexOf(before);
         if (i < 0) list.push(child); else list.splice(i, 0, child);
       }
+      // Equal as the app would draw them. Functions count as equal: the app
+      // only knows that a handler is there, and the newest one is called.
+      function sameValue(a, b, depth) {
+        if (a === b) return true;
+        var ta = typeof a;
+        if (ta !== typeof b) return false;
+        if (ta === "function") return true;
+        if (ta !== "object" || a === null || b === null || depth > 8) return false;
+        if (Array.isArray(a) !== Array.isArray(b)) return false;
+        if (depth === 0 || !Array.isArray(a)) {
+          var ka = Object.keys(a), kb = Object.keys(b);
+          if (ka.length !== kb.length) return false;
+          for (var i = 0; i < ka.length; i++) {
+            var k = ka[i];
+            if (depth === 0 && k === "children") continue;
+            if (!Object.prototype.hasOwnProperty.call(b, k) || !sameValue(a[k], b[k], depth + 1)) return false;
+          }
+          return true;
+        }
+        if (a.length !== b.length) return false;
+        for (var j = 0; j < a.length; j++) if (!sameValue(a[j], b[j], depth + 1)) return false;
+        return true;
+      }
+      function put(p, c, before) {
+        c.parent = p;
+        if (before === undefined) { remove(p.children, c); p.children.push(c); } else insert(p.children, c, before);
+        touch(p);
+      }
+      function take(p, c) { remove(p.children, c); touch(p); }
       var priority = C.DefaultEventPriority;
       var scheduled = false;
       function schedulePost() {
         if (scheduled) return;
         scheduled = true;
-        Promise.resolve().then(function () { scheduled = false; post({ type: "tree", tree: serialize() }); });
+        Promise.resolve().then(function () {
+          scheduled = false;
+          var patch = sentOnce;
+          sentOnce = true;
+          var msg = { type: "tree", tree: serialize(!patch), patch: patch };
+          // How long the app's own code took for the tap behind this tree.
+          if (eventAt) { msg.ms = Date.now() - eventAt; eventAt = 0; }
+          post(msg);
+        });
       }
       var host = {
         supportsMutation: true,
@@ -684,30 +729,39 @@ const JSX = String.raw`
           if (typeof tr.type !== "string" || (COMPONENTS.indexOf(tr.type) < 0 && tr.type.indexOf("Native:") !== 0)) {
             throw new Error("אין רכיב בשם " + type + ". אפשר: " + COMPONENTS.join(", ") + ", או תגיות כמו div, span, p, img, button, input");
           }
-          return { id: nextId++, type: tr.type, web: type, props: tr.props, children: [] };
+          var inst = { id: nextId++, type: tr.type, web: type, props: tr.props, children: [], touched: true };
+          instances[inst.id] = inst;
+          return inst;
         },
         createTextInstance: function (text) { return { id: nextId++, text: String(text) }; },
-        appendInitialChild: function (p, c) { p.children.push(c); },
+        appendInitialChild: function (p, c) { c.parent = p; p.children.push(c); },
         finalizeInitialChildren: function () { return false; },
         prepareForCommit: function () { return null; },
         resetAfterCommit: function () { schedulePost(); },
         preparePortalMount: function () {},
-        appendChild: function (p, c) { remove(p.children, c); p.children.push(c); },
-        appendChildToContainer: function (p, c) { remove(p.children, c); p.children.push(c); },
-        insertBefore: function (p, c, b) { insert(p.children, c, b); },
-        insertInContainerBefore: function (p, c, b) { insert(p.children, c, b); },
-        removeChild: function (p, c) { remove(p.children, c); },
-        removeChildFromContainer: function (p, c) { remove(p.children, c); },
+        appendChild: function (p, c) { put(p, c); },
+        appendChildToContainer: function (p, c) { put(p, c); },
+        insertBefore: function (p, c, b) { put(p, c, b); },
+        insertInContainerBefore: function (p, c, b) { put(p, c, b); },
+        removeChild: function (p, c) { take(p, c); },
+        removeChildFromContainer: function (p, c) { take(p, c); },
         clearContainer: function (p) { p.children.length = 0; },
-        commitUpdate: function (inst, type, oldProps, newProps) { inst.props = translate(type, pressStyle(newProps)).props; },
-        commitTextUpdate: function (inst, oldText, text) { inst.text = String(text); },
+        commitUpdate: function (inst, type, oldProps, newProps) {
+          // A redraw in the app's code gives every part new props, most of
+          // them equal to the old ones: only a real change is sent.
+          var next = translate(type, pressStyle(newProps)).props;
+          var same = sameValue(inst.props, next, 0);
+          inst.props = next;
+          if (!same) touch(inst);
+        },
+        commitTextUpdate: function (inst, oldText, text) { inst.text = String(text); touch(inst.parent); },
         commitMount: function () {},
         resetTextContent: function () {},
-        hideInstance: function (i) { i.hidden = true; },
-        unhideInstance: function (i) { i.hidden = false; },
-        hideTextInstance: function (i) { i.hidden = true; },
-        unhideTextInstance: function (i) { i.hidden = false; },
-        detachDeletedInstance: function () {},
+        hideInstance: function (i) { i.hidden = true; touch(i); },
+        unhideInstance: function (i) { i.hidden = false; touch(i); },
+        hideTextInstance: function (i) { i.hidden = true; touch(i.parent); },
+        unhideTextInstance: function (i) { i.hidden = false; touch(i.parent); },
+        detachDeletedInstance: function (i) { if (i && i.id) delete instances[i.id]; },
         getInstanceFromNode: function () { return null; },
         beforeActiveInstanceBlur: function () {},
         afterActiveInstanceBlur: function () {},
@@ -737,7 +791,7 @@ const JSX = String.raw`
       var R = Reconciler(host);
 
       // ---- the tree the app draws; functions become handler ids ----
-      var handlers = {};
+      var sendAll = false;
       function plainValue(v, depth) {
         if (v == null || typeof v === "number" || typeof v === "string" || typeof v === "boolean") return v;
         if (depth > 8 || typeof v === "function" || typeof v === "symbol") return undefined;
@@ -752,23 +806,22 @@ const JSX = String.raw`
       function node(inst) {
         if (inst.hidden) return null;
         if (inst.text !== undefined) return inst.text;
+        // As the app already has it: only its id.
+        if (!inst.touched && !sendAll) return { $: inst.id };
+        inst.touched = false;
         var props = {};
         var ev = [];
         for (var k in inst.props) {
           if (k === "children" || k === "key" || k === "ref") continue;
           var v = inst.props[k];
           if (typeof v === "function") {
-            handlers[inst.id + ":" + k] = inst;
             ev.push(k);
           } else {
             props[k] = plainValue(v, 0);
             // Expo UI modifiers that report back (onTapGesture, onAppear...).
             if (k === "modifiers" && Array.isArray(v)) {
               v.forEach(function (m, i) {
-                if (m && typeof m.eventListener === "function") {
-                  handlers[inst.id + ":modifiers." + i] = inst;
-                  ev.push("modifiers." + i);
-                }
+                if (m && typeof m.eventListener === "function") ev.push("modifiers." + i);
               });
             }
           }
@@ -779,8 +832,8 @@ const JSX = String.raw`
         if (kids.length) out.children = kids;
         return out;
       }
-      function serialize() {
-        handlers = {};
+      function serialize(all) {
+        sendAll = !!all;
         return container.children.map(node).filter(function (x) { return x !== null; });
       }
 
@@ -1040,7 +1093,8 @@ const JSX = String.raw`
         api: api,
         back: navBack,
         event: function (handlerId, args) {
-          var inst = handlers[handlerId];
+          var inst = instances[handlerId.slice(0, handlerId.indexOf(":"))];
+          eventAt = Date.now();
           var prop = handlerId.slice(handlerId.indexOf(":") + 1);
           var isMod = /^modifiers\.\d+$/.test(prop);
           var mods = inst && inst.props && inst.props.modifiers;
@@ -1069,6 +1123,8 @@ const JSX = String.raw`
           if (nextStore) appStore = Object.assign({}, nextStore);
           dataListeners.concat(storeListeners).forEach(function (f) { f(); });
         },
+        // The app lost its copy of the tree: send all of it again.
+        resync: function () { post({ type: "tree", tree: serialize(true), patch: false }); },
         stop: function () { R.updateContainer(null, root, null, null); },
       };
     },

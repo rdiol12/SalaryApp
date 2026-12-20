@@ -6,6 +6,7 @@
  */
 jest.mock("react-native", () => ({ Platform: { OS: "ios" }, Appearance: { setColorScheme() {}, getColorScheme: () => "light" }, StyleSheet: { flatten: (s) => s } }));
 import { SANDBOX_HTML, LANG_SOURCES } from "../../../../bayit/engine/scripts/sandboxHtml.js";
+import { treeKeeper } from "../../../../bayit/engine/react/treePatch.js";
 import { SALARY_SCREENS } from "../screens.generated.js";
 import { initialShiftDraft, applyShiftAction, shiftToSave, shiftScreenData } from "../shiftForm.js";
 import { migrateConfig, getJobConfig } from "../../utils/jobs.js";
@@ -57,6 +58,7 @@ describe("the draft follows the old sheets", () => {
 
 const src = SANDBOX_HTML.slice(SANDBOX_HTML.indexOf("function sessionMain()"), SANDBOX_HTML.indexOf("  var sessionUrls"));
 let out = [];
+const keeper = treeKeeper();
 beforeAll(() => {
   globalThis.self = globalThis;
   globalThis.location = { href: "file:///sandbox" };
@@ -65,7 +67,10 @@ beforeAll(() => {
     if (globalThis.__sandboxLangs[lang]) return;
     (0, eval)(LANG_SOURCES[lang]);
   };
-  globalThis.postMessage = (m) => out.push(JSON.parse(JSON.stringify(m)));
+  globalThis.postMessage = (m) => {
+    keeper.take(m);
+    out.push(JSON.parse(JSON.stringify(m)));
+  };
   // eslint-disable-next-line no-new-func
   new Function(`${src}; sessionMain();`)();
 });
@@ -73,7 +78,7 @@ afterEach(() => globalThis.onmessage({ data: { type: "stop" } }));
 
 const wait = (ms = 60) => new Promise((r) => setTimeout(r, ms));
 const send = (m) => globalThis.onmessage({ data: m });
-const lastTree = () => [...out].reverse().find((m) => m.type === "tree")?.tree;
+const lastTree = () => keeper.tree();
 const all = (nodes, pred, acc = []) => {
   for (const n of nodes || []) {
     if (n && typeof n === "object") {

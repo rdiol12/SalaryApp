@@ -6,6 +6,9 @@ so a change reaches the phone in the first build made after it merged.
 
 ## December 20, 2026
 
+### A widget for every app
+- Every app inside בית can have its own home screen widget: the app describes it (a title, a big number, lines, side-by-side stats, a list, a progress bar, buttons, plus the lock screen), and בית fills `{{name}}` slots from the app's data, so the widget updates by itself whenever the data changes, even with the app closed. Add the new "אפליקציות בית" widget and pick an app in its settings: every app that has a widget, salary included, is listed there on its own, with no new build per app. A button on the widget opens the app with that action. Apps use `api.widget.set()` or a `widget` field in app.json; new example app "מים". iPhone needs iOS 17, and both phones need the new build ([#PR](https://github.com/rdiol12/SalaryApp/pull/PR))
+
 ### Notifications for each app
 - Every app inside בית can send notifications, shown with that app's own name and picture (its emoji and color, its home screen icon, or a photo you pick). They're off until you allow them for that app, from a one-time question or a switch in its settings, and a test button shows how they look. Tapping one opens that app. On Android each app gets its own notification category. Apps use `api.notifications.send()` now, or `.schedule()` for a time or a repeat; the scripts' `notify()` uses the same switch. On iPhone they're communication notifications: the app's picture is the big icon and בית's icon is a small badge on it (needs the new build). All local, no server ([#112](https://github.com/rdiol12/SalaryApp/pull/112))
 

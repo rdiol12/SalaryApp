@@ -107,6 +107,8 @@ import { readMiniAppFiles, writeMiniAppFiles, keepImage, readOutsideFile } from 
 import { loadAllAppDbs, allAppDbs, restoreAppDbs } from "./engine/appDb.js";
 import { copyOpenedFile } from "../shared/widgetBridge.js";
 import useMiniAppLinks from "./hooks/useMiniAppLinks.js";
+import useAppWidgets from "./hooks/useAppWidgets.js";
+import { setLaunch } from "./engine/appExtras.js";
 import { isKnownBlockType } from "./engine/registry.js";
 import { runPhoneAction } from "./engine/phoneActions.js";
 import { scheduleAppNotification, notificationsAllowed, mayShowNotification, askNotificationsText } from "./engine/appNotifications.js";
@@ -676,6 +678,16 @@ export default function App() {
     onSaveStore: (store) => openMini && saveMiniStore(openMini.id, store),
     onSetPermission: (key, value) =>
       openMini && changeMiniApp(openMini.id, (a) => ({ ...a, permissions: { ...(a.permissions || {}), [key]: value } })),
+    // api.widget.set / clear: the app's home screen widget is part of the app.
+    onSetWidget: (widget) =>
+      openMini &&
+      JSON.stringify(openMini.widget || null) !== JSON.stringify(widget || null) &&
+      changeMiniApp(openMini.id, (a) => {
+        const next = { ...a };
+        if (widget) next.widget = widget;
+        else delete next.widget;
+        return next;
+      }),
     onClose: closeMini,
     pageId: miniPageId,
     setPageId: setMiniPageId,
@@ -813,9 +825,16 @@ export default function App() {
 
   useMiniAppLinks({
     ready: settingsLoaded && miniFilesLoaded && onboardingDone === true,
-    onOpen: openMiniAppById,
+    onOpen: (id, opts) => {
+      // A button on the app's widget: the app reads it with api.widget.action().
+      if (opts?.action) setLaunch(id, { from: { id: "widget", name: "widget" }, params: { action: opts.action } });
+      openMiniAppById(id);
+    },
     onFile: openOutsideFile,
   });
+
+  // The "אפליקציות בית" widget: every app's own widget, kept up to date by בית.
+  useAppWidgets({ ready: settingsLoaded && miniFilesLoaded, fullConfig });
 
   // The salary tile's line on the home screen: this month's net so far.
   const salaryNote = () => {

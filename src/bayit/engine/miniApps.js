@@ -18,6 +18,7 @@
  */
 import { validateLayout, LAYOUT_SCHEMA_VERSION } from "./layout.js";
 import { PROVIDED } from "./packages.js";
+import { cleanWidget } from "./appWidgets.js";
 
 export const MINI_APP_FILE_KIND = "miniapp";
 export const MINI_APP_HOST = "app";
@@ -163,6 +164,7 @@ export function buildMiniAppFile(app) {
       theme: app.theme || null,
       behavior: app.behavior || null,
       modules: Array.isArray(app.modules) ? app.modules : [],
+      ...(app.widget ? { widget: app.widget } : {}),
     },
   };
 }
@@ -234,6 +236,8 @@ export function parseMiniAppFile(text, isKnownType, now = Date.now()) {
       packages: cleanManifest(src.packages),
       nativePackages: cleanManifest(src.nativePackages),
       patches: cleanPatches(src.patches),
+      // Its home screen widget (appWidgets.js), checked like everything else.
+      ...(cleanWidget(src.widget) ? { widget: cleanWidget(src.widget) } : {}),
     },
     problems,
   };
@@ -473,6 +477,7 @@ export function mergeFromFiles(list, read, isKnownType) {
       ...src,
       id,
       layout,
+      widget: cleanWidget(src.widget) || undefined,
       savedAt,
       modules: r.modules?.length ? r.modules : out[i]?.modules || [],
       permissions: out[i]?.permissions || {},

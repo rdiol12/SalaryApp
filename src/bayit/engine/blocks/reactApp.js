@@ -238,6 +238,7 @@ export function ReactAppBlock({ code, height, engine, data: screenData = null, b
         apps: () => engineRef.current?.app?.miniApps || [],
         openApp: (id) => engineRef.current?.runAction({ action: "openMiniApp", args: { id } }),
         salary: engineRef.current?.app?.salary,
+        widget: engineRef.current?.miniApp?.widget || null,
       });
       reply = { type: "response", rid: msg.rid, ok: true, value: value === undefined ? null : value };
     } catch (e) {

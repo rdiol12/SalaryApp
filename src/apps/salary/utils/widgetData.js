@@ -244,3 +244,56 @@ export function buildWidgetSnapshot(
     ...(extra?.card ? { card: { label: String(extra.card.label || ""), value: String(extra.card.value || "") } } : {}),
   };
 }
+
+/**
+ * The salary app's entry, from the salary widget's own snapshot
+ * (buildWidgetSnapshot), so salary is one of the apps in the
+ * "אפליקציות בית" widget too
+ * (the feed is in src/bayit/engine/appWidgets.js). Its buttons start and end a shift.
+ */
+export function salaryWidgetEntry(snapshot, { name = "שכר" } = {}) {
+  const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+  const short = (v, max = 60) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+  if (!isObject(snapshot)) return null;
+  const money = (v) => `₪${Math.round(Number(v) || 0).toLocaleString("en-US")}`;
+  const hours = (h) => {
+    const total = Math.round((Number(h) || 0) * 60);
+    return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+  };
+  const buttons = (Array.isArray(snapshot.actions) ? snapshot.actions : [])
+    .filter((a) => isObject(a) && typeof a.url === "string" && /^salarypro:\/\/shift\?/.test(a.url))
+    .slice(0, 1)
+    .map((a) => ({ type: "button", text: short(a.title), url: a.url }));
+  const net = snapshot.card?.value || money(snapshot.monthNet);
+  const netLabel = snapshot.card?.label || `נטו ${snapshot.monthLabel || ""}`.trim();
+  const jobs = (Array.isArray(snapshot.jobs) ? snapshot.jobs : []).slice(0, 4).map((j) => ({ label: short(j.name, 30), value: money(j.net) }));
+  const small = [
+    { type: "title", text: snapshot.clockStart ? "במשמרת" : "היום" },
+    { type: "value", text: hours(snapshot.todayHours) },
+    { type: "text", text: `${netLabel} ${net}`, muted: true },
+    ...buttons,
+  ];
+  const medium = [
+    { type: "title", text: netLabel },
+    { type: "value", text: net },
+    {
+      type: "stats",
+      items: [
+        { label: "היום", value: hours(snapshot.todayHours) },
+        ...(snapshot.weekHours != null ? [{ label: "השבוע", value: hours(snapshot.weekHours) }] : []),
+        ...(snapshot.forecastNet != null ? [{ label: "צפי", value: money(snapshot.forecastNet) }] : []),
+      ],
+    },
+    ...buttons,
+  ];
+  const large = [...medium.slice(0, 3), ...(jobs.length > 1 ? [{ type: "list", items: jobs }] : []), ...buttons];
+  return {
+    id: "salary",
+    name: short(name, 30),
+    emoji: "💰",
+    color: "#3E8ED0",
+    link: "salarypro://open?view=stats",
+    sizes: { small, medium, large },
+    lock: { label: netLabel, value: net },
+  };
+}

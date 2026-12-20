@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="3dp">
+  <TextView android:id="@+id/apps_label" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:textSize="13sp" android:textColor="@color/salary_widget_text" android:maxLines="1" android:ellipsize="end" android:textAlignment="viewStart"/>
+  <TextView android:id="@+id/apps_value" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="13sp" android:textStyle="bold" android:textColor="@color/salary_widget_accent" android:maxLines="1" android:layout_marginStart="6dp"/>
+</LinearLayout>

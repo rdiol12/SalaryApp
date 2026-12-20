@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Linking, Platform } from "react-native";
 import { miniAppIdFromUrl } from "../engine/miniApps.js";
+import { widgetActionFromUrl } from "../engine/appWidgets.js";
 import { appIdOfResponse } from "../engine/appNotifications.js";
 
 /** A file handed to the app ("Open with SalaryPro"): file:// or content:// */
@@ -10,7 +11,8 @@ export const isOpenedFileUrl = (url) => typeof url === "string" && /^(file|conte
  * A mini app's home screen icon opens salarypro://app?id=<id>: open that
  * mini app, once settings are loaded (on launch and while running).
  * A file opened with SalaryPro from another app goes to onFile(url).
- * A tapped notification from an app opens that app too.
+ * A tapped notification from an app opens that app too. A button on an
+ * app's home screen widget passes its action: onOpen(id, { action }).
  */
 export default function useMiniAppLinks({ ready, onOpen, onFile }) {
   const [pending, setPending] = useState(null);
@@ -23,7 +25,8 @@ export default function useMiniAppLinks({ ready, onOpen, onFile }) {
         return;
       }
       const id = miniAppIdFromUrl(url);
-      if (id) setPending({ id, at: Date.now() });
+      // A button on the app's widget adds its action (salarypro://app?id=..&action=..).
+      if (id) setPending({ id, action: widgetActionFromUrl(url), at: Date.now() });
     };
     Linking.getInitialURL().then(take).catch(() => {});
     const sub = Linking.addEventListener("url", ({ url }) => take(url));
@@ -55,6 +58,6 @@ export default function useMiniAppLinks({ ready, onOpen, onFile }) {
     if (!ready || !pending || handled.current === pending) return;
     handled.current = pending;
     if (pending.file) onFile?.(pending.file);
-    else onOpen(pending.id);
+    else onOpen(pending.id, pending.action ? { action: pending.action } : undefined);
   }, [ready, pending]);
 }

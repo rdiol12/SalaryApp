@@ -1,6 +1,8 @@
 import { useEffect, useRef } from "react";
 import { AppState } from "react-native";
-import { buildWidgetSnapshot, buildShiftActivity } from "../utils/widgetData.js";
+import { buildWidgetSnapshot, buildShiftActivity, salaryWidgetEntry } from "../utils/widgetData.js";
+import { setBuiltInWidget } from "../../../shared/appWidgetEntries.js";
+import { t } from "../../../shared/i18n";
 import { isWidgetSupported, setWidgetSnapshot, setShiftActivity } from "../../../shared/widgetBridge.js";
 import { getJobs } from "../utils/jobs.js";
 
@@ -29,6 +31,8 @@ export default function useWidgetSync({ ready, fullConfig, shiftsByJob, clockSta
       }
       const snapshot = buildWidgetSnapshot(c, s, start, new Date(), jobId, { card });
       setWidgetSnapshot(snapshot);
+      // Salary is one of the apps in the "אפליקציות בית" widget too.
+      setBuiltInWidget("salary", salaryWidgetEntry(snapshot, { name: t("שכר") }));
       const jobs = getJobs(c);
       const job = jobs.length > 1 ? jobs.find((j) => j.id === jobId) : null;
       setShiftActivity(buildShiftActivity(snapshot, job?.name || ""));

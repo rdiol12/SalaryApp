@@ -29,7 +29,30 @@ object WidgetStore {
 
   fun forget(context: Context, widgetIds: IntArray) {
     val edit = prefs(context).edit()
-    widgetIds.forEach { edit.remove("page_$it") }
+    widgetIds.forEach {
+      edit.remove("page_$it")
+      edit.remove("app_$it")
+    }
     edit.apply()
   }
+
+  /** Every app's widget, one feed (src/bayit/engine/appWidgets.js). */
+  fun saveAppWidgets(context: Context, json: String): Boolean {
+    if (prefs(context).getString(APPS_KEY, null) == json) return false
+    prefs(context).edit().putString(APPS_KEY, json).apply()
+    return true
+  }
+
+  fun appWidgets(context: Context): AppWidgetFeed? =
+    prefs(context).getString(APPS_KEY, null)?.let { AppWidgetFeed.parse(it) }
+
+  /** The app an "אפליקציות בית" widget shows (null: the first one). */
+  fun chosenApp(context: Context, widgetId: Int): String? =
+    prefs(context).getString("app_$widgetId", null)
+
+  fun chooseApp(context: Context, widgetId: Int, appId: String) {
+    prefs(context).edit().putString("app_$widgetId", appId).apply()
+  }
+
+  private const val APPS_KEY = "appWidgets"
 }

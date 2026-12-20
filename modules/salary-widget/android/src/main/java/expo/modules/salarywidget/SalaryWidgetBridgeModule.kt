@@ -28,6 +28,17 @@ class SalaryWidgetBridgeModule : Module() {
       }
     }
 
+    /** Every app's widget, one feed, for the "אפליקציות בית" widget. */
+    Function("setAppWidgets") { json: String ->
+      val context = appContext.reactContext?.applicationContext
+      if (context == null) {
+        false
+      } else {
+        if (WidgetStore.saveAppWidgets(context, json)) AppsWidgetProvider.updateAll(context)
+        true
+      }
+    }
+
     /**
      * Asks the launcher to pin a home screen icon that opens `url` (a mini
      * app's salarypro://app?id=... link). The launcher shows its own

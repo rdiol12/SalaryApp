@@ -56,3 +56,6 @@ export function t(text, ...args) {
 
 /** Locale for dates and numbers (toLocaleDateString etc). */
 export const locale = () => (current === "en" ? "en-US" : "he-IL");
+
+/** The main app's name: בית in Hebrew, Bayit in English. */
+export const appName = () => (current === "en" ? "Bayit" : "בית");

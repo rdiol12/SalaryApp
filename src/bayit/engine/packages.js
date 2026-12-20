@@ -426,7 +426,7 @@ export async function installPackage(spec, installed, get, first = null, { patch
     top = parseSpec(spec).name;
     want.set(top, { range: parseSpec(spec).range, subs: new Set([""]), user: true });
   }
-  if (PROVIDED.includes(top)) throw new PackageError(t("{0} כבר כלולה ב-SalaryApp", top));
+  if (PROVIDED.includes(top)) throw new PackageError(t("{0} כבר כלולה בבית", top));
   // A native package this build was compiled with: nothing to download.
   if (native[top]) return { packages: out, name: top, added: [], patched, native: native[top] };
   const added = [];

@@ -1,0 +1,4 @@
+{
+  "ios": { "CFBundleDisplayName": "Bayit" },
+  "android": { "app_name": "Bayit" }
+}

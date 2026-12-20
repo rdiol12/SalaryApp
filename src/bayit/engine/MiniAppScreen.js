@@ -104,7 +104,7 @@ export default function MiniAppScreen({ app, layout, miniEngine, pageId, setPage
               <Ionicons name="color-wand-outline" size={22} color={T.accent} />
             </TouchableOpacity>
           ) : null}
-          <TouchableOpacity onPress={onClose} hitSlop={10} accessibilityLabel={t("חזרה ל-SalaryApp")}>
+          <TouchableOpacity onPress={onClose} hitSlop={10} accessibilityLabel={t("חזרה לבית")}>
             <Ionicons name="close-circle" size={28} color={T.textSecondary} />
           </TouchableOpacity>
         </View>
@@ -112,7 +112,7 @@ export default function MiniAppScreen({ app, layout, miniEngine, pageId, setPage
         <TouchableOpacity
           onPress={onClose}
           hitSlop={10}
-          accessibilityLabel={t("חזרה ל-SalaryApp")}
+          accessibilityLabel={t("חזרה לבית")}
           style={flip({ position: "absolute", top: insets.top + 6, left: 12, zIndex: 5 })}
         >
           <Ionicons name="close-circle" size={28} color={T.textSecondary} />

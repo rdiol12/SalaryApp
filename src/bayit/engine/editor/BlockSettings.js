@@ -25,7 +25,7 @@ const ACTION_CHOICES = [
   { action: "openMenu", label: "תפריט" },
   { action: "backup", label: "גיבוי" },
   { action: "haptic", label: "רטט קצר" },
-  { action: "closeMiniApp", label: "חזרה ל-SalaryApp" },
+  { action: "closeMiniApp", label: "חזרה לבית" },
 ];
 
 const Chips = ({ items, selected, onSelect }) => (

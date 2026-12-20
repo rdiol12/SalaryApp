@@ -18,7 +18,7 @@ const BIN = Platform.OS === "ios" ? "plugin.dylib" : "plugin.jar";
 
 export const pluginsSupported = () => !!Native;
 export const pluginsUnsupportedReason = () =>
-  !native ? t("תוספים עובדים רק בטלפון") : t("צריך גרסה חדשה של SalaryApp פעם אחת, עם טוען התוספים");
+  !native ? t("תוספים עובדים רק בטלפון") : t("צריך גרסה חדשה של בית פעם אחת, עם טוען התוספים");
 
 const b64 = (bytes) => {
   let s = "";
@@ -82,8 +82,8 @@ export async function loadPlugin(name) {
   if (!p) throw new Error(t("אין תוסף בשם {0}. מוסיפים אותו ב\"האפליקציות שלי\" ← תוספים.", name));
   if (!loadedInfo[p.path]) {
     const sig = pluginSignature(p.path);
-    if (sig.check === "unsigned") throw new Error(t("התוסף {0} לא חתום. ב-iPhone הוא צריך להיות חתום באותה תעודה כמו SalaryApp.", name));
-    if (sig.check === "otherTeam") throw new Error(t("התוסף {0} חתום בתעודה אחרת ({1}) מ-SalaryApp ({2}), אז iPhone לא יטען אותו.", name, sig.fileTeam, sig.appTeam));
+    if (sig.check === "unsigned") throw new Error(t("התוסף {0} לא חתום. ב-iPhone הוא צריך להיות חתום באותה תעודה כמו בית.", name));
+    if (sig.check === "otherTeam") throw new Error(t("התוסף {0} חתום בתעודה אחרת ({1}) מזו של בית ({2}), אז iPhone לא יטען אותו.", name, sig.fileTeam, sig.appTeam));
     const r = Native.load(p.path);
     if (!r?.ok) throw new Error(t("התוסף {0} לא נטען: {1}", name, r?.error || "?"));
     let info = null;

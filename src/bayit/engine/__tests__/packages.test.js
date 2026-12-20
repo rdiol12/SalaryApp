@@ -92,8 +92,8 @@ test("packages with native code go to the build list; ones in this build need no
   expect(buildListText({ "react-native-maps": "latest", "expo-sensors": "^58" })).toBe("react-native-maps, expo-sensors@^58");
 });
 
-test("packages SalaryApp has are refused", async () => {
-  await expect(installPackage("react", {}, get)).rejects.toThrow(/SalaryApp/);
+test("packages Bayit has are refused", async () => {
+  await expect(installPackage("react", {}, get)).rejects.toThrow(/בית/);
   expect(untgz(tgz({ "a.js": "x" }))["a.js"]).toBeInstanceOf(Uint8Array);
   expect(() => untgz(new Uint8Array([1, 2, 3]))).toThrow(PackageError);
 });

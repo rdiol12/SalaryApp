@@ -228,7 +228,7 @@ function HomeScreenSheet({ app, visible, onClose, onAdded }) {
 
   const iconChoices = [
     { key: "emoji", label: t("האימוג'י והצבע") },
-    { key: "original", label: t("האייקון של SalaryApp") },
+    { key: "original", label: t("האייקון של בית") },
     { key: "photo", label: photo ? t("התמונה שבחרתם") : t("תמונה מהגלריה…") },
   ];
 
@@ -428,7 +428,7 @@ function PackagesCard({ app, onChange }) {
       if (r.native) {
         setSpec("");
         addNative({ [name]: range });
-        setNote({ ok: t("{0} כבר בגרסה הזו של SalaryApp ({1})", name, r.native) });
+        setNote({ ok: t("{0} כבר בגרסה הזו של בית ({1})", name, r.native) });
         return;
       }
       const version = r.packages[r.name].version;
@@ -484,7 +484,7 @@ function PackagesCard({ app, onChange }) {
     <>
       <Text style={styles.groupTitle}>{t("חבילות")}</Text>
       <Text style={styles.hint}>
-        {t("חבילות מ-npm, כמו ב-package.json. SalaryApp מורידה רק כשלוחצים \"התקנה\", מקמפלת לבד, ואחר כך הכל עובד בלי אינטרנט. חבילה עם קוד Swift או Kotlin נכנסת לרשימה של הבנייה הבאה: מעתיקים את הרשימה לתיבה native_packages כשמתחילים בנייה.")}
+        {t("חבילות מ-npm, כמו ב-package.json. בית מוריד רק כשלוחצים \"התקנה\", מקמפל לבד, ואחר כך הכל עובד בלי אינטרנט. חבילה עם קוד Swift או Kotlin נכנסת לרשימה של הבנייה הבאה: מעתיקים את הרשימה לתיבה native_packages כשמתחילים בנייה.")}
       </Text>
       <View style={styles.card}>
         {Object.entries(manifest).map(([name, range]) => {
@@ -622,7 +622,7 @@ function PluginsScreen({ onBack }) {
         <Text style={styles.done}>{t("חזרה")}</Text>
       </TouchableOpacity>
       <Text style={styles.hint}>
-        {t("קוד מקומפל ב-Swift (iPhone) או Kotlin (Android) שנטען בלי גרסה חדשה של SalaryApp. אפליקציות קוראות לו עם api.plugin(\"שם\", ערכים). ב-iPhone התוסף צריך להיות חתום באותה תעודה כמו SalaryApp, כמו ב-LiveContainer.")}
+        {t("קוד מקומפל ב-Swift (iPhone) או Kotlin (Android) שנטען בלי גרסה חדשה של בית. אפליקציות קוראות לו עם api.plugin(\"שם\", ערכים). ב-iPhone התוסף צריך להיות חתום באותה תעודה כמו בית, כמו ב-LiveContainer.")}
       </Text>
       {!supported ? <Text style={[styles.hint, { color: T.red }]}>{pluginsUnsupportedReason()}</Text> : null}
       <View style={styles.card}>
@@ -638,9 +638,9 @@ function PluginsScreen({ onBack }) {
                   {p.description ? <Text style={styles.sub}>{p.description}</Text> : null}
                   <Text style={[styles.sub, { color: sig.check === "ok" ? T.green : sig.check === "unknown" ? T.textSecondary : T.red }]}>
                     {sig.check === "ok"
-                      ? t("חתום כמו SalaryApp")
+                      ? t("חתום כמו בית")
                       : sig.check === "otherTeam"
-                        ? t("חתום בתעודה אחרת ({0}, SalaryApp: {1})", sig.fileTeam, sig.appTeam)
+                        ? t("חתום בתעודה אחרת ({0}, בית: {1})", sig.fileTeam, sig.appTeam)
                         : sig.check === "unsigned"
                           ? t("לא חתום: iPhone לא יטען אותו")
                           : t("אי אפשר לבדוק את החתימה")}
@@ -929,7 +929,7 @@ function AppDetail({ draft, setDraft, dirty, onSave, onDelete, onOpen, onEditScr
         />
         {behavior.header === false ? (
           <Row
-            label={t("כפתור קטן לחזרה ל-SalaryApp")}
+            label={t("כפתור קטן לחזרה לבית")}
             sub={t("בלעדיו יוצאים רק מהקוד (api.close()), כמו באפליקציה נפרדת")}
             right={<Switch value={behavior.closeButton !== false} onValueChange={(v) => setBehavior({ closeButton: v })} trackColor={{ true: T.accent }} />}
           />
@@ -956,7 +956,7 @@ function AppDetail({ draft, setDraft, dirty, onSave, onDelete, onOpen, onEditScr
           sub={
             draft.permissions?.internet === true
               ? t("מותר: api.fetch ותמונות מהאינטרנט עובדים")
-              : t("כבוי. האפליקציה תשאל אם היא צריכה. SalaryApp עצמה תמיד בלי אינטרנט.")
+              : t("כבוי. האפליקציה תשאל אם היא צריכה. בית עצמו תמיד בלי אינטרנט.")
           }
           right={
             <Switch
@@ -1260,7 +1260,7 @@ export default function MiniAppsManager({
         ) : (
           <ScrollView contentContainerStyle={styles.body}>
             <Text style={styles.hint}>
-              {t("בונים אפליקציות שלמות בתוך SalaryApp: מסכים, עיצוב, נתונים וקוד. כל אפליקציה יכולה לקבל אייקון משלה במסך הבית. הכל נשמר בטלפון, בלי אינטרנט.")}
+              {t("בונים אפליקציות שלמות בתוך בית: מסכים, עיצוב, נתונים וקוד. כל אפליקציה יכולה לקבל אייקון משלה במסך הבית. הכל נשמר בטלפון, בלי אינטרנט.")}
             </Text>
             <View style={styles.card}>
               {apps.map((a) => (
@@ -1291,11 +1291,11 @@ export default function MiniAppsManager({
               <Row icon="hardware-chip-outline" label={t("תוספים (Swift / Kotlin)")} onPress={() => setShowPlugins(true)} last />
             </View>
             <Text style={styles.hint}>
-              {t("אפשר לטעון קובץ אפליקציה, קובצי קוד (.js .ts .py .lua .jsx .tsx), או קובץ ‎.zip עם App.jsx. אפשר גם לפתוח קובץ כזה מכל אפליקציה אחרת עם \"פתיחה ב-SalaryPro\".")}
+              {t("אפשר לטעון קובץ אפליקציה, קובצי קוד (.js .ts .py .lua .jsx .tsx), או קובץ ‎.zip עם App.jsx. אפשר גם לפתוח קובץ כזה מכל אפליקציה אחרת עם \"פתיחה באמצעות בית\".")}
             </Text>
             {MINI_APPS_DIR && Platform.OS === "ios" ? (
               <Text style={styles.hint}>
-                {t("כל אפליקציה נשמרת גם כתיקייה בקבצים ← בטלפון שלי ← SalaryPro ← miniapps. קבצים שמעתיקים לשם נטענים כשהאפליקציה נפתחת.")}
+                {t("כל אפליקציה נשמרת גם כתיקייה בקבצים ← בטלפון שלי ← בית ← miniapps. קבצים שמעתיקים לשם נטענים כשהאפליקציה נפתחת.")}
               </Text>
             ) : null}
           </ScrollView>

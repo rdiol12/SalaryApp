@@ -156,10 +156,10 @@ export const runtimeSupported = () => !!Native?.runtime;
 /** Runs one request from an app (already allowed by the user). deliver: sends a callback's calls to the app. */
 export async function runRuntime(args, appId, deliver) {
   if (!onPhone) throw new Error(t("זה עובד רק בטלפון"));
-  if (!Native?.runtime) throw new Error(t("צריך גרסה חדשה של SalaryApp פעם אחת, עם הגישה הישירה לטלפון"));
+  if (!Native?.runtime) throw new Error(t("צריך גרסה חדשה של בית פעם אחת, עם הגישה הישירה לטלפון"));
   let req = cleanRuntimeRequest(args);
-  if (SWIFT_OPS.includes(req.op) && !(Native.bridgeVersion >= 5)) throw new Error(t("צריך גרסה חדשה של SalaryApp פעם אחת, עם הקריאה לפונקציות Swift"));
-  if (req.op === "find" && !(Native.bridgeVersion >= 5)) throw new Error(t("צריך גרסה חדשה של SalaryApp פעם אחת, עם החיפוש של פונקציות Kotlin"));
+  if (SWIFT_OPS.includes(req.op) && !(Native.bridgeVersion >= 5)) throw new Error(t("צריך גרסה חדשה של בית פעם אחת, עם הקריאה לפונקציות Swift"));
+  if (req.op === "find" && !(Native.bridgeVersion >= 5)) throw new Error(t("צריך גרסה חדשה של בית פעם אחת, עם החיפוש של פונקציות Kotlin"));
   if (req.op === "swiftAuto") req = await describeSwiftCall(req, (r) => ask({ ...r, owner: String(appId || "") }));
   if (req.callback) {
     if (typeof deliver !== "function") throw new Error(t("לא הייתה תשובה"));

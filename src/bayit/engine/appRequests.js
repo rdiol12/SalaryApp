@@ -18,7 +18,7 @@ const load = (get) => {
   try {
     return get();
   } catch {
-    throw new Error(t("צריך גרסה חדשה של SalaryApp בשביל זה"));
+    throw new Error(t("צריך גרסה חדשה של בית בשביל זה"));
   }
 };
 const denied = () => new Error(t("לא ניתנה הרשאה"));

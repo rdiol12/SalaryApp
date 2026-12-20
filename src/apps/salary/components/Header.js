@@ -8,7 +8,7 @@ import { BlurView } from "expo-blur";
 import { darkTheme as T, themedStyles } from "../../../shared/theme.js";
 import { t } from "../../../shared/i18n";
 
-export default function Header({ viewMode, title, setViewMode, onOpenMenu }) {
+export default function Header({ viewMode, title, setViewMode, onOpenMenu, onHome }) {
   // The page's title from the UI engine's layout; the fixed titles stay as
   // a fallback.
   const getTitle = () => {
@@ -53,7 +53,22 @@ export default function Header({ viewMode, title, setViewMode, onOpenMenu }) {
             <Ionicons name="menu-outline" size={26} color="#fff" />
           </TouchableOpacity>
           <Text style={styles.title}>{getTitle()}</Text>
-          <View style={styles.rightSpacer} />
+          {onHome ? (
+            <TouchableOpacity
+              onPress={() => {
+                triggerHaptic();
+                onHome();
+              }}
+              style={styles.settingsBtn}
+              activeOpacity={0.6}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              accessibilityLabel={t("חזרה לבית")}
+            >
+              <Ionicons name="home-outline" size={24} color="#fff" />
+            </TouchableOpacity>
+          ) : (
+            <View style={styles.rightSpacer} />
+          )}
         </LinearGradient>
       </BlurView>
     </View>

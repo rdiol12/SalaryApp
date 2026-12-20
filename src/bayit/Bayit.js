@@ -110,6 +110,7 @@ import useMiniAppLinks from "./hooks/useMiniAppLinks.js";
 import { isKnownBlockType } from "./engine/registry.js";
 import { runPhoneAction } from "./engine/phoneActions.js";
 import { deleteAppFiles } from "./engine/deleteApp.js";
+import Launcher, { SALARY_APP_ID } from "./Launcher.js";
 
 /** Time in the background after which the app lock asks again. */
 const LOCK_AFTER_MS = 60 * 1000;
@@ -165,6 +166,19 @@ export default function App() {
   // A mini app open full screen (from "My apps" or its home screen icon).
   // Its own look replaces the app's while it is open.
   const [openMiniId, setOpenMiniId] = useState(null);
+  // Bayit's home screen (Launcher): every app as a tile. It covers the
+  // salary app, which stays mounted under it so its month, tab and open
+  // sheets are kept when the user comes back.
+  const [homeOpen, setHomeOpen] = useState(true);
+  const openSalary = () => {
+    setOpenMiniId(null);
+    setHomeOpen(false);
+  };
+  // Closing an app goes back to the home screen.
+  const closeMini = () => {
+    setOpenMiniId(null);
+    setHomeOpen(true);
+  };
   const openMini = openMiniId ? findMiniApp(fullConfig, openMiniId) : null;
   const miniOverride = openMini ? themeOverrideOf(openMini.theme, openMini.id) : null;
   if (miniOverride) miniOverride.fontFamily = fontFamilyFor(miniOverride.font, Platform.OS);
@@ -452,6 +466,7 @@ export default function App() {
     saveShiftForJob(jobId, clockData.date, toSave);
     // Scripts that run when a shift ends (after it is saved).
     setTimeout(() => scriptEvents.current?.("shiftEnd", { date: clockData.date, shift: toSave, jobId }), 300);
+    if (show || Number(clocked.totalHours) > LONG_SHIFT_HOURS) setHomeOpen(false);
     if ((show || Number(clocked.totalHours) > LONG_SHIFT_HOURS) && jobId !== config.jobId) {
       setActiveJob(jobId);
     }
@@ -501,7 +516,10 @@ export default function App() {
   useWidgetLinks({
     ready: settingsLoaded && onboardingDone === true,
     enabledModules: config.enabledModules,
-    onView: setViewMode,
+    onView: (view) => {
+      setViewMode(view);
+      openSalary();
+    },
   });
 
   // Face ID / passcode lock (settings > נעילה): on launch, and when the app
@@ -585,7 +603,7 @@ export default function App() {
     // Mini apps. setStore only means something inside one (MiniAppScreen).
     setStore: () => {},
     openMiniApp: ({ id }) => openMiniAppById(id),
-    closeMiniApp: () => setOpenMiniId(null),
+    closeMiniApp: () => closeMini(),
   });
   const engine = {
     data: buildDataContext({
@@ -655,7 +673,7 @@ export default function App() {
     onSaveStore: (store) => openMini && saveMiniStore(openMini.id, store),
     onSetPermission: (key, value) =>
       openMini && changeMiniApp(openMini.id, (a) => ({ ...a, permissions: { ...(a.permissions || {}), [key]: value } })),
-    onClose: () => setOpenMiniId(null),
+    onClose: closeMini,
     pageId: miniPageId,
     setPageId: setMiniPageId,
   });
@@ -708,7 +726,7 @@ export default function App() {
         if (!app) return;
         changeMiniApp(app.id, (a) => ({ ...a, permissions: { ...(a.permissions || {}), native: false } }));
         Alert.alert(
-          tr("SalaryApp נסגרה בגלל {0}", app.name),
+          tr("בית נסגר בגלל {0}", app.name),
           tr("זה קרה בקריאה ישירה לטלפון ({0}). הגישה הישירה של האפליקציה כובתה. אפשר להפעיל אותה שוב ב\"האפליקציות שלי\".", crash.call || ""),
         );
       });
@@ -739,11 +757,37 @@ export default function App() {
       Alert.alert("", tr("הקובץ לא נקרא"));
     }
   };
+  // Open straight into an app at launch, when the user chose one (long-press
+  // on its tile on the home screen).
+  const startAppApplied = useRef({ salary: false, app: false });
+  useEffect(() => {
+    const start = fullConfig.startApp;
+    const done = startAppApplied.current;
+    if (settingsLoaded && !done.salary) {
+      done.salary = true;
+      if (start === SALARY_APP_ID) setHomeOpen(false);
+    }
+    if (miniFilesLoaded && !done.app) {
+      done.app = true;
+      if (start && start !== SALARY_APP_ID && findMiniApp(fullConfigRef.current, start)) openMiniAppById(start);
+    }
+  }, [settingsLoaded, miniFilesLoaded]);
+
   useMiniAppLinks({
     ready: settingsLoaded && miniFilesLoaded && onboardingDone === true,
     onOpen: openMiniAppById,
     onFile: openOutsideFile,
   });
+
+  // The salary tile's line on the home screen: this month's net so far.
+  const salaryNote = () => {
+    try {
+      const net = buildDataContext({ config, shifts, displayDate: new Date(), getFilteredShifts, clock }).month.net;
+      return net ? `₪${Math.round(net).toLocaleString()}` : null;
+    } catch (e) {
+      return null;
+    }
+  };
 
   // Show loading spinner while checking AsyncStorage
   if (onboardingDone === null || !settingsLoaded) {
@@ -794,6 +838,7 @@ export default function App() {
               title={currentPage?.title}
               setViewMode={setViewMode}
               onOpenMenu={() => setDrawerOpen(true)}
+              onHome={() => setHomeOpen(true)}
             />
 
             <JobSwitcher
@@ -1023,6 +1068,27 @@ export default function App() {
                 }
               }}
             />
+            {homeOpen ? (
+              <Launcher
+                apps={miniApps}
+                startApp={fullConfig.startApp || null}
+                salaryNote={salaryNote()}
+                clockedIn={clock.clockedIn}
+                onOpenSalary={openSalary}
+                onOpenApp={openMiniAppById}
+                onManageApps={() => setMiniManager({})}
+                onOpenSettings={() => {
+                  openSalary();
+                  setModals((m) => ({ ...m, settings: true }));
+                }}
+                onSetStartApp={(id) =>
+                  updateFullConfig((c) => {
+                    const { startApp, ...rest } = c;
+                    return id ? { ...rest, startApp: id } : rest;
+                  })
+                }
+              />
+            ) : null}
             {openMini && openMiniLayout && miniEngine ? (
               <MiniAppScreen
                 app={openMini}
@@ -1030,10 +1096,10 @@ export default function App() {
                 miniEngine={miniEngine}
                 pageId={openMiniLayout.pages[miniPageId] ? miniPageId : openMiniLayout.tabs[0]}
                 setPageId={setMiniPageId}
-                onClose={() => setOpenMiniId(null)}
+                onClose={closeMini}
                 onEdit={() => {
                   const id = openMini.id;
-                  setOpenMiniId(null);
+                  closeMini();
                   setMiniManager({ appId: id });
                 }}
               />

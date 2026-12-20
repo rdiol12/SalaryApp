@@ -145,7 +145,7 @@ export default function OnboardingScreen({ onComplete, onRestore, language, onLa
             <View style={styles.logoCircle}>
               <Ionicons name="time" size={64} color="#fff" />
             </View>
-            <Text style={styles.bigTitle}>{t("ברוכים הבאים ל-SalaryApp")}</Text>
+            <Text style={styles.bigTitle}>{t("ברוכים הבאים לבית")}</Text>
             <Text style={styles.subtitle}>{t("נגדיר כמה פרטים לפני שנתחיל")}</Text>
             <View style={styles.langRow}>
               {[

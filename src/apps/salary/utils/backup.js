@@ -74,7 +74,7 @@ export const parseBackup = (text) => {
     throw new BackupError(t("הקובץ אינו קובץ JSON תקין"));
   }
   if (!isObject(data) || !isObject(data.config)) {
-    throw new BackupError(t("הקובץ אינו קובץ גיבוי של SalaryApp"));
+    throw new BackupError(t("הקובץ אינו קובץ גיבוי של בית"));
   }
 
   let jobShifts;

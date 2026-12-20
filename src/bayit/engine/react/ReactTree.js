@@ -197,7 +197,7 @@ export function MiniNode({ node, send, inText = false }) {
     if (!Comp) {
       return (
         <View style={[{ padding: 12, borderRadius: 10, backgroundColor: "#FFF3CD" }, props.style]}>
-          <RNText style={{ color: "#7A5A00" }}>{t("{0} לא נמצאת בגרסה הזו של SalaryApp. מוסיפים אותה לבנייה הבאה.", pkg)}</RNText>
+          <RNText style={{ color: "#7A5A00" }}>{t("{0} לא נמצאת בגרסה הזו של בית. מוסיפים אותה לבנייה הבאה.", pkg)}</RNText>
         </View>
       );
     }
@@ -209,7 +209,7 @@ export function MiniNode({ node, send, inText = false }) {
     if (!Host) {
       return (
         <View style={[{ padding: 12, borderRadius: 10, backgroundColor: "#FFF3CD" }, props.style]}>
-          <RNText style={{ color: "#7A5A00" }}>{t("צריך גרסה חדשה של SalaryApp פעם אחת, עם תצוגות של הטלפון")}</RNText>
+          <RNText style={{ color: "#7A5A00" }}>{t("צריך גרסה חדשה של בית פעם אחת, עם תצוגות של הטלפון")}</RNText>
         </View>
       );
     }

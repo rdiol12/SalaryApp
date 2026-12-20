@@ -946,7 +946,7 @@ const JSX = String.raw`
         if (NODE_ONLY[spec]) throw new Error("החבילה צריכה את " + spec + " של Node, שאין בטלפון");
         var n = pkName(spec);
         if (!PK[n]) {
-          if (builtins[n]) throw new Error("אין " + spec + " ב-SalaryApp");
+          if (builtins[n]) throw new Error("אין " + spec + " בבית");
           throw new Error("החבילה " + n + " לא מותקנת. מוסיפים אותה בדף של האפליקציה, ב\"חבילות\"");
         }
         var sub = spec.slice(n.length + 1);

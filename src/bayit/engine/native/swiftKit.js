@@ -55,7 +55,7 @@ export function cleanSwiftRequest(args = {}) {
 export async function runSwift(req) {
   if (!onPhone) throw new Error(t("קריאות Swift עובדות רק בטלפון"));
   if (!Native || typeof Native.swift !== "function") {
-    throw new Error(t("צריך גרסה חדשה של SalaryApp פעם אחת, עם קריאות Swift"));
+    throw new Error(t("צריך גרסה חדשה של בית פעם אחת, עם קריאות Swift"));
   }
   if (req.name.startsWith("ai.") && Platform.OS !== "ios") {
     if (req.name === "ai.status") return { available: false, reason: "iPhoneOnly" };

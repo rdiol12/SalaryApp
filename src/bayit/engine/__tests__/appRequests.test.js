@@ -239,7 +239,7 @@ describe("Swift calls (CryptoKit, Apple Intelligence)", () => {
     expect(() => cleanSwiftRequest({ name: "crypto.sha256", args: { data: "x".repeat(6 * 1024 * 1024) } })).toThrow();
   });
   test("an older build says it needs a new version", async () => {
-    await expect(handleAppRequest("swift", { name: "crypto.sha256", args: { data: "hi" } }, {})).rejects.toThrow("SalaryApp");
+    await expect(handleAppRequest("swift", { name: "crypto.sha256", args: { data: "hi" } }, {})).rejects.toThrow("גרסה חדשה של בית");
   });
 });
 

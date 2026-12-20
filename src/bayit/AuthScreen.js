@@ -10,7 +10,7 @@ import Text from "../shared/i18n/Text";
 import * as LocalAuthentication from "expo-local-authentication";
 import Ionicons from "../shared/i18n/Ionicons";
 import { darkTheme as T, themedStyles } from "../shared/theme.js";
-import { t } from "../shared/i18n";
+import { t, appName } from "../shared/i18n";
 
 const { width } = Dimensions.get("window");
 
@@ -71,7 +71,7 @@ export default function AuthScreen({ onAuthenticated, isEnabled }) {
           <View style={styles.iconCircle}>
             <Ionicons name="lock-closed" size={50} color={T.accent} />
           </View>
-          <Text style={styles.title}>SalaryApp</Text>
+          <Text style={styles.title}>{appName()}</Text>
           <Text style={styles.subtitle}>{t("האפליקציה נעולה")}</Text>
         </View>
 

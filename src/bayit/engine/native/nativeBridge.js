@@ -18,7 +18,7 @@ import { t } from "../../../shared/i18n";
 
 const loaded = {};
 function load(pkg, list = NATIVE_PACKAGES) {
-  if (!list[pkg]) throw new Error(t("{0} לא נמצאת בגרסה הזו של SalaryApp. מוסיפים אותה לבנייה הבאה.", pkg));
+  if (!list[pkg]) throw new Error(t("{0} לא נמצאת בגרסה הזו של בית. מוסיפים אותה לבנייה הבאה.", pkg));
   if (!loaded[pkg]) {
     try {
       const m = list[pkg].load();

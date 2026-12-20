@@ -29,7 +29,7 @@ import Animated, { FadeIn, FadeInUp, FadeInDown, SlideInRight, SlideInLeft, Zoom
 import { isRTL, t } from "../../../shared/i18n";
 import { nativeComponent, toPlain } from "../native/nativeBridge.js";
 import { nativeHostView } from "../native/hostView.js";
-import { AppBottomSheet, AppDatePicker, AppSwipeRow } from "./AppParts.js";
+import { AppBottomSheet, AppDatePicker, AppSwipeRow, AppStackHost, AppStackScreen, AppDrawPad, AppTouchArea, AppFollow } from "./AppParts.js";
 
 const SVG_PARTS = { Svg, Path, Circle, Rect, Line, Polyline, Polygon, G, Ellipse };
 const ENTERING = {
@@ -88,6 +88,10 @@ const EVENT_ARGS = {
   onChangeText: (text) => [String(text)],
   onChange: (v) => [toPlain(v?.nativeEvent ?? v) ?? null],
   onAction: (key) => [String(key)],
+  onBack: () => [],
+  onStroke: (s) => [toPlain(s) ?? null],
+  onMove: (p) => [toPlain(p) ?? null],
+  onDrop: (p) => [toPlain(p) ?? null],
   onValueChange: (v) => [v],
   onSubmitEditing: (e) => [{ text: e?.nativeEvent?.text ?? "" }],
   onEndEditing: (e) => [{ text: e?.nativeEvent?.text ?? "" }],
@@ -293,6 +297,24 @@ export function MiniNode({ node, send, inText = false }) {
           {renderChildren(node.children, send)}
         </AppSwipeRow>
       );
+    case "StackHost":
+      return <AppStackHost style={props.style}>{renderChildren(node.children, send)}</AppStackHost>;
+    case "StackScreen":
+      return (
+        <AppStackScreen {...props} rtl={dir === "rtl"} onBack={events.onBack}>
+          {renderChildren(node.children, send)}
+        </AppStackScreen>
+      );
+    case "DrawPad":
+      return <AppDrawPad {...props} onStroke={events.onStroke} />;
+    case "TouchArea":
+      return (
+        <AppTouchArea {...props} onMove={events.onMove} onDrop={events.onDrop}>
+          {renderChildren(node.children, send)}
+        </AppTouchArea>
+      );
+    case "Follow":
+      return <AppFollow {...props}>{renderChildren(node.children, send)}</AppFollow>;
     case "AnimatedView": {
       const { entering, layout, ...rest } = props;
       return (

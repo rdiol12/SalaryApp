@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { View, Text, Pressable, ScrollView, Modal, TextInput } from "react-native";
+import { View, Text, Pressable, ScrollView, TextInput } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { useData, useStore, api, Icon, AnimatedView } from "salaryapp";
+import { useData, useStore, api, Icon, BottomSheet, AnimatedView } from "salaryapp";
 import dayjs from "dayjs";
 import Dial from "./Dial";
 
@@ -115,10 +115,8 @@ export default function App() {
         ) : null}
       </ScrollView>
 
-      <Modal visible={sheet} transparent animationType="slide" onRequestClose={() => setSheet(false)}>
-        <Pressable style={{ flex: 1, backgroundColor: "rgba(5,8,25,0.6)" }} onPress={() => setSheet(false)} />
-        <View style={{ backgroundColor: C.card, borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 22, paddingBottom: 40, gap: 16 }}>
-          <View style={{ alignSelf: "center", width: 40, height: 5, borderRadius: 3, backgroundColor: C.line }} />
+      <BottomSheet visible={sheet} onClose={() => setSheet(false)} backgroundColor={C.card} handleColor={C.line}>
+        <View style={{ gap: 16 }}>
           {[["שכר לשעה", rate, setRate, "₪"], ["משמרת רגילה", plan, setPlan, "שעות"]].map(([label, v, set, unit]) => (
             <View key={label} style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
               <Text style={{ color: C.moon, fontSize: 17, flex: 1 }}>{label}</Text>
@@ -128,7 +126,7 @@ export default function App() {
             </View>
           ))}
         </View>
-      </Modal>
+      </BottomSheet>
     </LinearGradient>
   );
 }

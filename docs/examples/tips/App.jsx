@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { View, Text, TextInput, Pressable, ScrollView, Modal, StyleSheet } from "react-native";
+import { View, Text, TextInput, Pressable, ScrollView, StyleSheet } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { useData, useStore, api, Stack, useNav, Icon, LineChart, AnimatedView } from "salaryapp";
+import { useData, useStore, api, Stack, useNav, Icon, BottomSheet, SwipeRow, LineChart, AnimatedView } from "salaryapp";
 import dayjs from "dayjs";
 import Stat from "./Stat";
 
@@ -47,6 +47,7 @@ function Home() {
         <Text style={styles.section}>אחרונים</Text>
         {tips.slice().reverse().map((t) => (
           <AnimatedView key={t.id} entering="up" layout>
+            <SwipeRow actions={[{ key: "delete", label: "מחיקה", icon: "trash", color: "#FF3B30" }]} onAction={() => { setTips(tips.filter((x) => x.id !== t.id)); api.haptic("warning"); }} style={styles.row}>
             <Pressable style={styles.item} onPress={() => nav.push("tip", { id: t.id })}>
               <View style={styles.itemIcon}><Icon name="wallet" size={20} color="#34C759" /></View>
               <View style={{ flex: 1 }}>
@@ -55,6 +56,7 @@ function Home() {
               </View>
               <Icon name="chevron-back" size={18} color="#C7C7CC" />
             </Pressable>
+            </SwipeRow>
           </AnimatedView>
         ))}
       </ScrollView>
@@ -79,10 +81,8 @@ function AddTip({ visible, onClose, onAdd }) {
     setNote("");
   };
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.sheetBack}>
-        <View style={styles.sheet}>
-          <View style={styles.handle} />
+    <BottomSheet visible={visible} onClose={onClose} backgroundColor="#F2F2F7">
+        <View style={{ gap: 12 }}>
           <Text style={styles.sheetTitle}>טיפ חדש</Text>
           <TextInput style={styles.amount} value={amount} onChangeText={setAmount} placeholder="₪0" keyboardType="numeric" />
           <TextInput style={styles.input} value={note} onChangeText={setNote} placeholder="הערה (לא חובה)" />
@@ -94,8 +94,7 @@ function AddTip({ visible, onClose, onAdd }) {
             <Text style={{ color: "#8E8E93", fontSize: 16 }}>ביטול</Text>
           </Pressable>
         </View>
-      </View>
-    </Modal>
+    </BottomSheet>
   );
 }
 
@@ -147,14 +146,12 @@ const styles = StyleSheet.create({
   card: { backgroundColor: "#fff", borderRadius: 20, padding: 16, gap: 10, marginHorizontal: 16, marginTop: 12 },
   cardTitle: { fontSize: 17, fontWeight: "700" },
   section: { fontSize: 20, fontWeight: "800", marginHorizontal: 20, marginTop: 20, marginBottom: 4 },
-  item: { backgroundColor: "#fff", borderRadius: 18, padding: 14, marginHorizontal: 16, marginTop: 8, flexDirection: "row", alignItems: "center", gap: 12 },
+  row: { borderRadius: 18, overflow: "hidden", marginHorizontal: 16, marginTop: 8 },
+  item: { backgroundColor: "#fff", padding: 14, flexDirection: "row", alignItems: "center", gap: 12 },
   itemIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: "#E8F8EE", alignItems: "center", justifyContent: "center" },
   itemText: { fontSize: 18, fontWeight: "700" },
   itemSub: { color: "#8E8E93", fontSize: 14 },
   fab: { position: "absolute", bottom: 28, left: 24, width: 64, height: 64, borderRadius: 32, backgroundColor: "#0E9F6E", alignItems: "center", justifyContent: "center", shadowColor: "#000", shadowOpacity: 0.25, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 6 },
-  sheetBack: { flex: 1, backgroundColor: "rgba(0,0,0,0.35)", justifyContent: "flex-end" },
-  sheet: { backgroundColor: "#F2F2F7", borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, paddingBottom: 36, gap: 12 },
-  handle: { alignSelf: "center", width: 40, height: 5, borderRadius: 3, backgroundColor: "#C7C7CC" },
   sheetTitle: { fontSize: 22, fontWeight: "800", textAlign: "center" },
   amount: { backgroundColor: "#fff", borderRadius: 16, padding: 16, fontSize: 34, fontWeight: "800", textAlign: "center" },
   input: { backgroundColor: "#fff", borderRadius: 16, padding: 14, fontSize: 17 },

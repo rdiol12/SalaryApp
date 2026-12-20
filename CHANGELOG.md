@@ -9,12 +9,19 @@ so a change reaches the phone in the first build made after it merged.
 ### Notifications for each app
 - Every app inside בית can send notifications, shown with that app's own name and picture (its emoji and color, its home screen icon, or a photo you pick). They're off until you allow them for that app, from a one-time question or a switch in its settings, and a test button shows how they look. Tapping one opens that app. On Android each app gets its own notification category. Apps use `api.notifications.send()` now, or `.schedule()` for a time or a repeat; the scripts' `notify()` uses the same switch. All local, no server ([#112](https://github.com/rdiol12/SalaryApp/pull/112))
 
+### Apps feel native
+- Screens inside an app (`<Stack>`) follow the finger on a swipe back from the screen's edge, and each open screen keeps what it held. From an app's first screen the same swipe moves the whole app away, and pulling the handle at the top down drags the app closed. New parts drawn on the phone's side with no round trip: `<DrawPad>` (the line appears under the finger) and `<TouchArea>` with `<Follow>` (a part that sticks to the finger, for games). The example apps now use bottom sheets instead of pop-ups and swipe to delete rows ([#109](https://github.com/rdiol12/SalaryApp/pull/109))
+
 ### Code editor
 - The code editor is now a pro editor: syntax colors, line numbers that stay in line (long lines scroll sideways), brackets and quotes that close themselves, Enter keeps the indent, a coding key row above the keyboard (Tab, brackets, arrows, undo/redo), find and replace, a Prettier "format" button, comment toggle, full screen and font size, a console for `console.log` after a test run, tap an error to jump to its line, and suggestions for your own names, keywords and what your modules export. Android now shows code in a monospaced font ([#106](https://github.com/rdiol12/SalaryApp/pull/106))
 - Each app has a code workspace like a desktop editor: its folder (app.json, modules/, screens/) in a side panel, open files as tabs. App folders moved to Files → Bayit → apps ([#106](https://github.com/rdiol12/SalaryApp/pull/106))
 - AI help in the editor: with your own Claude or OpenAI key (goes online only when you tap send, off until you turn it on), or offline by copying the request to any AI app and pasting the answer back. Changes are shown before they apply ([#106](https://github.com/rdiol12/SalaryApp/pull/106))
 
+### Salary in the sandbox
+- The shift list can run in the sandbox like the apps you build: Settings → Display → "New screens (preview)". Off brings back the old list ([#110](https://github.com/rdiol12/SalaryApp/pull/110))
+
 ### בית (Bayit), the main app
+- בית has its own icon: a house with app tiles for a window, on the app's blue (new splash mark and Android adaptive icon too). Builds now say Bayit: the workflow is "Build בית (Bayit)", and the files are `Bayit.ipa` and `Bayit.apk`. The bundle id, App Group and data stay the same, so it installs over the old app ([#108](https://github.com/rdiol12/SalaryApp/pull/108))
 - The app is now called בית (Bayit in English) and opens on its own home screen: salary is one app on it, next to the apps you built. Long-press a tile to open that app right away at launch. The salary screen has a home button, and closing any app returns home. The code is split to match: `src/bayit` (the main app and its app engine), `src/apps/salary` (the salary app) and `src/shared` ([#103](https://github.com/rdiol12/SalaryApp/pull/103))
 
 ## December 19, 2026

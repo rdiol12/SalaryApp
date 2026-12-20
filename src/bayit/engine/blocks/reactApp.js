@@ -84,7 +84,13 @@ export async function appBack() {
   return false;
 }
 
-function ReactAppBlock({ code, height, engine }) {
+/**
+ * One React screen in the sandbox. Apps people build pass only code; the
+ * salary app's own screens (src/apps/salary/sandbox) also pass `data`, what
+ * the screen draws from (useData() gives it), and `builtIn`, so changes
+ * they ask for are confirmed the way the salary app always asked.
+ */
+export function ReactAppBlock({ code, height, engine, data: screenData = null, builtIn = false }) {
   const host = useScriptHost();
   const mini = engine?.miniApp || null;
   const [tree, setTree] = useState(null);
@@ -102,6 +108,7 @@ function ReactAppBlock({ code, height, engine }) {
     const eng = engineRef.current;
     const specs = scriptActionsToRun(actions);
     if (!specs.length || !eng) return;
+    if (builtIn) return runBuiltInActions(specs, eng);
     const review = reviewScriptActions(specs, eng.app?.shifts || {});
     const go = async () => {
       if (review.changesData && eng.app?.snapshotData) {
@@ -122,6 +129,26 @@ function ReactAppBlock({ code, height, engine }) {
         { text: t("אישור"), onPress: go },
       ]);
     } else go();
+  };
+
+  // The salary app's own screens: a delete asks like the old screens did;
+  // nothing else asks, since these are the app's own buttons.
+  const runBuiltInActions = (specs, eng) => {
+    const run = (list) => list.forEach((spec) => {
+      try {
+        eng.runAction(spec);
+      } catch {
+        setError({ error: t("הפעולה {0} נכשלה", spec.action) });
+      }
+    });
+    const deletes = specs.filter((s) => s.action === "deleteShift");
+    const rest = specs.filter((s) => s.action !== "deleteShift");
+    run(rest);
+    if (!deletes.length) return;
+    Alert.alert(t("מחיקה"), t("האם למחוק משמרת זו?"), [
+      { text: t("ביטול"), style: "cancel" },
+      { text: t("מחק"), style: "destructive", onPress: () => run(deletes) },
+    ]);
   };
 
   // Asks once whether this app may use the internet (or call the phone's
@@ -230,7 +257,7 @@ function ReactAppBlock({ code, height, engine }) {
         {
           code: String(code || ""),
           modules: mini?.modules || [],
-          data: engine ? scriptDataOf(engine) : {},
+          data: screenData || (engine ? scriptDataOf(engine) : {}),
           appStore: store,
           os: Platform.OS,
           window: Dimensions.get("window"),
@@ -295,7 +322,8 @@ function ReactAppBlock({ code, height, engine }) {
   }, []);
 
   // New salary values, or a store changed elsewhere: the app redraws.
-  const dataKey = dataKeyOf(engine);
+  const screenJson = screenData ? JSON.stringify(screenData) : null;
+  const dataKey = screenJson ?? dataKeyOf(engine);
   const storeJson = JSON.stringify(mini?.getStore?.() || {});
   const first = useRef(true);
   useEffect(() => {
@@ -303,12 +331,12 @@ function ReactAppBlock({ code, height, engine }) {
       first.current = false;
       return;
     }
-    if (!session.current || !engine) return;
+    if (!session.current || (!engine && !screenData)) return;
     const storeChanged = storeJson !== sentStore.current;
     sentStore.current = storeJson;
     session.current.send({
       type: "data",
-      data: scriptDataOf(engine),
+      data: screenData || scriptDataOf(engine),
       appStore: storeChanged ? JSON.parse(storeJson) : undefined,
     });
   }, [dataKey, storeJson]);

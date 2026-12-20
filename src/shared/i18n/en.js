@@ -1363,4 +1363,6 @@ export default {
   "לאפשר ל-{0} לשלוח התראות? הן יופיעו עם השם והתמונה של {0}. אפשר לכבות בכל רגע ב\"האפליקציות שלי\".": "Let {0} send notifications? They will show with the name and picture of {0}. You can turn them off any time in \"My apps\".",
   "שליחת התראת ניסיון": "Send a test notification",
   "כבוי. האפליקציה תשאל אם היא צריכה.": "Off. The app will ask if it needs to.",
+  "מסכים חדשים (ניסיון)": "New screens (preview)",
+  "הגרסה החדשה של המסך רצה כמו האפליקציות שבונים בבית. כיבוי מחזיר את המסך הקודם.": "The new version of the screen runs like the apps you build in Bayit. Turning it off brings back the old screen.",
 };

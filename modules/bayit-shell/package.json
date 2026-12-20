@@ -1,0 +1,9 @@
+{
+  "name": "bayit-shell",
+  "version": "1.0.0",
+  "description": "A real command shell for the code editor: ios_system on iPhone, the system shell on Android",
+  "private": true,
+  "license": "MIT",
+  "author": "SalaryPro",
+  "homepage": "https://github.com/rdiol12/SalaryApp"
+}

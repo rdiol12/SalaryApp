@@ -1349,4 +1349,13 @@ export default {
   "החלפה": "Replace",
   "הכול": "All",
   "קונסול": "Console",
+  // Terminal of the code workspace
+  "טרמינל": "Terminal",
+  "הקלידו help לרשימת הפקודות": "Type help for the list of commands",
+  "פקודות מערכת:": "System commands:",
+  "סוף הקלט": "End of input",
+  "עצירת הפקודה": "Stop the command",
+  "ניקוי המסך": "Clear the screen",
+  "סגירת הטרמינל": "Close the terminal",
+  "פקודה": "Command",
 };

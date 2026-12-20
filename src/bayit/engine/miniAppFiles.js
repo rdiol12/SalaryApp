@@ -54,6 +54,63 @@ const ensureDir = async (dir) => {
 
 const lastWritten = new Map(); // id -> JSON written, so unchanged apps aren't rewritten
 
+async function writeOneApp(app) {
+  const dir = `${MINI_APPS_DIR}${app.id}/`;
+  await ensureDir(`${dir}modules/`);
+  await FileSystem.writeAsStringAsync(`${dir}app.json`, JSON.stringify(appFileOf(app), null, 2));
+  const keep = new Set();
+  for (const m of app.modules || []) {
+    const name = moduleFileName(m);
+    keep.add(name);
+    await FileSystem.writeAsStringAsync(`${dir}modules/${name}`, m.code || "");
+  }
+  for (const f of await FileSystem.readDirectoryAsync(`${dir}modules/`)) {
+    if (!keep.has(f) && langFromFileName(f)) await FileSystem.deleteAsync(`${dir}modules/${f}`, { idempotent: true });
+  }
+}
+
+async function readModulesIn(dir) {
+  const modules = [];
+  let modulesMtime = 0;
+  const modDir = await FileSystem.getInfoAsync(`${dir}modules/`);
+  if (modDir.exists) {
+    for (const f of await FileSystem.readDirectoryAsync(`${dir}modules/`)) {
+      const lang = langFromFileName(f);
+      if (!lang) continue;
+      const fi = await FileSystem.getInfoAsync(`${dir}modules/${f}`);
+      if (fi.isDirectory) continue;
+      modulesMtime = Math.max(modulesMtime, fi.modificationTime || 0);
+      modules.push({ name: cleanModuleName(f), lang, code: await FileSystem.readAsStringAsync(`${dir}modules/${f}`) });
+    }
+  }
+  modules.sort((a, b) => a.name.localeCompare(b.name));
+  return { modules, modulesMtime };
+}
+
+/** The folder of one app (a file:// path ending in /), or null on web. */
+export const appFolderOf = (id) => (native ? `${MINI_APPS_DIR}${id}/` : null);
+
+/**
+ * Writes one app's folder now, as it is in the editor (not yet saved), so the
+ * terminal sees the same files. The next save writes it again.
+ */
+export async function writeAppFolder(app) {
+  if (!native) return;
+  await appsDirReady();
+  await writeOneApp(app);
+  lastWritten.delete(app.id);
+}
+
+/** The modules in one app's folder, as the terminal left them: [{ name, lang, code }]. */
+export async function readAppModules(id) {
+  if (!native) return null;
+  try {
+    return (await readModulesIn(appFolderOf(id))).modules;
+  } catch {
+    return null;
+  }
+}
+
 /** Writes the apps that changed since the last write, and removes folders of deleted ones. */
 export async function writeMiniAppFiles(apps) {
   if (!native) return;
@@ -64,18 +121,7 @@ export async function writeMiniAppFiles(apps) {
     for (const app of apps) {
       const json = JSON.stringify(app);
       if (lastWritten.get(app.id) === json) continue;
-      const dir = `${MINI_APPS_DIR}${app.id}/`;
-      await ensureDir(`${dir}modules/`);
-      await FileSystem.writeAsStringAsync(`${dir}app.json`, JSON.stringify(appFileOf(app), null, 2));
-      const keep = new Set();
-      for (const m of app.modules || []) {
-        const name = moduleFileName(m);
-        keep.add(name);
-        await FileSystem.writeAsStringAsync(`${dir}modules/${name}`, m.code || "");
-      }
-      for (const f of await FileSystem.readDirectoryAsync(`${dir}modules/`)) {
-        if (!keep.has(f)) await FileSystem.deleteAsync(`${dir}modules/${f}`, { idempotent: true });
-      }
+      await writeOneApp(app);
       lastWritten.set(app.id, json);
     }
     for (const f of await FileSystem.readDirectoryAsync(MINI_APPS_DIR)) {
@@ -106,19 +152,7 @@ export async function readMiniAppFiles() {
       } catch {
         continue;
       }
-      const modules = [];
-      let modulesMtime = 0;
-      const modDir = await FileSystem.getInfoAsync(`${dir}modules/`);
-      if (modDir.exists) {
-        for (const f of await FileSystem.readDirectoryAsync(`${dir}modules/`)) {
-          const lang = langFromFileName(f);
-          if (!lang) continue;
-          const fi = await FileSystem.getInfoAsync(`${dir}modules/${f}`);
-          modulesMtime = Math.max(modulesMtime, fi.modificationTime || 0);
-          modules.push({ name: cleanModuleName(f), lang, code: await FileSystem.readAsStringAsync(`${dir}modules/${f}`) });
-        }
-      }
-      modules.sort((a, b) => a.name.localeCompare(b.name));
+      const { modules, modulesMtime } = await readModulesIn(dir);
       out.push({ id, file, modules, mtime: info.modificationTime || 0, modulesMtime });
     }
   } catch (e) {

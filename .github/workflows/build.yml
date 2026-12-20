@@ -110,6 +110,8 @@ jobs:
           BIN=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$APP_PATH/Info.plist")
           ldid -S"$ENT" "$APP_PATH/$BIN"
           ls "$APP_PATH/PlugIns"
+          # The terminal's command engine (ios_system) must be inside the app.
+          ls "$APP_PATH/Frameworks" | grep -E "^(ios_system|files|text|shell|tar|awk)\.framework$"
           ldid -e "$APP_PATH/$BIN"
 
       - name: Package IPA

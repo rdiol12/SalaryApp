@@ -4,13 +4,13 @@ import {
   isDailyTargetReminderOn,
   targetReachedAt,
   formatHoursMinutes,
-} from "../utils/dailyTarget.js";
+} from "../../apps/salary/utils/dailyTarget.js";
 import {
   ensureNotificationPermission,
   scheduleAt,
   cancelScheduled,
-} from "../../../shared/notifications.js";
-import { t } from "../../../shared/i18n";
+} from "../../shared/notifications.js";
+import { t } from "../../shared/i18n";
 
 export const DAILY_TARGET_NOTIFICATION_ID = "daily-target";
 

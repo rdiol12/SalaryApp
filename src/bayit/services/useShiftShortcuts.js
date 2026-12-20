@@ -4,12 +4,12 @@ import {
   buildShiftShortcuts,
   resolveShiftShortcut,
   shortcutFromUrl,
-} from "../utils/shiftShortcuts.js";
+} from "../../apps/salary/utils/shiftShortcuts.js";
 import {
   initialQuickAction,
   setQuickActionItems,
   addQuickActionListener,
-} from "../utils/quickActions.js";
+} from "../../apps/salary/utils/quickActions.js";
 
 /**
  * Long-press on the app icon: "התחל משמרת" / "סיים משמרת".

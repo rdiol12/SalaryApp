@@ -7,8 +7,8 @@ import {
   countShifts,
   shouldRemindBackup,
   describeLastBackup,
-} from "../utils/backup.js";
-import { t as tr } from "../../../shared/i18n";
+} from "../../apps/salary/utils/backup.js";
+import { t as tr } from "../../shared/i18n";
 
 const readMs = async (key) => {
   const v = Number(await AsyncStorage.getItem(key));

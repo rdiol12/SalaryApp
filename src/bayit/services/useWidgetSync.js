@@ -1,10 +1,10 @@
 import { useEffect, useRef } from "react";
 import { AppState } from "react-native";
-import { buildWidgetSnapshot, buildShiftActivity, salaryWidgetEntry } from "../utils/widgetData.js";
-import { setBuiltInWidget } from "../../../shared/appWidgetEntries.js";
-import { t } from "../../../shared/i18n";
-import { isWidgetSupported, setWidgetSnapshot, setShiftActivity } from "../../../shared/widgetBridge.js";
-import { getJobs } from "../utils/jobs.js";
+import { buildWidgetSnapshot, buildShiftActivity, salaryWidgetEntry } from "../../apps/salary/utils/widgetData.js";
+import { setBuiltInWidget } from "../../shared/appWidgetEntries.js";
+import { t } from "../../shared/i18n";
+import { isWidgetSupported, setWidgetSnapshot, setShiftActivity } from "../../shared/widgetBridge.js";
+import { getJobs } from "../../apps/salary/utils/jobs.js";
 
 const DEBOUNCE_MS = 400;
 

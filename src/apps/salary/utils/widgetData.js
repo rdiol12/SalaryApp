@@ -27,7 +27,7 @@
  *   actions     [{ title, url }] start/end shift buttons: "סיים משמרת" on a
  *               running shift, else "התחל משמרת" per job (active job first).
  *               The links open the app, which runs them like the app icon's
- *               quick actions (src/apps/salary/hooks/useShiftShortcuts.js).
+ *               quick actions (src/bayit/services/useShiftShortcuts.js).
  */
 import { t } from "../../../shared/i18n";
 import { getJobs, getJobConfig, calculateShiftEarned } from "./jobs.js";

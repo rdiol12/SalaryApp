@@ -9,12 +9,12 @@ import {
   OVERTIME_APPROVALS_KEY,
   WORK_ALERT_ID_PREFIX,
   MAX_WORK_ALERTS,
-} from "../utils/workAlert.js";
+} from "../../apps/salary/utils/workAlert.js";
 import {
   ensureNotificationPermission,
   scheduleAt,
   cancelScheduled,
-} from "../../../shared/notifications.js";
+} from "../../shared/notifications.js";
 
 const cancelAll = () =>
   Promise.all(

@@ -125,7 +125,8 @@ import { deleteAppFiles } from "./engine/deleteApp.js";
 import Launcher, { SALARY_APP_ID } from "./Launcher.js";
 import BayitSettings from "./BayitSettings.js";
 import IpaApps from "./IpaApps.js";
-import { lastLaunchError } from "./engine/ipaApps.js";
+import { lastLaunchError, loadIpaApps, installedCode, appStatus, launchApp, absUri } from "./engine/ipaApps.js";
+import * as IpaFS from "expo-file-system/legacy";
 import { SALARY_ICON_BASE64 } from "../apps/salary/salaryIcon.js";
 
 /** Time in the background after which the app lock asks again. */
@@ -845,8 +846,34 @@ export default function App() {
   // Opened from a home screen icon.
   // A file opened with SalaryPro from another app (Files, Mail, a chat):
   // an app file, code, or a whole app in a .zip.
-  // iPhone apps (.ipa): { importUri? } while the screen is open.
+  // iPhone apps (.ipa): { importUri?, runId?, moreId? } while the screen is open.
   const [ipaScreen, setIpaScreen] = useState(null);
+  // The .ipa apps, for their tiles on the home screen.
+  const [ipaList, setIpaList] = useState([]);
+  useEffect(() => {
+    loadIpaApps().then(setIpaList).catch(() => {});
+  }, []);
+  // A tile or a phone home screen icon: an installed app opens straight
+  // away (בית restarts into it); anything else goes through the .ipa screen.
+  const openIpaApp = async (app) => {
+    try {
+      const st = appStatus(app, await installedCode());
+      if (st === "ready") return await launchApp(app);
+    } catch (e) {
+      // falls back to the screen, which explains
+    }
+    setIpaScreen({ runId: app.id });
+  };
+  // The phone home screen icon: an .ipa app's own icon picture.
+  const addToHomeFor = async (id) => {
+    let icon = null;
+    if (String(id).startsWith("ipa-")) {
+      const a = ipaList.find((x) => `ipa-${x.id}` === id);
+      if (a?.icon) icon = await IpaFS.readAsStringAsync(absUri(a.icon), { encoding: IpaFS.EncodingType.Base64 }).catch(() => null);
+    }
+    setHomeSheet({ id, auto: true, icon });
+  };
+  const ipaTiles = ipaList.map((a) => ({ ...a, iconUri: a.icon ? `${absUri(a.icon)}?v=${a.iconStamp || 0}` : null }));
   // An .ipa that didn't start after "open": say why, once.
   useEffect(() => {
     lastLaunchError()
@@ -941,8 +968,14 @@ export default function App() {
     updateFullConfig((c) =>
       c.homeScreenAdded?.[id] ? null : { ...c, homeScreenAdded: { ...(c.homeScreenAdded || {}), [id]: true } },
     );
-  const homeAppOf = (id) =>
-    id === SALARY_APP_ID ? { id, name: tr("שכר"), color: "#1E5AA8" } : findMiniApp(fullConfigRef.current, id);
+  const homeAppOf = (id) => {
+    if (id === SALARY_APP_ID) return { id, name: tr("שכר"), color: "#1E5AA8" };
+    if (String(id).startsWith("ipa-")) {
+      const a = ipaList.find((x) => `ipa-${x.id}` === id);
+      return a ? { id, name: a.name, color: "#111111", emoji: "📱" } : null;
+    }
+    return findMiniApp(fullConfigRef.current, id);
+  };
   const askAddToHomeOnce = (id) => {
     const c = fullConfigRef.current;
     if (homeAskedNow.current[id] || c.homeScreenAsked?.[id] || isOnHomeScreen(id, c)) return;
@@ -974,6 +1007,16 @@ export default function App() {
   useMiniAppLinks({
     ready: settingsLoaded && miniFilesLoaded && onboardingDone === true,
     onOpen: (id, opts) => {
+      // An .ipa app's home screen icon (salarypro://app?id=ipa-<id>).
+      if (String(id).startsWith("ipa-")) {
+        markOnHomeScreen(id);
+        const ipaId = String(id).slice(4);
+        loadIpaApps().then((list) => {
+          const app = list.find((a) => a.id === ipaId);
+          if (app) openIpaApp(app);
+        });
+        return;
+      }
       // The salary app's own home screen icon (salarypro://app?id=salary).
       if (id === SALARY_APP_ID) {
         if (!opts?.action) markOnHomeScreen(id);
@@ -1317,7 +1360,10 @@ export default function App() {
                 onManageApps={() => setMiniManager({})}
                 // בית's own settings; the salary app's settings are inside it.
                 onOpenSettings={() => setBayitSettings(true)}
-                onAddToHome={(id) => setHomeSheet({ id, auto: true })}
+                onAddToHome={(id) => addToHomeFor(id)}
+                ipaApps={ipaTiles}
+                onOpenIpaApp={openIpaApp}
+                onIpaMore={(app) => setIpaScreen({ moreId: app.id })}
                 onSetStartApp={(id) =>
                   updateFullConfig((c) => {
                     const { startApp, ...rest } = c;
@@ -1380,6 +1426,14 @@ export default function App() {
               visible={!!ipaScreen}
               importUri={ipaScreen?.importUri}
               onImported={() => setIpaScreen((s) => (s ? { ...s, importUri: null } : s))}
+              runId={ipaScreen?.runId}
+              moreId={ipaScreen?.moreId}
+              onRan={() => setIpaScreen((s) => (s ? { ...s, runId: null, moreId: null } : s))}
+              onChanged={setIpaList}
+              onAddToHome={(app) => {
+                setIpaScreen(null);
+                setTimeout(() => addToHomeFor(`ipa-${app.id}`), 450);
+              }}
               onClose={() => setIpaScreen(null)}
             />
             {homeSheet && homeSheetApp ? (
@@ -1388,7 +1442,7 @@ export default function App() {
                 app={homeSheetApp}
                 visible
                 autoAdd={homeSheet.auto}
-                fixedIcon={homeSheet.id === SALARY_APP_ID ? SALARY_ICON_BASE64 : undefined}
+                fixedIcon={homeSheet.id === SALARY_APP_ID ? SALARY_ICON_BASE64 : homeSheet.icon || undefined}
                 onClose={() => setHomeSheet(null)}
                 onAdded={(iconB64) => onHomeIconAdded(homeSheet.id, iconB64)}
               />

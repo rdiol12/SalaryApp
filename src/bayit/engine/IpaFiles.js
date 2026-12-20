@@ -12,7 +12,7 @@
  * through SwiftIPA: the list says so.
  */
 import React, { useCallback, useEffect, useState } from "react";
-import { Modal, View, ScrollView, TouchableOpacity, Alert, StyleSheet, Image, ActivityIndicator } from "react-native";
+import { Modal, View, ScrollView, TouchableOpacity, Alert, StyleSheet, Image, ActivityIndicator, TextInput, FlatList } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as FileSystem from "expo-file-system/legacy";
 import * as DocumentPicker from "expo-document-picker";
@@ -22,7 +22,83 @@ import Ionicons from "../../shared/i18n/Ionicons";
 import { darkTheme as T, themedStyles } from "../../shared/theme.js";
 import { t } from "../../shared/i18n";
 import CodeEditor from "./editor/CodeEditor.js";
-import { absUri, plain, readPlist, writePlist } from "./ipaApps.js";
+import { absUri, plain, readPlist, writePlist, ipaExtras, readBytes, writeBytes, toHex, fromHex } from "./ipaApps.js";
+import { MONO } from "../../shared/monoFont.js";
+
+const PAGE = 4096;
+const ROW = 16;
+
+/**
+ * Bytes of any file, 16 to a row, a page (4 KB) at a time. Tap a row to
+ * change its bytes (same count, so nothing moves). For code files the
+ * change runs after a new install through SwiftIPA.
+ */
+function HexView({ uri, onChanged }) {
+  const [page, setPage] = useState(0);
+  const [data, setData] = useState(null); // { bytes, size, offset }
+  const [edit, setEdit] = useState(null); // { row, text }
+  const load = useCallback(() => {
+    readBytes(uri, page * PAGE, PAGE).then(setData).catch((e) => Alert.alert("", String(e?.message || e)));
+  }, [uri, page]);
+  useEffect(load, [load]);
+  if (!data) return <ActivityIndicator style={{ marginTop: 20 }} color={T.accent} />;
+  const pages = Math.max(1, Math.ceil(data.size / PAGE));
+  const rows = [];
+  for (let i = 0; i < data.bytes.length; i += ROW) rows.push(i);
+  const ascii = (b) => Array.from(b, (c) => (c >= 32 && c < 127 ? String.fromCharCode(c) : ".")).join("");
+  const save = async () => {
+    const bytes = fromHex(edit.text);
+    const want = Math.min(ROW, data.bytes.length - edit.row);
+    if (!bytes || bytes.length !== want) return Alert.alert("", t("צריך בדיוק {0} בתים בהקסה (למשל 4f 6b)", want));
+    await writeBytes(uri, data.offset + edit.row, bytes);
+    setEdit(null);
+    onChanged?.();
+    load();
+  };
+  return (
+    <View style={{ flex: 1 }}>
+      <View style={styles.pager}>
+        <TouchableOpacity disabled={page <= 0} onPress={() => setPage((p) => p - 1)} hitSlop={8}>
+          <Ionicons name="chevron-forward" size={20} color={page > 0 ? T.accent : T.border} />
+        </TouchableOpacity>
+        <Text style={styles.sub}>{t("עמוד {0} מתוך {1}", page + 1, pages)}</Text>
+        <TouchableOpacity disabled={page >= pages - 1} onPress={() => setPage((p) => p + 1)} hitSlop={8}>
+          <Ionicons name="chevron-back" size={20} color={page < pages - 1 ? T.accent : T.border} />
+        </TouchableOpacity>
+      </View>
+      {edit ? (
+        <View style={styles.hexEdit}>
+          <Text style={styles.sub}>{(data.offset + edit.row).toString(16).padStart(8, "0")}</Text>
+          <TextInput
+            style={[styles.hexInput, { fontFamily: MONO }]}
+            value={edit.text}
+            onChangeText={(text) => setEdit((e) => ({ ...e, text }))}
+            autoCapitalize="none"
+            autoCorrect={false}
+          />
+          <View style={{ flexDirection: "row", gap: 16 }}>
+            <TouchableOpacity onPress={save}><Text style={styles.done}>{t("שמירה")}</Text></TouchableOpacity>
+            <TouchableOpacity onPress={() => setEdit(null)}><Text style={styles.done}>{t("ביטול")}</Text></TouchableOpacity>
+          </View>
+        </View>
+      ) : null}
+      <FlatList
+        data={rows}
+        keyExtractor={(r) => String(r)}
+        renderItem={({ item: r }) => {
+          const b = data.bytes.subarray(r, r + ROW);
+          return (
+            <TouchableOpacity onPress={() => setEdit({ row: r, text: toHex(b) })} style={styles.hexRow}>
+              <Text style={[styles.hexText, { fontFamily: MONO, color: T.textSecondary }]}>{(data.offset + r).toString(16).padStart(8, "0")}</Text>
+              <Text style={[styles.hexText, { fontFamily: MONO, flex: 1 }]}>{toHex(b)}</Text>
+              <Text style={[styles.hexText, { fontFamily: MONO, color: T.textSecondary }]}>{ascii(b)}</Text>
+            </TouchableOpacity>
+          );
+        }}
+      />
+    </View>
+  );
+}
 
 const TEXT = /\.(json|js|mjs|cjs|jsx|ts|tsx|html?|css|xml|txt|md|svg|csv|yml|yaml|ini|cfg|conf|sh|lua|py|entitlements|xcconfig|map)$/i;
 const PLIST = /\.(plist|strings|stringsdict)$/i;
@@ -49,6 +125,7 @@ export default function IpaFiles({ visible, app, onClose, onChanged }) {
   const [items, setItems] = useState([]);
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(null); // { name, uri, kind: "text"|"plist"|"image"|"other", code?, binary?, size }
+  const [hex, setHex] = useState(false);
 
   const here = (name = "") => `${root}${dir ? `${dir}/` : ""}${name}`;
 
@@ -76,6 +153,7 @@ export default function IpaFiles({ visible, app, onClose, onChanged }) {
       setDir("");
       setOpen(null);
     }
+    setHex(false);
   }, [visible]);
 
   const isCode = (name) => {
@@ -168,7 +246,7 @@ export default function IpaFiles({ visible, app, onClose, onChanged }) {
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => (open ? setOpen(null) : onClose())}>
       <View style={[styles.sheet, { paddingBottom: insets.bottom }]}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => (open ? setOpen(null) : onClose())} hitSlop={10} style={{ width: 60 }}>
+          <TouchableOpacity onPress={() => (open ? (setOpen(null), setHex(false)) : onClose())} hitSlop={10} style={{ width: 60 }}>
             <Text style={styles.done}>{open ? t("חזרה") : t("סגירה")}</Text>
           </TouchableOpacity>
           <Text style={styles.title} numberOfLines={1}>{open ? open.name : t("הקבצים של {0}", app.name)}</Text>
@@ -180,7 +258,9 @@ export default function IpaFiles({ visible, app, onClose, onChanged }) {
 
         {open ? (
           <View style={{ flex: 1 }}>
-            {open.kind === "text" || open.kind === "plist" ? (
+            {hex ? (
+              <HexView uri={open.uri} onChanged={onChanged} />
+            ) : open.kind === "text" || open.kind === "plist" ? (
               <CodeEditor value={open.code} onCommit={saveText} lang={open.kind === "plist" ? "json" : LANG(open.name)} title={open.name} embedded />
             ) : open.kind === "image" ? (
               <View style={styles.center}>
@@ -199,6 +279,12 @@ export default function IpaFiles({ visible, app, onClose, onChanged }) {
               </View>
             )}
             <View style={styles.bar}>
+              {ipaExtras() ? (
+                <TouchableOpacity style={styles.barBtn} onPress={() => setHex((h) => !h)}>
+                  <Ionicons name="code-working-outline" size={18} color={T.accent} />
+                  <Text style={styles.barText}>{hex ? t("תצוגה רגילה") : t("הקסה")}</Text>
+                </TouchableOpacity>
+              ) : null}
               <TouchableOpacity style={styles.barBtn} onPress={share}>
                 <Ionicons name="share-outline" size={18} color={T.accent} />
                 <Text style={styles.barText}>{t("שיתוף")}</Text>
@@ -281,5 +367,10 @@ const styles = themedStyles(() =>
     bar: { flexDirection: "row-reverse", justifyContent: "space-around", paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: T.border },
     barBtn: { flexDirection: "row-reverse", alignItems: "center", gap: 6, padding: 6 },
     barText: { color: T.accent, fontSize: 14, fontWeight: "600" },
+    pager: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 18, paddingVertical: 8 },
+    hexRow: { flexDirection: "row", gap: 8, paddingHorizontal: 10, paddingVertical: 3 },
+    hexText: { color: T.text, fontSize: 11 },
+    hexEdit: { padding: 10, gap: 6, backgroundColor: T.cardBg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: T.border, alignItems: "center" },
+    hexInput: { alignSelf: "stretch", color: T.text, backgroundColor: T.bg, borderRadius: 8, padding: 8, fontSize: 13 },
   }),
 );

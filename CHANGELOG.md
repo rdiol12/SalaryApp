@@ -7,6 +7,7 @@ so a change reaches the phone in the first build made after it merged.
 ## December 20, 2026
 
 ### iPhone apps (.ipa) inside בית
+- More for .ipa apps: each one has its own tile on בית's home screen and can get a phone home screen icon with its own picture; an installed app opens straight from its tile or icon. Inside an app a small "‹ בית" button (drag it anywhere, or hide it) comes back. Each app gets its own settings, apart from בית's. Frameworks with a name בית already has are renamed automatically instead of clashing. Cordova web apps get the basic plugins (device, clipboard, status bar, splash screen…). Long-press an app for: details (name, version, id, a new icon), a hex view for any file, export as .ipa to share, and its data (back up to a file, restore, reset). Needs the new build ([#136](https://github.com/rdiol12/SalaryApp/pull/136))
 - בית opens `.ipa` files: pick one in בית's settings → "אפליקציות iPhone", or "Open in בית" from Files. You can browse and edit all its files (Info.plist and other plists as JSON, texts, images; any file can be replaced). Web/JS apps run right away. For native apps, "prepare install" builds a copy of בית with the app's code inside, which you install with SwiftIPA (signed with your own certificate, data kept). After that a tap restarts בית straight into the app, and three fingers held for a second come back. Needs the new build; App Store copies must be decrypted ([#135](https://github.com/rdiol12/SalaryApp/pull/135))
 
 ### Ways around what the phone doesn't let apps inside בית do

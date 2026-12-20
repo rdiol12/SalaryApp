@@ -23,6 +23,8 @@ const Native = Platform.OS === "ios" ? requireOptionalNativeModule("BayitIPA") :
 
 /** true when this build can unpack and run .ipa files. */
 export const ipaSupported = () => !!Native && (Native.version || 0) >= 1;
+/** Export, data backup and the hex view need the second version. */
+export const ipaExtras = () => !!Native && (Native.version || 0) >= 2;
 
 const DOCS = () => FileSystem.documentDirectory || "";
 const ROOT = "ipa/";
@@ -102,8 +104,9 @@ export async function refreshIpaApp(app) {
   if (!Native) return app;
   const info = await Native.info(absPath(app.appPath));
   if (!info?.ok) return app;
-  const next = fromInfo(app.id, info, { addedAt: app.addedAt });
   const list = await loadIpaApps();
+  const cur = list.find((a) => a.id === app.id) || app;
+  const next = { ...cur, ...fromInfo(app.id, info, { addedAt: cur.addedAt }) };
   await saveIpaApps(list.map((a) => (a.id === app.id ? next : a)));
   return next;
 }
@@ -112,7 +115,7 @@ export async function removeIpaApp(app) {
   const list = await loadIpaApps();
   await saveIpaApps(list.filter((a) => a.id !== app.id));
   await FileSystem.deleteAsync(absUri(`${ROOT}${app.id}`), { idempotent: true });
-  await FileSystem.deleteAsync(absUri(`${ROOT}data/${app.id}`), { idempotent: true }).catch(() => {});
+  await FileSystem.deleteAsync(absUri(dataRel(app)), { idempotent: true }).catch(() => {});
 }
 
 /** Which apps' code this installed Bayit carries: { [id]: stamp }. */
@@ -156,10 +159,11 @@ export async function buildPackage(apps, { extensions = true } = {}) {
   return { uri: absUri(PACKAGE_FILE), size: res.size || 0, problems: res.problems || [] };
 }
 
-/** Restarts Bayit into the app. */
+/** Restarts Bayit into the app. backButton: the small "‹ בית" button over it. */
 export async function launchApp(app) {
   if (!Native) throw new Error("ipa-unsupported");
-  const res = await Native.launch(app.id, absPath(app.appPath));
+  const back = app.backButton !== false;
+  const res = ipaExtras() ? await Native.launch(app.id, absPath(app.appPath), back) : await Native.launch(app.id, absPath(app.appPath));
   if (!res?.ok) throw new Error(res?.error || "launch");
 }
 
@@ -168,6 +172,133 @@ export async function lastLaunchError() {
   if (!Native) return null;
   const res = await Native.lastError();
   return res?.error || null;
+}
+
+/** Saves changed fields of one app in the list (e.g. backButton). */
+export async function updateIpaApp(id, patch) {
+  const list = await loadIpaApps();
+  const next = list.map((a) => (a.id === id ? { ...a, ...patch } : a));
+  await saveIpaApps(next);
+  return next.find((a) => a.id === id);
+}
+
+// ---- The app's own data (Documents, settings…: BILaunch gives each app
+// Documents/ipa-data/<id> as its home folder).
+export const dataRel = (app) => `ipa-data/${app.id}`;
+const exportName = (app, ext) => `${ROOT}export/${String(app.name || app.id).replace(/[\\/:*?"<>|]/g, "-")}${ext}`;
+
+export async function dataSize(app) {
+  if (!ipaExtras()) return 0;
+  const res = await Native.sizeOf(absPath(dataRel(app)));
+  return res?.size || 0;
+}
+
+/** A .zip of the app's data, to keep or move to another phone. */
+export async function backupData(app) {
+  const out = exportName(app, " - data.zip");
+  const res = await Native.zip(absPath(dataRel(app)), "", absPath(out));
+  if (!res?.ok) throw new Error(res?.error || "zip");
+  return absUri(out);
+}
+
+/** Puts a backup (.zip) back, replacing what the app has now. */
+export async function restoreData(app, zipUri) {
+  const res = await Native.unzip(plain(zipUri), absPath(dataRel(app)), true);
+  if (!res?.ok) throw new Error(res?.error || "unzip");
+}
+
+export const resetData = (app) => FileSystem.deleteAsync(absUri(dataRel(app)), { idempotent: true });
+
+/** The app, with the user's edits, as an .ipa file again. */
+export async function exportIpa(app) {
+  const out = exportName(app, ".ipa");
+  const payload = absPath(`${ROOT}${app.id}/Payload`);
+  const res = await Native.zip(payload, "Payload/", absPath(out));
+  if (!res?.ok) throw new Error(res?.error || "zip");
+  return absUri(out);
+}
+
+// ---- Details: name, version, id and icon, written into its Info.plist.
+export async function readDetails(app) {
+  const res = await Native.readPlist(absPath(`${app.appPath}/Info.plist`));
+  if (!res?.ok) throw new Error(res?.error || "plist");
+  const info = JSON.parse(res.json);
+  return {
+    name: info.CFBundleDisplayName || info.CFBundleName || "",
+    version: info.CFBundleShortVersionString || "",
+    build: info.CFBundleVersion || "",
+    bundleId: info.CFBundleIdentifier || "",
+    info,
+    binary: res.binary,
+  };
+}
+
+export async function saveDetails(app, { name, version, build, bundleId }) {
+  const d = await readDetails(app);
+  const info = { ...d.info };
+  if (name != null) {
+    info.CFBundleDisplayName = name;
+    info.CFBundleName = name;
+  }
+  if (version != null) info.CFBundleShortVersionString = version;
+  if (build != null) info.CFBundleVersion = build;
+  if (bundleId) info.CFBundleIdentifier = bundleId;
+  const res = await Native.writePlist(absPath(`${app.appPath}/Info.plist`), JSON.stringify(info), d.binary);
+  if (!res?.ok) throw new Error(res?.error || "plist");
+}
+
+/**
+ * A new icon (base64 picture): replaces the app's icon pictures, and adds
+ * BayitIcon.png (listed in Info.plist) for apps whose icon is only in
+ * Assets.car, which can't be edited here.
+ */
+export async function setIcon(app, base64) {
+  const d = await readDetails(app);
+  const info = { ...d.info };
+  const primary = { ...(info.CFBundleIcons?.CFBundlePrimaryIcon || {}) };
+  const files = Array.isArray(primary.CFBundleIconFiles) ? [...primary.CFBundleIconFiles] : [];
+  if (!files.includes("BayitIcon")) files.unshift("BayitIcon");
+  primary.CFBundleIconFiles = files;
+  info.CFBundleIcons = { ...(info.CFBundleIcons || {}), CFBundlePrimaryIcon: primary };
+  const dir = absUri(app.appPath);
+  await FileSystem.writeAsStringAsync(`${dir}/BayitIcon.png`, base64, { encoding: FileSystem.EncodingType.Base64 });
+  const names = await FileSystem.readDirectoryAsync(dir);
+  for (const n of names) {
+    if (/\.png$/i.test(n) && files.some((f) => n.startsWith(f))) {
+      await FileSystem.writeAsStringAsync(`${dir}/${n}`, base64, { encoding: FileSystem.EncodingType.Base64 });
+    }
+  }
+  const res = await Native.writePlist(absPath(`${app.appPath}/Info.plist`), JSON.stringify(info), d.binary);
+  if (!res?.ok) throw new Error(res?.error || "plist");
+}
+
+// ---- Bytes, for the hex view.
+export async function readBytes(uri, offset, length) {
+  const res = await Native.readBytes(plain(uri), offset, length);
+  if (!res?.ok) throw new Error(res?.error || "read");
+  const bin = globalThis.atob(res.base64 || "");
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return { bytes, size: res.size || 0, offset: res.offset || 0 };
+}
+
+export async function writeBytes(uri, offset, bytes) {
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  const res = await Native.writeBytes(plain(uri), offset, globalThis.btoa(bin));
+  if (!res?.ok) throw new Error(res?.error || "write");
+}
+
+/** "48 65 6c" <-> bytes, for one row of the hex view. */
+export const toHex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join(" ");
+export function fromHex(text) {
+  const parts = String(text || "").trim().split(/\s+/).filter(Boolean);
+  const out = [];
+  for (const p of parts) {
+    if (!/^[0-9a-fA-F]{1,2}$/.test(p)) return null;
+    out.push(parseInt(p, 16));
+  }
+  return out;
 }
 
 export const readPlist = (path) => Native.readPlist(path);

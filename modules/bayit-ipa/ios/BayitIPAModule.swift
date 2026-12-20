@@ -24,8 +24,8 @@ public class BayitIPAModule: Module {
   public func definition() -> ModuleDefinition {
     Name("BayitIPA")
 
-    /// 1: import, edit, repack, launch.
-    Constant("version") { 1 }
+    /// 1: import, edit, repack, launch. 2: back button, zip/unzip, bytes.
+    Constant("version") { 2 }
 
     AsyncFunction("unpack") { (ipa: String, folder: String) -> [String: Any] in
       self.call("BIPack", "unpack:to:", ipa, folder)
@@ -46,8 +46,26 @@ public class BayitIPAModule: Module {
       self.call("BIPack", "writePlist:", ["path": path, "json": json, "binary": binary] as NSDictionary)
     }
 
-    AsyncFunction("launch") { (id: String, bundle: String) -> [String: Any] in
-      self.call("BILaunch", "launch:", ["id": id, "bundle": bundle] as NSDictionary)
+    AsyncFunction("launch") { (id: String, bundle: String, backButton: Bool) -> [String: Any] in
+      self.call("BILaunch", "launch:", ["id": id, "bundle": bundle, "backButton": backButton] as NSDictionary)
+    }
+
+    // Files: zip a folder (export an app, back up its data), unzip into one
+    // (restore), sizes, and bytes for the hex view.
+    AsyncFunction("zip") { (folder: String, prefix: String, out: String) -> [String: Any] in
+      self.call("BIPack", "zip:", ["folder": folder, "prefix": prefix, "out": out] as NSDictionary)
+    }
+    AsyncFunction("unzip") { (zip: String, folder: String, clear: Bool) -> [String: Any] in
+      self.call("BIPack", "unzip:", ["zip": zip, "folder": folder, "clear": clear] as NSDictionary)
+    }
+    AsyncFunction("sizeOf") { (path: String) -> [String: Any] in
+      self.call("BIPack", "sizeOf:", ["path": path] as NSDictionary)
+    }
+    AsyncFunction("readBytes") { (path: String, offset: Double, length: Double) -> [String: Any] in
+      self.call("BIPack", "readBytes:", ["path": path, "offset": offset, "length": length] as NSDictionary)
+    }
+    AsyncFunction("writeBytes") { (path: String, offset: Double, base64: String) -> [String: Any] in
+      self.call("BIPack", "writeBytes:", ["path": path, "offset": offset, "base64": base64] as NSDictionary)
     }
     AsyncFunction("lastError") { () -> [String: Any] in
       self.call("BILaunch", "lastError")

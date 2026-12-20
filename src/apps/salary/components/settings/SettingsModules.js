@@ -5,6 +5,7 @@ import Ionicons from "../../../../shared/i18n/Ionicons";
 import { darkTheme as T, themedStyles, flip } from "../../../../shared/theme.js";
 import { t as tr, isRTL } from "../../../../shared/i18n";
 import { SANDBOX_SCREENS } from "../../sandbox/SandboxScreens.js";
+import { sandboxScreenOn } from "../../sandbox/sandboxScreenList.js";
 
 const MODULES = [
   { key: "calendar", label: "לוח שנה", icon: "calendar-outline" },
@@ -209,7 +210,7 @@ export default function SettingsModules({ config, onChange, onPreviewOnboarding 
         <Text style={styles.groupTitle}>{tr("מסכים חדשים (ניסיון)")}</Text>
         <View style={styles.card}>
           {SANDBOX_SCREENS.map((m, i) => {
-            const on = config.sandboxScreens?.[m.key] === true;
+            const on = sandboxScreenOn(config, m.key);
             return (
               <View key={m.key}>
                 <View style={styles.moduleRow}>

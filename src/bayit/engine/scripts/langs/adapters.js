@@ -319,7 +319,7 @@ const JSX = String.raw`
   // the app decides what each one draws.
   var COMPONENTS = ["View", "Text", "Image", "ScrollView", "TextInput", "Switch", "Pressable",
     "TouchableOpacity", "Button", "ActivityIndicator", "SafeAreaView", "KeyboardAvoidingView",
-    "Modal", "Icon", "LinearGradient", "AnimatedView", "NativeObjectView", "BottomSheet", "DatePicker", "SwipeRow",
+    "Modal", "Icon", "LinearGradient", "AnimatedView", "NativeObjectView", "BottomSheet", "DatePicker", "SwipeRow", "DrawPad", "TouchArea", "Follow", "StackHost", "StackScreen",
     "Svg", "Path", "Circle", "Rect", "Line", "Polyline", "Polygon", "G", "SvgText", "Ellipse"];
   // Web tags work too: they become the native component closest to them.
   var WEB = {
@@ -473,6 +473,11 @@ const JSX = String.raw`
   function BottomSheet(p) { return h("BottomSheet", p); }
   function DatePicker(p) { return h("DatePicker", p); }
   function SwipeRow(p) { return h("SwipeRow", p); }
+  // The finger is followed by the app itself, with no round trip:
+  // <DrawPad strokes color width onStroke>, <TouchArea onMove onDrop><Follow axis="x" /></TouchArea>.
+  function DrawPad(p) { return h("DrawPad", p); }
+  function TouchArea(p) { return h("TouchArea", p); }
+  function Follow(p) { return h("Follow", p); }
   // A native view the bridge made (objc / java): <NativeView object={mapView} style={{ height: 300 }} />.
   function NativeView(p) { return h("NativeObjectView", { refId: p.object && p.object.__ref ? p.object.__ref : null, style: p.style }); }
 
@@ -490,49 +495,56 @@ const JSX = String.raw`
     return false;
   }
   function makeStack(start) {
+    var nextKey = 1;
+    var entry = function (name, params) { return { key: nextKey++, name: name, params: params || {} }; };
     return function Stack(props) {
       var screens = props.screens || {};
       var names = Object.keys(screens);
-      var st = React.useState([{ name: props.initial || names[0], params: props.initialParams || {} }]);
+      var st = React.useState(function () { return [{ key: 0, name: props.initial || names[0], params: props.initialParams || {} }]; });
       var stack = st[0];
       var setStack = st[1];
-      var top = stack[stack.length - 1];
-      var nav = {
-        name: top.name,
-        params: top.params || {},
-        canGoBack: stack.length > 1,
-        depth: stack.length,
-        push: function (name, params) { setStack(function (s) { return s.concat([{ name: name, params: params || {} }]); }); },
+      var act = {
+        push: function (name, params) { setStack(function (s) { return s.concat([entry(name, params)]); }); },
         back: function () { setStack(function (s) { return s.length > 1 ? s.slice(0, -1) : s; }); },
-        replace: function (name, params) { setStack(function (s) { return s.slice(0, -1).concat([{ name: name, params: params || {} }]); }); },
-        reset: function (name) { setStack([{ name: name || names[0], params: {} }]); },
+        replace: function (name, params) { setStack(function (s) { return s.slice(0, -1).concat([entry(name, params)]); }); },
+        reset: function (name) { setStack([entry(name || names[0])]); },
       };
-      var navRef = React.useRef(nav);
-      navRef.current = nav;
+      var navOf = function (e, i) {
+        return Object.assign({ name: e.name, params: e.params || {}, canGoBack: i > 0, depth: i + 1 }, act);
+      };
+      var last = stack.length - 1;
+      var navRef = React.useRef(null);
+      navRef.current = navOf(stack[last], last);
       React.useEffect(function () {
         navStacks.push(navRef);
         return function () { navStacks.splice(navStacks.indexOf(navRef), 1); };
       }, []);
-      var Screen = screens[top.name];
-      var opts = (props.options || {})[top.name] || {};
-      var title = typeof opts.title === "function" ? opts.title(top.params || {}) : opts.title !== undefined ? opts.title : top.name;
       var tint = props.tint || "#007AFF";
-      var showHeader = props.header !== false && opts.header !== false;
-      var header = showHeader
-        ? h("View", { style: Object.assign({ flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingTop: 14, paddingBottom: 8, gap: 6, minHeight: 56 }, props.headerStyle || {}) },
-            nav.canGoBack
-              ? h("Pressable", { onPress: nav.back, hitSlop: 12, style: { flexDirection: "row", alignItems: "center" } },
-                  h("Icon", { name: start.rtl ? "chevron-forward" : "chevron-back", size: 26, color: tint }),
-                  h("Text", { style: { color: tint, fontSize: 17 } }, props.backLabel || (start.rtl ? "חזרה" : "Back")))
-              : null,
-            h("Text", { style: Object.assign({ flex: 1, fontSize: nav.canGoBack ? 18 : 30, fontWeight: "800" }, props.titleStyle || {}), numberOfLines: 1 }, title),
-            renderPart(opts.right, { nav: nav }))
-        : null;
-      return h(NavContext.Provider, { value: nav },
-        h("View", { style: { flex: 1 } },
-          header,
-          h("AnimatedView", { key: stack.length + ":" + top.name, entering: stack.length > 1 ? "slide" : "fade", style: { flex: 1 } },
-            Screen ? h(Screen, { nav: nav, params: nav.params }) : h("Text", null, "?" + top.name))));
+      // Every open screen stays alive, so going back finds it as it was
+      // left. The app slides the top one with the finger (see StackScreen).
+      var layers = stack.map(function (e, i) {
+        var nav = navOf(e, i);
+        var Screen = screens[e.name];
+        var opts = (props.options || {})[e.name] || {};
+        var title = typeof opts.title === "function" ? opts.title(e.params || {}) : opts.title !== undefined ? opts.title : e.name;
+        var showHeader = props.header !== false && opts.header !== false;
+        var header = showHeader
+          ? h("View", { style: Object.assign({ flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingTop: 14, paddingBottom: 8, gap: 6, minHeight: 56 }, props.headerStyle || {}) },
+              nav.canGoBack
+                ? h("Pressable", { onPress: nav.back, hitSlop: 12, style: { flexDirection: "row", alignItems: "center" } },
+                    h("Icon", { name: start.rtl ? "chevron-forward" : "chevron-back", size: 26, color: tint }),
+                    h("Text", { style: { color: tint, fontSize: 17 } }, props.backLabel || (start.rtl ? "חזרה" : "Back")))
+                : null,
+              h("Text", { style: Object.assign({ flex: 1, fontSize: nav.canGoBack ? 18 : 30, fontWeight: "800" }, props.titleStyle || {}), numberOfLines: 1 }, title),
+              renderPart(opts.right, { nav: nav }))
+          : null;
+        return h(NavContext.Provider, { key: e.key, value: nav },
+          h("StackScreen", { role: i === last ? "top" : i === last - 1 ? "under" : "hidden", swipe: i > 0, animate: i > 0, onBack: act.back, style: props.screenStyle },
+            header,
+            h("View", { style: { flex: 1 } },
+              Screen ? h(Screen, { nav: nav, params: nav.params }) : h("Text", null, "?" + e.name))));
+      });
+      return h("StackHost", { style: props.style }, layers);
     };
   }
   function useNav() { return React.useContext(NavContext); }
@@ -815,7 +827,7 @@ const JSX = String.raw`
       var builtins = {
         react: React,
         "react-native": nativeModule(start, api),
-        salaryapp: Object.assign({ api: api, objc: api.objc, java: api.java, swift: api.swift, kotlin: api.kotlin, BottomSheet: BottomSheet, DatePicker: DatePicker, SwipeRow: SwipeRow, NativeView: NativeView, useData: useData, useStore: useStore, db: appDb, useQuery: useQuery, Icon: Icon, Stack: makeStack(start), useNav: useNav, AnimatedView: AnimatedView }, makeCharts(start)),
+        salaryapp: Object.assign({ api: api, objc: api.objc, java: api.java, swift: api.swift, kotlin: api.kotlin, BottomSheet: BottomSheet, DatePicker: DatePicker, SwipeRow: SwipeRow, DrawPad: DrawPad, TouchArea: TouchArea, Follow: Follow, NativeView: NativeView, useData: useData, useStore: useStore, db: appDb, useQuery: useQuery, Icon: Icon, Stack: makeStack(start), useNav: useNav, AnimatedView: AnimatedView }, makeCharts(start)),
         "react-native-svg": SVG,
         "expo-linear-gradient": { LinearGradient: "LinearGradient" },
         "@expo/vector-icons": { Ionicons: Icon },
@@ -1035,7 +1047,7 @@ const JSX = String.raw`
             // Touches and layouts arrive as plain objects; give them the
             // shape React Native code expects (e.nativeEvent.locationX).
             var a = (args || []).map(function (x) {
-              if (isMod || !x || typeof x !== "object" || Array.isArray(x)) return x;
+              if (isMod || !x || typeof x !== "object" || Array.isArray(x) || /^on(Stroke|Move|Drop)$/.test(prop)) return x;
               var ne = /^on(Layout)$/.test(prop) ? { layout: x } : /^onScroll$/.test(prop) ? { contentOffset: x } : x;
               return Object.assign(fakeEvent({ nativeEvent: ne }), x);
             });

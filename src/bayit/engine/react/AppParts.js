@@ -3,10 +3,14 @@
  * dragging and pickers stay smooth (the sandbox only hears the result):
  *  - BottomSheet: slides up, follows the finger, closes with a pull down;
  *  - DatePicker: the phone's own date / time picker;
- *  - SwipeRow: a row with buttons behind it, shown by a sideways swipe.
+ *  - SwipeRow: a row with buttons behind it, shown by a sideways swipe;
+ *  - StackHost / StackScreen: the screens of <Stack>, which slide with the finger;
+ *  - DrawPad: a drawing surface, the line follows the finger with no round trip;
+ *  - TouchArea / Follow: a part that sticks to the finger (games, sliders).
  */
-import React, { useRef } from "react";
-import { View, Pressable, Platform, Text as RNText } from "react-native";
+import React, { useContext, useEffect, useRef, useState } from "react";
+import { View, Pressable, Platform, Text as RNText, Animated, Easing, PanResponder, useWindowDimensions } from "react-native";
+import Svg, { Path } from "react-native-svg";
 import { Ionicons } from "@expo/vector-icons";
 import SwipeSheet from "../../../shared/components/SwipeSheet.js";
 import { darkTheme as T } from "../../../shared/theme.js";
@@ -134,5 +138,212 @@ export function AppSwipeRow({ actions, leftActions, style, onAction, children })
     <Swipeable ref={ref} renderRightActions={side(actions)} renderLeftActions={side(leftActions)} overshootRight={false} overshootLeft={false} containerStyle={style}>
       {children}
     </Swipeable>
+  );
+}
+
+const NATIVE = Platform.OS !== "web";
+// Where a swipe "back" starts: the screen's leading edge.
+export const EDGE = 32;
+// (A gesture has no x0 before it is taken: callers pass moveX - dx.)
+export const fromEdge = (x0, width, rtl) => (rtl ? x0 > width - EDGE : x0 < EDGE);
+/** A finished back swipe: far enough, or a quick flick. */
+export const swipedBack = (moved, speed, width) => moved > width * 0.33 || (moved > 24 && speed > 0.5);
+
+/**
+ * The screens of a <Stack>. Every open screen stays alive (so going back
+ * finds it as it was left); the top one follows a swipe from the edge, and
+ * the one under it slides in beside it. `away` is how far the top screen has
+ * moved off, 0 to 1.
+ */
+const StackContext = React.createContext(null);
+
+export function AppStackHost({ style, children }) {
+  const away = useRef(new Animated.Value(0)).current;
+  return (
+    <StackContext.Provider value={away}>
+      <View style={[{ flex: 1, overflow: "hidden" }, style]}>{children}</View>
+    </StackContext.Provider>
+  );
+}
+
+export function AppStackScreen({ role = "top", swipe, animate, rtl, style, onBack, children }) {
+  const own = useRef(new Animated.Value(0)).current;
+  const away = useContext(StackContext) || own;
+  const { width } = useWindowDimensions();
+  const sign = rtl ? -1 : 1;
+  // Slides back in from the side after the screen above it was closed by a button.
+  const shift = useRef(new Animated.Value(0)).current;
+  // A new screen starts off screen, before its first frame.
+  useState(() => {
+    if (animate && role === "top") away.setValue(1);
+    return 0;
+  });
+  useEffect(() => {
+    if (animate && role === "top") Animated.timing(away, { toValue: 0, duration: 280, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE }).start();
+  }, []);
+  const lastRole = useRef(role);
+  useEffect(() => {
+    if (role === "top" && lastRole.current !== "top") {
+      away.stopAnimation((v) => {
+        away.setValue(0);
+        if (v < 0.5) {
+          shift.setValue(-sign * width * 0.3);
+          Animated.timing(shift, { toValue: 0, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE }).start();
+        }
+      });
+    }
+    lastRole.current = role;
+  }, [role]);
+
+  const live = useRef({});
+  live.current = { swipe: !!swipe && role === "top", width, rtl: !!rtl, onBack };
+  const pan = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_e, g) => {
+        const c = live.current;
+        const dx = (c.rtl ? -1 : 1) * g.dx;
+        return c.swipe && fromEdge(g.moveX - g.dx, c.width, c.rtl) && dx > 8 && Math.abs(g.dy) < dx;
+      },
+      // The app around it would take the swipe too (to leave the app): keep it.
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderMove: (_e, g) => {
+        const c = live.current;
+        away.setValue(Math.max(0, Math.min(1, ((c.rtl ? -1 : 1) * g.dx) / c.width)));
+      },
+      onPanResponderRelease: (_e, g) => {
+        const c = live.current;
+        const s = c.rtl ? -1 : 1;
+        const done = swipedBack(s * g.dx, s * g.vx, c.width);
+        Animated.timing(away, { toValue: done ? 1 : 0, duration: 180, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE }).start(() => done && c.onBack?.());
+      },
+      onPanResponderTerminate: () => Animated.timing(away, { toValue: 0, duration: 150, useNativeDriver: NATIVE }).start(),
+    }),
+  ).current;
+
+  if (role === "hidden") return <View style={{ display: "none" }}>{children}</View>;
+  const x = away.interpolate({ inputRange: [0, 1], outputRange: role === "top" ? [0, sign * width] : [-sign * width, 0] });
+  return (
+    <Animated.View
+      {...pan.panHandlers}
+      pointerEvents={role === "top" ? "auto" : "none"}
+      style={[{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0 }, style, { transform: [{ translateX: Animated.add(x, shift) }] }]}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+/** A line through points, as an SVG path. */
+export const strokePath = (pts) =>
+  Array.isArray(pts) && pts.length ? "M" + pts.map((p) => p[0] + "," + p[1]).join(" L") + (pts.length === 1 ? " l0.1,0" : "") : "";
+
+/**
+ * A drawing surface. The line under the finger is drawn here, at once; the
+ * app only hears about a finished line: onStroke({ c, w, p: [[x, y], ...] }).
+ * strokes: the lines to show, in the same shape.
+ */
+export function AppDrawPad({ strokes, color = "#000", width = 4, style, onStroke }) {
+  const [live, setLive] = useState(null);
+  const cur = useRef(null);
+  const ink = useRef({});
+  ink.current = { color, width, onStroke };
+  const count = Array.isArray(strokes) ? strokes.length : 0;
+  // The finished line stays until the app sends it back in `strokes`.
+  useEffect(() => setLive(null), [count]);
+  const at = (e) => [Math.round(e.nativeEvent.locationX), Math.round(e.nativeEvent.locationY)];
+  const handlers = {
+    onStartShouldSetResponder: () => true,
+    onResponderTerminationRequest: () => false,
+    onResponderGrant: (e) => {
+      cur.current = { c: ink.current.color, w: ink.current.width, p: [at(e)] };
+      setLive({ ...cur.current });
+    },
+    onResponderMove: (e) => {
+      const s = cur.current;
+      if (!s) return;
+      const [x, y] = at(e);
+      const last = s.p[s.p.length - 1];
+      if (Math.abs(x - last[0]) + Math.abs(y - last[1]) < 2) return;
+      s.p.push([x, y]);
+      setLive({ c: s.c, w: s.w, p: s.p.slice() });
+    },
+    onResponderRelease: () => {
+      const s = cur.current;
+      cur.current = null;
+      if (s) ink.current.onStroke?.(s);
+    },
+  };
+  const all = [...(Array.isArray(strokes) ? strokes : []), ...(live ? [live] : [])];
+  return (
+    <View style={[{ overflow: "hidden" }, style]}>
+      <Svg width="100%" height="100%">
+        {all.map((s, i) => (
+          <Path key={i} d={strokePath(s.p)} stroke={s.c || "#000"} strokeWidth={Number(s.w) || 4} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        ))}
+      </Svg>
+      {/* Above the drawing, so positions are always on the paper. */}
+      <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} {...handlers} />
+    </View>
+  );
+}
+
+/**
+ * An area that tracks the finger. <Follow> parts inside it move with the
+ * finger right here; the app hears where it is at most every `every` ms:
+ * onMove({ x, y }), and onDrop({ x, y }) when the finger lifts.
+ */
+const FingerContext = React.createContext(null);
+
+export function AppTouchArea({ startX = 0, startY = 0, every = 40, style, onMove, onDrop, children }) {
+  const pos = useRef(new Animated.ValueXY({ x: Number(startX) || 0, y: Number(startY) || 0 })).current;
+  const ref = useRef(null);
+  const box = useRef({ x: 0, y: 0 });
+  const live = useRef({});
+  live.current = { onMove, onDrop, every: Math.max(16, Number(every) || 40) };
+  const sent = useRef(0);
+  const measure = () => ref.current?.measureInWindow?.((x, y) => (box.current = { x: x || 0, y: y || 0 }));
+  const where = (e) => ({ x: Math.round(e.nativeEvent.pageX - box.current.x), y: Math.round(e.nativeEvent.pageY - box.current.y) });
+  const move = (e, force) => {
+    const p = where(e);
+    pos.setValue(p);
+    const now = Date.now();
+    if (force || now - sent.current >= live.current.every) {
+      sent.current = now;
+      live.current.onMove?.(p);
+    }
+  };
+  return (
+    <FingerContext.Provider value={pos}>
+      <View
+        ref={ref}
+        style={style}
+        onLayout={measure}
+        onStartShouldSetResponder={() => true}
+        onResponderTerminationRequest={() => false}
+        onResponderGrant={(e) => move(e, true)}
+        onResponderMove={(e) => move(e, false)}
+        onResponderRelease={(e) => {
+          const p = where(e);
+          live.current.onMove?.(p);
+          live.current.onDrop?.(p);
+        }}
+      >
+        {children}
+      </View>
+    </FingerContext.Provider>
+  );
+}
+
+/** Moves with the finger of the <TouchArea> around it. axis: "x" | "y" | "both". */
+export function AppFollow({ axis = "both", offsetX = 0, offsetY = 0, style, children }) {
+  const pos = useContext(FingerContext);
+  if (!pos) return <View style={style}>{children}</View>;
+  const transform = [];
+  if (axis !== "y") transform.push({ translateX: Animated.add(pos.x, Number(offsetX) || 0) });
+  if (axis !== "x") transform.push({ translateY: Animated.add(pos.y, Number(offsetY) || 0) });
+  return (
+    <Animated.View pointerEvents="none" style={[{ position: "absolute", left: 0, top: 0 }, style, { transform }]}>
+      {children}
+    </Animated.View>
   );
 }

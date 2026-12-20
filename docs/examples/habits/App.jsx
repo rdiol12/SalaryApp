@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { View, Text, Pressable, ScrollView, Modal, TextInput } from "react-native";
-import { db, useQuery, api, Icon, AnimatedView } from "salaryapp";
+import { View, Text, Pressable, ScrollView, TextInput } from "react-native";
+import { db, useQuery, api, Icon, BottomSheet, SwipeRow, AnimatedView } from "salaryapp";
 import dayjs from "dayjs";
 
 // Small daily habits: tap to mark today, keep the streak going, and see
@@ -71,8 +71,9 @@ export default function App() {
           const streak = streakOf(days);
           return (
             <AnimatedView key={h.id} layout entering="up">
-              <Pressable onPress={() => toggle(h)} onLongPress={() => db.run("DELETE FROM habits WHERE id = ?", [h.id])}
-                style={{ flexDirection: "row", alignItems: "center", gap: 14, padding: 16, borderRadius: 22, backgroundColor: on ? h.color : "#FFFFFF" }}>
+              <SwipeRow actions={[{ key: "delete", label: "מחיקה", icon: "trash", color: "#FF3B30" }]} onAction={() => db.run("DELETE FROM habits WHERE id = ?", [h.id])} style={{ borderRadius: 22, overflow: "hidden" }}>
+              <Pressable onPress={() => toggle(h)}
+                style={{ flexDirection: "row", alignItems: "center", gap: 14, padding: 16, backgroundColor: on ? h.color : "#FFFFFF" }}>
                 <View style={{ width: 46, height: 46, borderRadius: 15, backgroundColor: on ? "rgba(255,255,255,0.25)" : h.color + "1F", alignItems: "center", justifyContent: "center" }}>
                   <Icon name={h.icon} size={24} color={on ? "#fff" : h.color} />
                 </View>
@@ -82,6 +83,7 @@ export default function App() {
                 </View>
                 <Icon name={on ? "checkmark-circle" : "ellipse-outline"} size={32} color={on ? "#fff" : "#D3D0C7"} />
               </Pressable>
+              </SwipeRow>
             </AnimatedView>
           );
         })}
@@ -98,13 +100,12 @@ export default function App() {
               </View>
             ))}
           </View>
-          <Text style={{ color: "#8E8B82", fontSize: 12 }}>כהה יותר: יותר הרגלים באותו יום. לחיצה ארוכה על הרגל מוחקת אותו.</Text>
+          <Text style={{ color: "#8E8B82", fontSize: 12 }}>כהה יותר: יותר הרגלים באותו יום. החלקה על הרגל הצידה מוחקת אותו.</Text>
         </View>
       </ScrollView>
 
-      <Modal visible={adding} transparent animationType="slide" onRequestClose={() => setAdding(false)}>
-        <Pressable style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.35)" }} onPress={() => setAdding(false)} />
-        <View style={{ backgroundColor: "#FFFFFF", borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 20, paddingBottom: 36, gap: 14 }}>
+      <BottomSheet visible={adding} onClose={() => setAdding(false)} backgroundColor="#FFFFFF">
+        <View style={{ gap: 14 }}>
           <Text style={{ fontSize: 22, fontWeight: "900" }}>הרגל חדש</Text>
           <TextInput value={name} onChangeText={setName} placeholder="למשל: מתיחות בבוקר" style={{ backgroundColor: "#F2F1EC", borderRadius: 14, padding: 14, fontSize: 17 }} />
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
@@ -121,7 +122,7 @@ export default function App() {
             <Text style={{ color: "#fff", fontSize: 17, fontWeight: "800" }}>הוספה</Text>
           </Pressable>
         </View>
-      </Modal>
+      </BottomSheet>
     </View>
   );
 }

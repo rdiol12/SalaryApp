@@ -127,6 +127,15 @@ public class SalaryWidgetBridgeModule: Module {
       BayitSystem.takeShared()
     }
 
+    /// Serves a file on the phone itself (127.0.0.1) for a few minutes and
+    /// answers with its address, so Safari can hand a home screen icon's
+    /// profile straight to Settings (LocalFileServer.swift).
+    AsyncFunction("serveFile") { (text: String, mime: String, name: String, promise: Promise) in
+      LocalFileServer.shared.serve(Data(text.utf8), mime: mime, name: name) { url in
+        promise.resolve(url)
+      }
+    }
+
     /// What this build's native parts can do, checked on the phone (JSON).
     Function("selfTest") { () -> String in
       BayitSystem.selfTest()

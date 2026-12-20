@@ -13,7 +13,7 @@ import { Platform, Linking, Share } from "react-native";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import { buildHomeScreenProfile, profileFileName, miniAppLink } from "./miniApps.js";
-import { canPinShortcut, pinShortcut } from "../../shared/widgetBridge.js";
+import { canPinShortcut, pinShortcut, canServeFile, serveFile } from "../../shared/widgetBridge.js";
 import { APP_ICON_BASE64 } from "./appIconBase64.js";
 import { t } from "../../shared/i18n";
 
@@ -48,6 +48,12 @@ export async function addToHomeScreen(app, iconBase64) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     return { ok: true, method };
   }
+  // One tap: the profile comes from a tiny server on the phone itself, and
+  // Safari hands it straight to Settings (no saving to Files).
+  if (canServeFile()) {
+    const url = await serveFile(profile, "application/x-apple-aspen-config", name);
+    if (url && (await Linking.openURL(url).then(() => true, () => false))) return { ok: true, method: "safari" };
+  }
   const path = `${FileSystem.cacheDirectory}${name}`;
   await FileSystem.writeAsStringAsync(path, profile);
   if (!(await Sharing.isAvailableAsync())) throw new Error(t("אין אפשרות לשתף במכשיר הזה"));
@@ -77,6 +83,19 @@ export const PROFILE_STEPS = [
   "פותחים את ההגדרות ← \"פרופיל הורד\" ← התקנה. iOS יכתוב \"לא מאומת\", זה תקין כי הקובץ נוצר בטלפון.",
   "האייקון מופיע במסך הבית ופותח ישר את האפליקציה.",
 ];
+
+/** Steps on iPhone builds that open the profile in Safari (one tap). */
+export const SAFARI_STEPS = [
+  "Safari שואל אם להוריד פרופיל תצורה: מקישים \"אישור\".",
+  "בהגדרות, למעלה: \"פרופיל הורד\" ← התקנה. iOS יכתוב \"לא מאומת\", זה תקין כי הקובץ נוצר בטלפון.",
+  "האייקון מופיע במסך הבית ופותח ישר את האפליקציה.",
+];
+
+/** The steps for this build. */
+export const profileSteps = () => (canServeFile() ? SAFARI_STEPS : PROFILE_STEPS);
+
+/** Opens the Settings app (its top shows "Profile Downloaded"). */
+export const openSettingsApp = () => Linking.openURL("App-prefs:").catch(() => Linking.openURL("app-settings:").catch(() => {}));
 
 export const SHORTCUTS_STEPS = [
   "מעתיקים את הקישור (חלון השיתוף ← העתקה).",

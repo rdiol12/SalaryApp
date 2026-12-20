@@ -6,6 +6,13 @@ so a change reaches the phone in the first build made after it merged.
 
 ## December 20, 2026
 
+### Ways around what the phone doesn't let apps inside בית do
+- iPhone home screen icon in one go: בית serves the icon's profile from the phone itself, Safari opens it and hands it to Settings, so there is no saving to Files first. A "פתיחת ההגדרות" link goes straight to the install screen (#PR)
+- The widget list always has one spare "האפליקציה הבאה" entry, so an app made after this build still gets its own widget without waiting for the next one (#PR)
+- Notifications from the internet without a server: an app can ask בית to look at an address now and then (`api.notifications.watch`, every 15 minutes or more) and get its own notification when what's there changes. It works with the app and בית closed, needs the app's internet and notification permissions, and is removed with the app (#PR)
+- Android: each app's own home screen icon shows its badge number, drawn onto the icon (#PR)
+- iPhone share menu: the apps that take what is shared are listed right in the share sheet. בית opens straight into the chosen app, and when iOS doesn't let it open, a notification a few seconds later does (#PR)
+
 ### Apps inside בית behave like installed apps
 - Search and Siri: every app is in iPhone search (Spotlight) and opens from there, and in Siri and the Shortcuts app ("פתח את מים בבית"). An app can name things it does (`api.actions.set`), and each one becomes a Shortcuts action and a Siri phrase that opens the app with it. The apps you opened last are on the long-press menu of בית's icon (on Android also in the launcher's search) ([#133](https://github.com/rdiol12/SalaryApp/pull/133))
 - Each app's own widget in the phone's widget list (iPhone, from iOS 16.4), next to "אפליקציות בית". Long-press a tile → "Add widget": on Android the launcher adds it already showing that app ([#133](https://github.com/rdiol12/SalaryApp/pull/133))

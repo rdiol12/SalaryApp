@@ -4,7 +4,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getMiniApps } from "../engine/miniApps.js";
 import { appIndex, appQuickActions, assignSlots, badgeTotal, noteOpened } from "../engine/appSystem.js";
 import { widgetFeed } from "../engine/appWidgets.js";
-import { setAppIndex } from "../../shared/widgetBridge.js";
+import { setAppIndex, setShortcutBadges } from "../../shared/widgetBridge.js";
 import { setQuickActionItems } from "../../apps/salary/utils/quickActions.js";
 import { builtInWidgets } from "../../shared/appWidgetEntries.js";
 import { SALARY_APP_ID } from "../Launcher.js";
@@ -79,6 +79,8 @@ export default function useAppSystem({ ready, fullConfig }) {
           await require("expo-notifications").setBadgeCountAsync(total);
         } catch {}
       }
+      // Android: each app's own home screen icon gets its count drawn on it.
+      if (Platform.OS === "android") setShortcutBadges(Object.fromEntries(index.map((a) => [a.id, a.badge || 0])));
     } catch (e) {
       console.warn("apps: could not update the phone's lists", e);
     }
@@ -93,6 +95,14 @@ export default function useAppSystem({ ready, fullConfig }) {
     later();
     return () => clearTimeout(timer.current);
   }, [ready, fullConfig?.miniApps]);
+
+  // Apps' watched addresses need the background task even with no background scripts.
+  useEffect(() => {
+    if (!ready) return;
+    const { hasWatches } = require("../engine/appWatches.js");
+    const { syncBackgroundTask } = require("../engine/scripts/background.js");
+    hasWatches().then((w) => syncBackgroundTask(w, "watches")).catch(() => {});
+  }, [ready]);
 
   useEffect(() => {
     if (!ready) return undefined;

@@ -18,14 +18,26 @@ enum AppSlots {
     var slots: [String: Int]? = nil
   }
 
-  /// The app id in this place, or nil.
-  static func appId(_ slot: Int) -> String? {
+  private static func slots() -> [String: Int] {
     guard
       let json = SalarySharedGroup.defaults()?.string(forKey: "appIndex"),
       let data = json.data(using: .utf8),
       let index = try? JSONDecoder().decode(Index.self, from: data)
-    else { return nil }
-    return index.slots?.first { $0.value == slot }?.key
+    else { return [:] }
+    return index.slots ?? [:]
+  }
+
+  /// The app id in this place, or nil.
+  static func appId(_ slot: Int) -> String? {
+    slots().first { $0.value == slot }?.key
+  }
+
+  /// The first place with no app yet: it stays in the widget list as
+  /// "the next app", so an app that gets a widget after this install has a
+  /// place waiting there, and shows in it at once.
+  static func firstFree() -> Int? {
+    let used = Set(slots().values)
+    return (1...8).first { !used.contains($0) }
   }
 
   static func app(_ slot: Int) -> AppWidgetFeed.App? {
@@ -42,12 +54,15 @@ enum AppSlots {
   static func configuration(_ slot: Int) -> some WidgetConfiguration {
     let app = app(slot)
     let name = app.map { [$0.emoji, $0.name].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ") } ?? "בית"
+    let spare = app == nil && firstFree() == slot
     return StaticConfiguration(kind: "BayitApp\(slot)", provider: AppSlotProvider(slot: slot)) { entry in
       AppSlotView(entry: entry)
     }
-    .configurationDisplayName(name)
-    .description("הווידג׳ט של \(app?.name ?? "האפליקציה") מתוך בית.")
-    .supportedFamilies(app == nil ? [] : WidgetFamily.supported)
+    .configurationDisplayName(spare ? "האפליקציה הבאה" : name)
+    .description(spare
+      ? "יציג את האפליקציה הבאה בבית שתקבל ווידג׳ט."
+      : "הווידג׳ט של \(app?.name ?? "האפליקציה") מתוך בית.")
+    .supportedFamilies(app == nil && !spare ? [] : WidgetFamily.supported)
   }
 }
 
@@ -91,7 +106,7 @@ struct AppSlotView: View {
           .widgetBackground(Color(hex: app.background) ?? Palette.bg)
       }
     case .noApps:
-      MessageView(title: "האפליקציה הזו כבר בלי ווידג׳ט", detail: "פותחים את בית כדי לעדכן.")
+      MessageView(title: "עוד אין כאן אפליקציה", detail: "האפליקציה הבאה בבית שתקבל ווידג׳ט תופיע כאן. פותחים את בית כדי לעדכן.")
         .environment(\.layoutDirection, .rightToLeft)
         .widgetBackground(Palette.bg)
     case .noGroup:

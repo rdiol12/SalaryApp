@@ -3,11 +3,13 @@
 // which of its apps gets it (src/bayit/hooks/useMiniAppLinks.js,
 // BayitSystem.takeShared). Nothing leaves the phone.
 //
-// Opening בית from here is not something iOS promises an extension: when it
-// doesn't open, the card says so, and בית picks the share up the next time
-// it opens.
+// The apps that take this kind of thing are listed right here, so the pick
+// happens in the share sheet. Opening בית from an extension is not something
+// iOS promises, so a notification ("tap to open") is also set a few seconds
+// ahead; בית takes it back as soon as it opens (BayitSystem.takeShared).
 import UIKit
 import UniformTypeIdentifiers
+import UserNotifications
 
 @objc(BayitShareViewController)
 final class BayitShareViewController: UIViewController {
@@ -17,6 +19,20 @@ final class BayitShareViewController: UIViewController {
   private let openButton = UIButton(type: .system)
   private var shareId = ""
   private var started = false
+  private var kinds = Set<String>()
+  private var shareFolder: URL?
+  private var appButtons = UIStackView()
+  private var takers: [ShareApp] = []
+
+  /// An app inside בית, as בית lists it in the App Group (appSystem.js appIndex).
+  struct ShareApp: Decodable {
+    let id: String
+    let name: String
+    var emoji: String? = nil
+    var receives: [String]? = nil
+  }
+  private struct Index: Decodable { let apps: [ShareApp] }
+  static let noticeId = "bayit-share"
 
   override func viewDidLoad() {
     super.viewDidLoad()
@@ -42,7 +58,10 @@ final class BayitShareViewController: UIViewController {
     close.setTitle("סגירה", for: .normal)
     close.addTarget(self, action: #selector(closeTapped), for: .touchUpInside)
 
-    let stack = UIStackView(arrangedSubviews: [titleLabel, detailLabel, openButton, close])
+    appButtons.axis = .vertical
+    appButtons.spacing = 8
+    appButtons.isHidden = true
+    let stack = UIStackView(arrangedSubviews: [titleLabel, detailLabel, appButtons, openButton, close])
     stack.axis = .vertical
     stack.spacing = 12
     stack.translatesAutoresizingMaskIntoConstraints = false
@@ -69,6 +88,11 @@ final class BayitShareViewController: UIViewController {
         self.detailLabel.text = "לא נמצא כאן טקסט, קישור, תמונה או קובץ."
         return
       }
+      self.takers = self.appsForShare()
+      if !self.takers.isEmpty {
+        self.showPicker()
+        return
+      }
       self.titleLabel.text = "נשמר בבית"
       if self.openBayit() {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { self.finish() }
@@ -77,6 +101,71 @@ final class BayitShareViewController: UIViewController {
         self.openButton.isHidden = false
       }
     }
+  }
+
+  // MARK: Picking the app here
+
+  /// Same rule as appsForShare in appSystem.js: an app takes every kind shared.
+  private func appsForShare() -> [ShareApp] {
+    guard !kinds.isEmpty,
+          let json = SalarySharedGroup.defaults()?.string(forKey: "appIndex"),
+          let data = json.data(using: .utf8),
+          let index = try? JSONDecoder().decode(Index.self, from: data)
+    else { return [] }
+    return index.apps.filter { app in
+      let r = Set(app.receives ?? [])
+      return kinds.allSatisfy { k in r.contains(k) || (k == "url" && r.contains("text")) || (k == "image" && r.contains("file")) }
+    }
+  }
+
+  private func showPicker() {
+    titleLabel.text = "לאיזו אפליקציה?"
+    detailLabel.text = ""
+    for (i, app) in takers.prefix(6).enumerated() {
+      let b = UIButton(type: .system)
+      b.setTitle([app.emoji ?? "", app.name].filter { !$0.isEmpty }.joined(separator: " "), for: .normal)
+      b.titleLabel?.font = .systemFont(ofSize: 17, weight: .semibold)
+      b.backgroundColor = .secondarySystemBackground
+      b.layer.cornerRadius = 12
+      b.heightAnchor.constraint(equalToConstant: 46).isActive = true
+      b.tag = i
+      b.addTarget(self, action: #selector(appTapped(_:)), for: .touchUpInside)
+      appButtons.addArrangedSubview(b)
+    }
+    appButtons.isHidden = false
+  }
+
+  @objc private func appTapped(_ sender: UIButton) {
+    guard sender.tag < takers.count else { return }
+    let app = takers[sender.tag]
+    markTarget(app.id)
+    appButtons.isHidden = true
+    titleLabel.text = "נשלח ל\(app.name)"
+    remindToOpen(app)
+    _ = openBayit(app: app.id)
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { self.finish() }
+  }
+
+  /// Writes the chosen app into share.json, so בית hands it straight there.
+  private func markTarget(_ appId: String) {
+    guard let folder = shareFolder else { return }
+    let manifest = folder.appendingPathComponent("share.json")
+    guard let data = try? Data(contentsOf: manifest),
+          var share = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+    else { return }
+    share["app"] = appId
+    if let out = try? JSONSerialization.data(withJSONObject: share) { try? out.write(to: manifest) }
+  }
+
+  /// When iOS doesn't let the extension open בית: a notification a few
+  /// seconds later opens it. בית removes it as soon as it opens.
+  private func remindToOpen(_ app: ShareApp) {
+    let content = UNMutableNotificationContent()
+    content.title = [app.emoji ?? "", app.name].filter { !$0.isEmpty }.joined(separator: " ")
+    content.body = "נגיעה כדי לפתוח את מה ששיתפת"
+    content.userInfo = ["body": ["url": "salarypro://share?id=\(shareId)"]]
+    let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 3, repeats: false)
+    UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: Self.noticeId, content: content, trigger: trigger))
   }
 
   @objc private func openTapped() {
@@ -93,8 +182,9 @@ final class BayitShareViewController: UIViewController {
 
   // MARK: Opening בית
 
-  private func openBayit() -> Bool {
-    guard let url = URL(string: "salarypro://share?id=\(shareId)") else { return false }
+  private func openBayit(app: String? = nil) -> Bool {
+    let target = app.flatMap { $0.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) }.map { "&app=\($0)" } ?? ""
+    guard let url = URL(string: "salarypro://share?id=\(shareId)\(target)") else { return false }
     // Up the responder chain to the application, then its open(_:options:completionHandler:),
     // called by name because extensions may not use UIApplication directly.
     var responder: UIResponder? = self
@@ -143,6 +233,7 @@ final class BayitShareViewController: UIViewController {
     shareId = "\(stamp)-\(UUID().uuidString.prefix(8))"
     let folder = container.appendingPathComponent("Inbox", isDirectory: true).appendingPathComponent(shareId, isDirectory: true)
     try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    shareFolder = folder
     return folder
   }
 
@@ -210,6 +301,7 @@ final class BayitShareViewController: UIViewController {
         done(0)
         return
       }
+      self.kinds = Set(kept.map { $0.kind })
       let share: [String: Any] = [
         "id": self.shareId,
         "at": Int(Date().timeIntervalSince1970 * 1000),

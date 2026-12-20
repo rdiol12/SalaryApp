@@ -113,7 +113,7 @@ import { copyOpenedFile } from "../shared/widgetBridge.js";
 import useMiniAppLinks from "./hooks/useMiniAppLinks.js";
 import useAppWidgets from "./hooks/useAppWidgets.js";
 import useAppSystem, { noteAppOpened } from "./hooks/useAppSystem.js";
-import { appIndex, appsForShare } from "./engine/appSystem.js";
+import { appIndex, appsForShare, pickedShareApp } from "./engine/appSystem.js";
 import { giveShareTo } from "./engine/shareInbox.js";
 import { setLaunch } from "./engine/appExtras.js";
 import { isKnownBlockType } from "./engine/registry.js";
@@ -731,8 +731,10 @@ export default function App() {
       setLaunch(id, { from: { id: "share", name: "share" }, params: null });
       openMiniAppById(id);
     };
-    if (takers.length === 1) {
-      give(takers[0].id).catch(() => {});
+    // Picked already in the share sheet (iPhone): straight to that app.
+    const picked = pickedShareApp(shares, takers);
+    if (picked || takers.length === 1) {
+      give(picked || takers[0].id).catch(() => {});
       return;
     }
     Alert.alert(tr("לאיזו אפליקציה לשלוח?"), "", [

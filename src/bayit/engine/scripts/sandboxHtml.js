@@ -696,6 +696,11 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
           cancel: function (id) { return request("remind", { op: "cancel", id: id === undefined ? null : id }); },
           list: function () { return request("remind", { op: "list" }); },
           enabled: function () { return request("remind", { op: "status" }); },
+          // "Push" with no server: בית looks at an address now and then (also when closed)
+          // and notifies when it changes: watch({ id, url, field, every, title, body: "{{value}}" }).
+          watch: function (o) { return request("watch", { op: "add", watch: o }); },
+          unwatch: function (id) { return request("watch", { op: "remove", id: id === undefined ? null : id }); },
+          watches: function () { return request("watch", { op: "list" }); },
         },
         // Sounds: a tone, or a sound file as base64.
         sound: {

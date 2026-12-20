@@ -1422,4 +1422,13 @@ export default {
   "עצור": "Paused",
   "הקוד הבא": "Next code",
   "הקוד הקודם": "Previous code",
+  // Workarounds for what the phone doesn't offer apps inside בית
+  "פתיחת ההגדרות": "Open Settings",
+  "חסר מה לבדוק": "Nothing to watch",
+  "יותר מדי בדיקות לאפליקציה אחת ({0})": "Too many watches for one app ({0})",
+  "מזהה לא תקין: {0}": "Invalid id: {0}",
+  "משהו השתנה": "Something changed",
+  "Safari שואל אם להוריד פרופיל תצורה: מקישים \"אישור\".": "Safari asks whether to download a configuration profile: tap \"Allow\".",
+  "בהגדרות, למעלה: \"פרופיל הורד\" ← התקנה. iOS יכתוב \"לא מאומת\", זה תקין כי הקובץ נוצר בטלפון.": "In Settings, at the top: \"Profile Downloaded\" → Install. iOS will say \"Not Verified\"; that's fine, the file was made on the phone.",
+  "האייקון מופיע במסך הבית ופותח ישר את האפליקציה.": "The icon appears on the Home Screen and opens the app directly.",
 };

@@ -14,6 +14,7 @@ import { forgetAppDb } from "./appDb.js";
 import { forgetAppPackages } from "./appPackages.js";
 import { cancelAppNotifications } from "./phoneActions.js";
 import { profileFileName } from "./miniApps.js";
+import { forgetAppChannel } from "./appNotifications.js";
 
 export async function deleteAppFiles(app) {
   const id = app?.id;
@@ -32,6 +33,7 @@ export async function deleteAppFiles(app) {
   forgetAppPackages(id);
   await step("folder", () => deleteMiniAppFolder(id));
   await step("reminders", () => cancelAppNotifications(id));
+  await forgetAppChannel(id);
   if (Platform.OS !== "web" && FileSystem.cacheDirectory) {
     await step("profile", () => FileSystem.deleteAsync(`${FileSystem.cacheDirectory}${profileFileName(app)}`, { idempotent: true }));
   }

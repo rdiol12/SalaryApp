@@ -109,6 +109,9 @@ import { copyOpenedFile } from "../shared/widgetBridge.js";
 import useMiniAppLinks from "./hooks/useMiniAppLinks.js";
 import { isKnownBlockType } from "./engine/registry.js";
 import { runPhoneAction } from "./engine/phoneActions.js";
+import { scheduleAppNotification, notificationsAllowed, mayShowNotification, askNotificationsText } from "./engine/appNotifications.js";
+import { setNotificationFilter } from "../shared/notifications.js";
+import { NotifyIconKeeper } from "./engine/AppIconMaker.js";
 import { deleteAppFiles } from "./engine/deleteApp.js";
 import Launcher, { SALARY_APP_ID } from "./Launcher.js";
 
@@ -595,7 +598,7 @@ export default function App() {
     },
     // Phone features (src/bayit/engine/phoneActions.js).
     haptic: (args) => runPhoneAction("haptic", args).catch(() => {}),
-    notify: (args) => runPhoneAction("notify", args, { appId: openMiniId }).catch(() => {}),
+    notify: (args) => notifyFromApp(openMiniId, args).catch(() => {}),
     share: (args) => runPhoneAction("share", args).catch(() => {}),
     print: (args) => runPhoneAction("print", args).catch((e) => Alert.alert(tr("שגיאה"), String(e?.message || e))),
     saveFile: (args) => runPhoneAction("saveFile", args).catch((e) => Alert.alert(tr("שגיאה"), String(e?.message || e))),
@@ -772,6 +775,41 @@ export default function App() {
       if (start && start !== SALARY_APP_ID && findMiniApp(fullConfigRef.current, start)) openMiniAppById(start);
     }
   }, [settingsLoaded, miniFilesLoaded]);
+
+  // Notifications from an app (scripts' notify): with the app's own name
+  // and picture, once the user allowed them for that app (asked once).
+  const askingNotify = useRef({});
+  function notifyFromApp(id, args = {}) {
+    const app = id ? findMiniApp(fullConfigRef.current, id) : null;
+    if (!app) return runPhoneAction("notify", args);
+    const send = () => {
+      const s = Math.round(Math.max(0, Math.min(Number(args.inSeconds) || 0, 60 * 60 * 24 * 365)));
+      const on = { ...app, permissions: { ...(app.permissions || {}), notifications: true } };
+      return scheduleAppNotification(on, args, s >= 1 ? { type: "timeInterval", seconds: s, repeats: false } : null);
+    };
+    if (notificationsAllowed(app)) return send();
+    if (app.permissions?.notifications === false) return Promise.resolve(null);
+    if (!askingNotify.current[id]) {
+      askingNotify.current[id] = new Promise((resolve) => {
+        const { title, body } = askNotificationsText(app.name);
+        const done = (ok) => {
+          delete askingNotify.current[id];
+          changeMiniApp(id, (a) => ({ ...a, permissions: { ...(a.permissions || {}), notifications: ok } }));
+          resolve(ok);
+        };
+        Alert.alert(title, body, [
+          { text: tr("לא לאפשר"), style: "cancel", onPress: () => done(false) },
+          { text: tr("לאפשר"), onPress: () => done(true) },
+        ]);
+      });
+    }
+    return askingNotify.current[id].then((ok) => (ok ? send() : null));
+  }
+  // A notification from an app shows only while its notifications are on.
+  useEffect(() => {
+    setNotificationFilter((n) => mayShowNotification(n, getMiniApps(fullConfigRef.current)));
+    return () => setNotificationFilter(null);
+  }, []);
 
   useMiniAppLinks({
     ready: settingsLoaded && miniFilesLoaded && onboardingDone === true,
@@ -1104,6 +1142,7 @@ export default function App() {
                 }}
               />
             ) : null}
+            <NotifyIconKeeper apps={miniApps} />
             <MiniAppsManager
               visible={!!miniManager}
               initialAppId={miniManager?.appId}

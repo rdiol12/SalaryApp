@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { Linking } from "react-native";
+import { Linking, Platform } from "react-native";
 import { miniAppIdFromUrl } from "../engine/miniApps.js";
+import { appIdOfResponse } from "../engine/appNotifications.js";
 
 /** A file handed to the app ("Open with SalaryPro"): file:// or content:// */
 export const isOpenedFileUrl = (url) => typeof url === "string" && /^(file|content):\/\//i.test(url);
@@ -9,6 +10,7 @@ export const isOpenedFileUrl = (url) => typeof url === "string" && /^(file|conte
  * A mini app's home screen icon opens salarypro://app?id=<id>: open that
  * mini app, once settings are loaded (on launch and while running).
  * A file opened with SalaryPro from another app goes to onFile(url).
+ * A tapped notification from an app opens that app too.
  */
 export default function useMiniAppLinks({ ready, onOpen, onFile }) {
   const [pending, setPending] = useState(null);
@@ -25,7 +27,28 @@ export default function useMiniAppLinks({ ready, onOpen, onFile }) {
     };
     Linking.getInitialURL().then(take).catch(() => {});
     const sub = Linking.addEventListener("url", ({ url }) => take(url));
-    return () => sub.remove();
+    // A tap on an app's notification (also the one that started בית).
+    let tapSub = null;
+    if (Platform.OS === "ios" || Platform.OS === "android") {
+      try {
+        const Notifications = require("expo-notifications");
+        const tapped = (response) => {
+          const id = appIdOfResponse(response);
+          if (id) setPending({ id, at: Date.now() });
+        };
+        Notifications.getLastNotificationResponseAsync?.()
+          .then((r) => {
+            tapped(r);
+            if (r) Notifications.clearLastNotificationResponseAsync?.().catch?.(() => {});
+          })
+          .catch(() => {});
+        tapSub = Notifications.addNotificationResponseReceivedListener(tapped);
+      } catch {}
+    }
+    return () => {
+      sub.remove();
+      tapSub?.remove?.();
+    };
   }, []);
 
   useEffect(() => {

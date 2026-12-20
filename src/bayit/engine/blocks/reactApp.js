@@ -25,6 +25,7 @@ import { scriptActionsToRun, reviewScriptActions } from "../scripts/runtime.js";
 import { useScriptHost } from "../scripts/ScriptHost.js";
 import { explainError } from "../explainError.js";
 import { handleAppRequest } from "../appRequests.js";
+import { askNotificationsText } from "../appNotifications.js";
 import ReactTree from "../react/ReactTree.js";
 import { loadAppDb, saveAppDb, usesAppDb } from "../appDb.js";
 import { t, isRTL } from "../../../shared/i18n";
@@ -165,6 +166,16 @@ function ReactAppBlock({ code, height, engine }) {
       t("לאפשר ל-{0} לקרוא ישירות לקוד של הטלפון (פנס, מסך, חיישנים ועוד)? תנו את זה רק לאפליקציות שאתם סומכים עליהן. אפשר לבטל בכל רגע ב\"האפליקציות שלי\".", name),
     );
   };
+  // Notifications with the app's own name and picture: on only when the
+  // user allowed them for this app (asked the first time).
+  const notifyApp = async () => {
+    const m = engineRef.current?.miniApp;
+    if (!m) return null;
+    const { title, body } = askNotificationsText(m.name);
+    if (!(await askOnce("notifications", title, body))) throw new Error(t("ההתראות של {0} כבויות", m.name));
+    return { id: m.id, name: m.name, color: m.color, emoji: m.emoji, permissions: { ...(m.permissions || {}), notifications: true } };
+  };
+  const notificationsOn = () => engineRef.current?.miniApp?.permissions?.notifications === true || asking.current.notifications?.ok === true;
   // Tap timing (api.perf()): from a tap sent to the sandbox until the
   // screen it answered with is on the phone. The salary app's speed test.
   const perf = useRef({ taps: [], pending: null, nodes: 0 });
@@ -189,6 +200,8 @@ function ReactAppBlock({ code, height, engine }) {
         appId: engineRef.current?.miniApp?.id,
         allowInternet,
         allowNative,
+        notifyApp,
+        notificationsOn,
         onNativeEvent,
         apps: () => engineRef.current?.app?.miniApps || [],
         openApp: (id) => engineRef.current?.runAction({ action: "openMiniApp", args: { id } }),

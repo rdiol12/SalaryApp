@@ -7,6 +7,7 @@ so a change reaches the phone in the first build made after it merged.
 ## December 19, 2026
 
 ### Apps inside SalaryApp ("האפליקציות שלי")
+- Apps feel native: no X button (swipe from the edge to go back, a sheet handle to close, Android's back button), open and close animations, a restart screen when an app stops, and no false "stuck" stop after coming back from the background ([#102](https://github.com/rdiol12/SalaryApp/pull/102))
 - Swift by name, the rest: async functions, calls that describe themselves (`swift.auto`), up to 16 values, SalaryApp's own functions, and Kotlin functions by name on Android, including suspend functions ([#101](https://github.com/rdiol12/SalaryApp/pull/101))
 - Any Swift function by name, with nothing compiled: apps find a function in an iOS framework and call it, including generics, classes and thrown errors ([#100](https://github.com/rdiol12/SalaryApp/pull/100))
 - Swift-only parts of iOS for apps: real SwiftUI views and Swift Charts (Jetpack Compose on Android), CryptoKit, and Apple Intelligence on the phone ([#96](https://github.com/rdiol12/SalaryApp/pull/96))

@@ -10,8 +10,9 @@
  *  - SwipeArea: hears a sideways swipe (next / previous month), taps inside still work.
  */
 import React, { useContext, useEffect, useRef, useState } from "react";
-import { View, Pressable, Platform, Text as RNText, Animated, Easing, PanResponder, useWindowDimensions } from "react-native";
+import { View, Pressable, Platform, Text as RNText, Animated, Easing, useWindowDimensions } from "react-native";
 import Svg, { Path } from "react-native-svg";
+import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import { Ionicons } from "@expo/vector-icons";
 import SwipeSheet from "../../../shared/components/SwipeSheet.js";
 import { darkTheme as T } from "../../../shared/theme.js";
@@ -154,10 +155,13 @@ export function AppSwipeRow({ actions, leftActions, style, onAction, children })
 const NATIVE = Platform.OS !== "web";
 // Where a swipe "back" starts: the screen's leading edge.
 export const EDGE = 32;
-// (A gesture has no x0 before it is taken: callers pass moveX - dx.)
 export const fromEdge = (x0, width, rtl) => (rtl ? x0 > width - EDGE : x0 < EDGE);
 /** A finished back swipe: far enough, or a quick flick. */
 export const swipedBack = (moved, speed, width) => moved > width * 0.33 || (moved > 24 && speed > 0.5);
+
+// The screens that a swipe back can move right now: the last is on top.
+const swipeTargets = [];
+export const backSwipeTarget = () => swipeTargets[swipeTargets.length - 1] || null;
 
 /**
  * The screens of a <Stack>. Every open screen stays alive (so going back
@@ -205,36 +209,33 @@ export function AppStackScreen({ role = "top", swipe, animate, rtl, style, onBac
     lastRole.current = role;
   }, [role]);
 
+  // The swipe itself is one native gesture on the whole app (MiniAppScreen):
+  // it asks backSwipeTarget() for the screen to move. (A JS PanResponder here
+  // did not get the moves on the phone.)
   const live = useRef({});
-  live.current = { swipe: !!swipe && role === "top", width, rtl: !!rtl, onBack };
-  const pan = useRef(
-    PanResponder.create({
-      onMoveShouldSetPanResponder: (_e, g) => {
-        const c = live.current;
-        const dx = (c.rtl ? -1 : 1) * g.dx;
-        return c.swipe && fromEdge(g.moveX - g.dx, c.width, c.rtl) && dx > 8 && Math.abs(g.dy) < dx;
-      },
-      // The app around it would take the swipe too (to leave the app): keep it.
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderMove: (_e, g) => {
-        const c = live.current;
-        away.setValue(Math.max(0, Math.min(1, ((c.rtl ? -1 : 1) * g.dx) / c.width)));
-      },
-      onPanResponderRelease: (_e, g) => {
-        const c = live.current;
-        const s = c.rtl ? -1 : 1;
-        const done = swipedBack(s * g.dx, s * g.vx, c.width);
-        Animated.timing(away, { toValue: done ? 1 : 0, duration: 180, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE }).start(() => done && c.onBack?.());
-      },
-      onPanResponderTerminate: () => Animated.timing(away, { toValue: 0, duration: 150, useNativeDriver: NATIVE }).start(),
-    }),
-  ).current;
+  live.current = { onBack };
+  const canSwipe = !!swipe && role === "top";
+  useEffect(() => {
+    if (!canSwipe) return undefined;
+    const target = {
+      // p: how far the screen is off, 0 to 1.
+      move: (p) => away.setValue(Math.max(0, Math.min(1, p))),
+      end: (done) =>
+        Animated.timing(away, { toValue: done ? 1 : 0, duration: 180, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE }).start(
+          () => done && live.current.onBack?.(),
+        ),
+    };
+    swipeTargets.push(target);
+    return () => {
+      const i = swipeTargets.indexOf(target);
+      if (i >= 0) swipeTargets.splice(i, 1);
+    };
+  }, [canSwipe]);
 
   if (role === "hidden") return <View style={{ display: "none" }}>{children}</View>;
   const x = away.interpolate({ inputRange: [0, 1], outputRange: role === "top" ? [0, sign * width] : [-sign * width, 0] });
   return (
     <Animated.View
-      {...pan.panHandlers}
       pointerEvents={role === "top" ? "auto" : "none"}
       style={[{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0 }, style, { transform: [{ translateX: Animated.add(x, shift) }] }]}
     >
@@ -260,29 +261,32 @@ export function AppDrawPad({ strokes, color = "#000", width = 4, style, onStroke
   const count = Array.isArray(strokes) ? strokes.length : 0;
   // The finished line stays until the app sends it back in `strokes`.
   useEffect(() => setLive(null), [count]);
-  const at = (e) => [Math.round(e.nativeEvent.locationX), Math.round(e.nativeEvent.locationY)];
-  const handlers = {
-    onStartShouldSetResponder: () => true,
-    onResponderTerminationRequest: () => false,
-    onResponderGrant: (e) => {
+  // A native gesture (not the JS responder), so every move of the finger
+  // arrives on the phone. x and y are inside the pad.
+  const at = (e) => [Math.round(e.x), Math.round(e.y)];
+  const finish = () => {
+    const st = cur.current;
+    cur.current = null;
+    if (st) ink.current.onStroke?.(st);
+  };
+  const pan = usePanGesture({
+    disableReanimated: true,
+    minDistance: 0,
+    onBegin: (e) => {
       cur.current = { c: ink.current.color, w: ink.current.width, p: [at(e)] };
       setLive({ ...cur.current });
     },
-    onResponderMove: (e) => {
-      const s = cur.current;
-      if (!s) return;
+    onUpdate: (e) => {
+      const st = cur.current;
+      if (!st) return;
       const [x, y] = at(e);
-      const last = s.p[s.p.length - 1];
+      const last = st.p[st.p.length - 1];
       if (Math.abs(x - last[0]) + Math.abs(y - last[1]) < 2) return;
-      s.p.push([x, y]);
-      setLive({ c: s.c, w: s.w, p: s.p.slice() });
+      st.p.push([x, y]);
+      setLive({ c: st.c, w: st.w, p: st.p.slice() });
     },
-    onResponderRelease: () => {
-      const s = cur.current;
-      cur.current = null;
-      if (s) ink.current.onStroke?.(s);
-    },
-  };
+    onFinalize: finish,
+  });
   const all = [...(Array.isArray(strokes) ? strokes : []), ...(live ? [live] : [])];
   return (
     <View style={[{ overflow: "hidden" }, style]}>
@@ -292,7 +296,9 @@ export function AppDrawPad({ strokes, color = "#000", width = 4, style, onStroke
         ))}
       </Svg>
       {/* Above the drawing, so positions are always on the paper. */}
-      <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} {...handlers} />
+      <GestureDetector gesture={pan}>
+        <View collapsable={false} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} />
+      </GestureDetector>
     </View>
   );
 }
@@ -306,13 +312,10 @@ const FingerContext = React.createContext(null);
 
 export function AppTouchArea({ startX = 0, startY = 0, every = 40, style, onMove, onDrop, children }) {
   const pos = useRef(new Animated.ValueXY({ x: Number(startX) || 0, y: Number(startY) || 0 })).current;
-  const ref = useRef(null);
-  const box = useRef({ x: 0, y: 0 });
   const live = useRef({});
   live.current = { onMove, onDrop, every: Math.max(16, Number(every) || 40) };
   const sent = useRef(0);
-  const measure = () => ref.current?.measureInWindow?.((x, y) => (box.current = { x: x || 0, y: y || 0 }));
-  const where = (e) => ({ x: Math.round(e.nativeEvent.pageX - box.current.x), y: Math.round(e.nativeEvent.pageY - box.current.y) });
+  const where = (e) => ({ x: Math.round(e.x), y: Math.round(e.y) });
   const move = (e, force) => {
     const p = where(e);
     pos.setValue(p);
@@ -322,24 +325,24 @@ export function AppTouchArea({ startX = 0, startY = 0, every = 40, style, onMove
       live.current.onMove?.(p);
     }
   };
+  const pan = usePanGesture({
+    disableReanimated: true,
+    minDistance: 0,
+    onBegin: (e) => move(e, true),
+    onUpdate: (e) => move(e, false),
+    onFinalize: (e) => {
+      const p = where(e);
+      live.current.onMove?.(p);
+      live.current.onDrop?.(p);
+    },
+  });
   return (
     <FingerContext.Provider value={pos}>
-      <View
-        ref={ref}
-        style={style}
-        onLayout={measure}
-        onStartShouldSetResponder={() => true}
-        onResponderTerminationRequest={() => false}
-        onResponderGrant={(e) => move(e, true)}
-        onResponderMove={(e) => move(e, false)}
-        onResponderRelease={(e) => {
-          const p = where(e);
-          live.current.onMove?.(p);
-          live.current.onDrop?.(p);
-        }}
-      >
-        {children}
-      </View>
+      <GestureDetector gesture={pan}>
+        <View collapsable={false} style={style}>
+          {children}
+        </View>
+      </GestureDetector>
     </FingerContext.Provider>
   );
 }

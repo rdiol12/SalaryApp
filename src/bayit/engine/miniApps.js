@@ -432,8 +432,8 @@ export function appsFromFiles(files, { name, isKnownType, now = Date.now() } = {
 
 // ---- Files on the phone ----------------------------------------------------
 // Each mini app is also kept as its own folder of files:
-//   miniapps/<id>/app.json            the design (pages, theme, behavior)
-//   miniapps/<id>/modules/<name>.<ext> each code module
+//   apps/<id>/app.json                the design (pages, theme, behavior)
+//   apps/<id>/modules/<name>.<ext> each code module
 // Files put there from outside (the Files app) are loaded on start.
 
 /** The app.json contents for a mini app (modules are separate files). */

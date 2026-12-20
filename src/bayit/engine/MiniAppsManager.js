@@ -54,6 +54,7 @@ import {
 } from "./homeScreen.js";
 import { plainIconBase64 } from "./iconPng.js";
 import CodeEditor from "./editor/CodeEditor.js";
+import AppWorkspace from "./editor/AppWorkspace.js";
 import { exampleReact } from "./blocks/reactApp.js";
 import { EXAMPLE_APPS } from "./examples.generated.js";
 import { useScriptHost } from "./scripts/ScriptHost.js";
@@ -754,6 +755,8 @@ function ModuleEditor({ app, mod, onSave, onDelete, onClose }) {
       <CodeEditor
         value={code}
         lang={lang}
+        title={`modules/${cleanModuleName(name) || "module"}`}
+        modules={others}
         onCommit={setCode}
         onDraft={setTyped}
         onCheck={host ? (text) => check(text) : null}
@@ -781,6 +784,7 @@ function ModuleEditor({ app, mod, onSave, onDelete, onClose }) {
 
 function AppDetail({ draft, setDraft, dirty, onSave, onDelete, onOpen, onEditScreens, onHomeScreen, store, onClearStore, onBack, onPackages }) {
   const [moduleOpen, setModuleOpen] = useState(null); // module being edited, or {new:true}
+  const [codeOpen, setCodeOpen] = useState(false); // the code workspace (all the app's files)
   const theme = cleanTheme(draft.theme);
   const behavior = draft.behavior || {};
   const setTheme = (patch) => setDraft({ ...draft, theme: { ...theme, ...patch } });
@@ -988,6 +992,7 @@ function AppDetail({ draft, setDraft, dirty, onSave, onDelete, onOpen, onEditScr
       <Text style={styles.groupTitle}>{t("מודולי קוד")}</Text>
       <Text style={styles.hint}>{t("קבצי קוד משותפים לכל הסקריפטים של האפליקציה. התחביר נבדק בכל שינוי.")}</Text>
       <View style={styles.card}>
+        <Row icon="code-slash" label={t("עורך הקוד: כל הקבצים של האפליקציה")} onPress={() => setCodeOpen(true)} />
         {(draft.modules || []).map((m) => (
           <Row
             key={m.name}
@@ -1006,6 +1011,8 @@ function AppDetail({ draft, setDraft, dirty, onSave, onDelete, onOpen, onEditScr
           last
         />
       </View>
+
+      <AppWorkspace visible={codeOpen} app={draft} onChange={setDraft} onClose={() => setCodeOpen(false)} />
 
       <PackagesCard app={draft} onChange={onPackages} />
 
@@ -1295,7 +1302,7 @@ export default function MiniAppsManager({
             </Text>
             {MINI_APPS_DIR && Platform.OS === "ios" ? (
               <Text style={styles.hint}>
-                {t("כל אפליקציה נשמרת גם כתיקייה בקבצים ← בטלפון שלי ← בית ← miniapps. קבצים שמעתיקים לשם נטענים כשהאפליקציה נפתחת.")}
+                {t("כל אפליקציה נשמרת גם כתיקייה משלה בקבצים ← בטלפון שלי ← בית ← apps. קבצים שמעתיקים לשם נטענים כשהאפליקציה נפתחת.")}
               </Text>
             ) : null}
           </ScrollView>

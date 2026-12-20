@@ -1132,5 +1132,23 @@ const SQL = String.raw`
 })();
 `;
 
-export const LANG_ADAPTERS = { ts: TS, lua: LUA, python: PYTHON, jsx: JSX, sql: SQL };
+// Not a language: the code editor's "format" button, run with Prettier.
+// format(code, lang) resolves with the tidied code.
+const PRETTIER = String.raw`
+(function () {
+  var P = self.__prettier;
+  self.__sandboxLangs.prettier = {
+    format: function (code, lang) {
+      return P.format(String(code), {
+        parser: lang === "ts" ? "babel-ts" : "babel",
+        plugins: P.plugins,
+        printWidth: 60,
+        tabWidth: 2,
+      });
+    },
+  };
+})();
+`;
+
+export const LANG_ADAPTERS = { ts: TS, lua: LUA, python: PYTHON, jsx: JSX, sql: SQL, prettier: PRETTIER };
 export const EXTRA_LANGS = Object.keys(LANG_ADAPTERS);

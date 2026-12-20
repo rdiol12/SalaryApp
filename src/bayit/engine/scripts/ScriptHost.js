@@ -80,10 +80,10 @@ export function ScriptHostProvider({ children }) {
   }, []);
 
   const run = useCallback(
-    (code, { data = {}, storage: store = {}, appStore = null, lang, modules, check } = {}) =>
+    (code, { data = {}, storage: store = {}, appStore = null, lang, modules, check, format } = {}) =>
       new Promise((resolve) => {
         const id = nextId++;
-        const text = JSON.stringify({ id, code: String(code || ""), data, storage: store, appStore, lang, modules, check: !!check });
+        const text = JSON.stringify({ id, code: String(code || ""), data, storage: store, appStore, lang, modules, check: !!check, format: !!format });
         const timer = setTimeout(() => {
           pending.current.delete(id);
           resolve({ id, ok: false, error: tr("הסקריפט רץ יותר מ-{0} שניות ונעצר", SCRIPT_TIMEOUT_MS / 1000) });

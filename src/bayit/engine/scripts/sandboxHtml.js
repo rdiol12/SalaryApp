@@ -9,10 +9,12 @@
  * after SCRIPT_TIMEOUT_MS. Where workers can't start, the script runs in
  * the page itself, and the app reloads the page on timeout instead.
  *
- * Request  { id, code, data, storage, appStore?, lang?, modules?, check? }
+ * Request  { id, code, data, storage, appStore?, lang?, modules?, check?, format? }
  *   lang: "js" (default), "ts", "python" or "lua"; modules: [{ name, lang, code }];
  *   check: only compile (syntax check), run nothing.
- * Response { id, ok, result, actions, alerts, storage, appStore } or { id, ok: false, error }
+ *   format: tidy the code with Prettier, run nothing ({ id, ok, formatted }).
+ * Response { id, ok, result, actions, alerts, logs, storage, appStore } or { id, ok: false, error, logs }
+ *   logs: what the script wrote with console.log / info / warn / error, as [{ level, text }].
  */
 import { SCRIPT_TIMEOUT_MS } from "./runtime.js";
 import { LANG_RUNTIMES } from "./langs/runtimes.generated.js";
@@ -53,7 +55,8 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
   function langsOf(req) {
     var out = [];
     var add = function (l) { if (l && l !== "js" && out.indexOf(l) < 0) out.push(l); };
-    add(req.lang);
+    if (req.format) add("prettier");
+    else add(req.lang);
     (req.modules || []).forEach(function (m) { add(m && m.lang); });
     // React (JSX) compiles with the TypeScript compiler.
     if (out.indexOf("jsx") >= 0) add("ts");
@@ -72,6 +75,22 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
       return String((err && err.message) || err || "שגיאה");
     }
     var PREFIX = '"use strict";\\n';
+    // console.log and friends, kept for the editor's console panel.
+    var logs = [];
+    function show(v) {
+      if (typeof v === "string") return v;
+      if (v instanceof Error) return String(v.message || v);
+      try { var j = JSON.stringify(v); return j === undefined ? String(v) : j; } catch (e) { return String(v); }
+    }
+    function logger(level) {
+      return function () {
+        if (logs.length >= 200) return;
+        var parts = [];
+        for (var i = 0; i < arguments.length; i++) parts.push(show(arguments[i]));
+        logs.push({ level: level, text: parts.join(" ").slice(0, 2000) });
+      };
+    }
+    var scriptConsole = { log: logger("log"), info: logger("info"), debug: logger("log"), warn: logger("warn"), error: logger("error") };
     // The line in the user's code where an error happened, when the
     // browser tells us (Safari sets err.line; Chrome has it in the stack).
     function rawLine(e) {
@@ -105,7 +124,7 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
       var code = (err && err.__code) || req.code;
       var lang = (err && err.__lang) || req.lang || "js";
       var line = err && typeof err.__line === "number" ? err.__line : lang === "js" ? errorLine(err, code) : null;
-      return { id: req.id, ok: false, error: errorText(err), line: line, module: (err && err.__module) || null };
+      return { id: req.id, ok: false, error: errorText(err), line: line, module: (err && err.__module) || null, logs: logs };
     }
     // Other languages (TypeScript, Python, Lua) register here when their
     // runtime is loaded into this worker: { check(code), run(code, api, require) }.
@@ -127,7 +146,12 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
       return e;
     }
     function compileJs(code, params) {
-      return new Function(params || "api", PREFIX + code);
+      var fn = new Function("console", params || "api", PREFIX + code);
+      return function () {
+        var args = [scriptConsole];
+        for (var i = 0; i < arguments.length; i++) args.push(arguments[i]);
+        return fn.apply(this, args);
+      };
     }
     // Resolves when the code compiles; rejects with the error.
     function checkCode(lang, code, isModule) {
@@ -209,6 +233,20 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
     }
     api.require = requireModule;
 
+    // The editor's "format" button: tidy the code, run nothing.
+    if (req.format) {
+      return new Promise(function (resolve) {
+        if (!LANGS.prettier && G.__installLang) G.__installLang("prettier");
+        resolve(LANGS.prettier.format(req.code, req.lang));
+      }).then(
+        function (formatted) { return { id: req.id, ok: true, formatted: formatted }; },
+        function (e) {
+          var m = String((e && e.message) || e).match(/\\((\\d+):(\\d+)\\)/);
+          return { id: req.id, ok: false, error: errorText(e).split("\\n")[0], line: m ? Number(m[1]) : null };
+        }
+      );
+    }
+
     // Syntax check only: compile every module and the code, run nothing.
     if (req.check) {
       var list = Object.keys(modules).map(function (k) { return modules[k]; });
@@ -237,7 +275,7 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
           : function (a) { return LANGS[lang].run(req.code, a, requireModule, false, req.modules || []); };
         Promise.resolve(fn(api)).then(
           function (result) {
-            resolve({ id: req.id, ok: true, result: plain(result), actions: actions, alerts: alerts, storage: store, appStore: appStore });
+            resolve({ id: req.id, ok: true, result: plain(result), actions: actions, alerts: alerts, logs: logs, storage: store, appStore: appStore });
           },
           function (err) { resolve(fail(err)); }
         );

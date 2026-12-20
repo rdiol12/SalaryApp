@@ -73,12 +73,18 @@ async function bundle(contents, resolveDir) {
   const sqlSrc = fs.readFileSync(path.join(sqlDir, "dist/sql-wasm-browser.js"), "utf8");
   const sqlWasm = fs.readFileSync(path.join(sqlDir, "dist/sql-wasm-browser.wasm")).toString("base64");
   const sql = `(function(){var module, exports, define;\n${sqlSrc}\n;self.__initSqlJs = initSqlJs;})();\nself.__sqlWasm = "${sqlWasm}";`;
-  const versions = ["sql.js", "sucrase", "fengari-web", "@micropython/micropython-webassembly-pyscript", "react", "react-reconciler", "lodash", "dayjs", "zustand"]
+  // Prettier, for the code editor's "format" button (JavaScript, TypeScript, JSX).
+  const prettier = await bundle(
+    'import * as prettier from "prettier/standalone"; import * as babel from "prettier/plugins/babel"; import * as estree from "prettier/plugins/estree";' +
+      " self.__prettier = { format: prettier.format, plugins: [babel, estree] };",
+    root,
+  );
+  const versions = ["prettier", "sql.js", "sucrase", "fengari-web", "@micropython/micropython-webassembly-pyscript", "react", "react-reconciler", "lodash", "dayjs", "zustand"]
     .map((p) => `${p} ${require(mod(`${p}/package.json`)).version}`)
     .join(", ");
   const file =
     `// Made by scripts/build-sandbox-langs.js (${versions}). Do not edit.\n` +
-    `export const LANG_RUNTIMES = ${JSON.stringify({ ts, lua, python, jsx, sql })};\n`;
+    `export const LANG_RUNTIMES = ${JSON.stringify({ ts, lua, python, jsx, sql, prettier })};\n`;
   fs.writeFileSync(path.join(root, "src/bayit/engine/scripts/langs/runtimes.generated.js"), file);
-  console.log(`runtimes: ts ${ts.length}, lua ${lua.length}, python ${python.length}, jsx ${jsx.length}, sql ${sql.length} bytes`);
+  console.log(`runtimes: ts ${ts.length}, lua ${lua.length}, python ${python.length}, jsx ${jsx.length}, sql ${sql.length}, prettier ${prettier.length} bytes`);
 })();

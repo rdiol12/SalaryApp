@@ -26,7 +26,7 @@ export const ACTION_NAMES = [
   "deleteShift", // { date }
   "setSettings", // { values: { key: value, ... } } — the active job's settings
   // Phone features, from the packages the app already has (all offline).
-  "haptic", // { style: "light" | "medium" | "heavy" | "success" | "warning" | "error" }
+  "haptic", // { style: "light" | "medium" | "heavy" | "selection" | "success" | "warning" | "error" }
   "notify", // { title, body, inSeconds? } — a local notification
   "share", // { text } — the share sheet
   "print", // { html } — print or save as PDF

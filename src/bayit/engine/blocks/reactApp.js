@@ -90,7 +90,7 @@ export async function appBack() {
  * the screen draws from (useData() gives it), and `builtIn`, so changes
  * they ask for are confirmed the way the salary app always asked.
  */
-export function ReactAppBlock({ code, height, engine, data: screenData = null, builtIn = false }) {
+export function ReactAppBlock({ code, height, engine, data: screenData = null, builtIn = false, onAction = null, gestureRefs = null }) {
   const host = useScriptHost();
   const mini = engine?.miniApp || null;
   const [tree, setTree] = useState(null);
@@ -133,6 +133,8 @@ export function ReactAppBlock({ code, height, engine, data: screenData = null, b
 
   // The salary app's own screens: a delete asks like the old screens did;
   // nothing else asks, since these are the app's own buttons.
+  const onActionRef = useRef(onAction);
+  onActionRef.current = onAction;
   const runBuiltInActions = (specs, eng) => {
     const run = (list) => list.forEach((spec) => {
       try {
@@ -141,8 +143,11 @@ export function ReactAppBlock({ code, height, engine, data: screenData = null, b
         setError({ error: t("הפעולה {0} נכשלה", spec.action) });
       }
     });
-    const deletes = specs.filter((s) => s.action === "deleteShift");
-    const rest = specs.filter((s) => s.action !== "deleteShift");
+    // The screen's own actions (a day tapped, the month changed) first.
+    const own = onActionRef.current;
+    const left = own ? specs.filter((s) => !own(s)) : specs;
+    const deletes = left.filter((s) => s.action === "deleteShift");
+    const rest = left.filter((s) => s.action !== "deleteShift");
     run(rest);
     if (!deletes.length) return;
     Alert.alert(t("מחיקה"), t("האם למחוק משמרת זו?"), [
@@ -376,7 +381,7 @@ export function ReactAppBlock({ code, height, engine, data: screenData = null, b
 
   return (
     <View style={fill ? { flex: 1, minHeight: 300 } : { height: Number(height) }}>
-      {tree ? <ReactTree tree={tree} send={send} allowNet={mini?.permissions?.internet === true} rtl={isRTL()} /> : null}
+      {tree ? <ReactTree tree={tree} send={send} allowNet={mini?.permissions?.internet === true} rtl={isRTL()} gestureRefs={gestureRefs} /> : null}
       {error?.fatal ? (
         // The app stopped: a screen of its own with a way to start again, not a line of red text.
         <View style={[StyleSheet.absoluteFill, { backgroundColor: T.bg, alignItems: "center", justifyContent: "center", padding: 28, gap: 14 }]}>

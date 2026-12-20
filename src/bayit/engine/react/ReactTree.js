@@ -29,7 +29,7 @@ import Animated, { FadeIn, FadeInUp, FadeInDown, SlideInRight, SlideInLeft, Zoom
 import { isRTL, t } from "../../../shared/i18n";
 import { nativeComponent, toPlain } from "../native/nativeBridge.js";
 import { nativeHostView } from "../native/hostView.js";
-import { AppBottomSheet, AppDatePicker, AppSwipeRow, AppStackHost, AppStackScreen, AppDrawPad, AppTouchArea, AppFollow } from "./AppParts.js";
+import { AppBottomSheet, AppDatePicker, AppSwipeRow, AppStackHost, AppStackScreen, AppDrawPad, AppTouchArea, AppFollow, AppSwipeArea, GestureRefsContext } from "./AppParts.js";
 
 const SVG_PARTS = { Svg, Path, Circle, Rect, Line, Polyline, Polygon, G, Ellipse };
 const ENTERING = {
@@ -313,6 +313,12 @@ export function MiniNode({ node, send, inText = false }) {
           {renderChildren(node.children, send)}
         </AppTouchArea>
       );
+    case "SwipeArea":
+      return (
+        <AppSwipeArea {...props} onSwipe={events.onSwipe}>
+          {renderChildren(node.children, send)}
+        </AppSwipeArea>
+      );
     case "Follow":
       return <AppFollow {...props}>{renderChildren(node.children, send)}</AppFollow>;
     case "AnimatedView": {
@@ -358,11 +364,13 @@ export function MiniNode({ node, send, inText = false }) {
  * gets real right-to-left layout, like any Hebrew app: rows start at the
  * right and the back arrow points right.
  */
-export default function ReactTree({ tree, send, allowNet = false, rtl = false }) {
+export default function ReactTree({ tree, send, allowNet = false, rtl = false, gestureRefs = null }) {
   return (
     <NetContext.Provider value={allowNet}>
       <DirContext.Provider value={rtl ? "rtl" : "ltr"}>
-        <View style={{ flex: 1, direction: rtl ? "rtl" : "ltr" }}>{renderChildren(tree, send)}</View>
+        <GestureRefsContext.Provider value={gestureRefs}>
+          <View style={{ flex: 1, direction: rtl ? "rtl" : "ltr" }}>{renderChildren(tree, send)}</View>
+        </GestureRefsContext.Provider>
       </DirContext.Provider>
     </NetContext.Provider>
   );

@@ -6,7 +6,8 @@
  *  - SwipeRow: a row with buttons behind it, shown by a sideways swipe;
  *  - StackHost / StackScreen: the screens of <Stack>, which slide with the finger;
  *  - DrawPad: a drawing surface, the line follows the finger with no round trip;
- *  - TouchArea / Follow: a part that sticks to the finger (games, sliders).
+ *  - TouchArea / Follow: a part that sticks to the finger (games, sliders);
+ *  - SwipeArea: hears a sideways swipe (next / previous month), taps inside still work.
  */
 import React, { useContext, useEffect, useRef, useState } from "react";
 import { View, Pressable, Platform, Text as RNText, Animated, Easing, PanResponder, useWindowDimensions } from "react-native";
@@ -345,5 +346,42 @@ export function AppFollow({ axis = "both", offsetX = 0, offsetY = 0, style, chil
     <Animated.View pointerEvents="none" style={[{ position: "absolute", left: 0, top: 0 }, style, { transform }]}>
       {children}
     </Animated.View>
+  );
+}
+
+/**
+ * Gestures of the screen around an app, by name: a SwipeArea named
+ * "month" uses the screen's own month swipe, so the tab swipe behind it
+ * waits for it (ReactTree's gestureRefs).
+ */
+export const GestureRefsContext = React.createContext(null);
+
+/**
+ * A sideways swipe of at least `distance` points: onSwipe("left" | "right")
+ * when the finger lifts. Taps and up-down scrolling inside still work.
+ */
+export function AppSwipeArea({ distance = 100, gesture, style, onSwipe, children }) {
+  const refs = useContext(GestureRefsContext);
+  let GH;
+  try {
+    GH = require("react-native-gesture-handler");
+  } catch {
+    return <View style={style}>{children}</View>;
+  }
+  const min = Math.max(20, Number(distance) || 100);
+  return (
+    <GH.PanGestureHandler
+      ref={gesture && refs ? refs[gesture] : undefined}
+      activeOffsetX={[-40, 40]}
+      failOffsetY={[-40, 40]}
+      onHandlerStateChange={({ nativeEvent: e }) => {
+        if (e.state !== GH.State.END || Math.abs(e.translationX) < min) return;
+        onSwipe?.(e.translationX < 0 ? "left" : "right");
+      }}
+    >
+      <View style={style} collapsable={false}>
+        {children}
+      </View>
+    </GH.PanGestureHandler>
   );
 }

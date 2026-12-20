@@ -11,6 +11,9 @@ so a change reaches the phone in the first build made after it merged.
 - Each app has a code workspace like a desktop editor: its folder (app.json, modules/, screens/) in a side panel, open files as tabs. App folders moved to Files → Bayit → apps ([#106](https://github.com/rdiol12/SalaryApp/pull/106))
 - AI help in the editor: with your own Claude or OpenAI key (goes online only when you tap send, off until you turn it on), or offline by copying the request to any AI app and pasting the answer back. Changes are shown before they apply ([#106](https://github.com/rdiol12/SalaryApp/pull/106))
 
+### Salary in the sandbox
+- The shift list can run in the sandbox like the apps you build: Settings → Display → "New screens (preview)". Off brings back the old list ([#110](https://github.com/rdiol12/SalaryApp/pull/110))
+
 ### בית (Bayit), the main app
 - The app is now called בית (Bayit in English) and opens on its own home screen: salary is one app on it, next to the apps you built. Long-press a tile to open that app right away at launch. The salary screen has a home button, and closing any app returns home. The code is split to match: `src/bayit` (the main app and its app engine), `src/apps/salary` (the salary app) and `src/shared` ([#103](https://github.com/rdiol12/SalaryApp/pull/103))
 

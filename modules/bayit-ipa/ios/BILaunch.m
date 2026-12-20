@@ -14,7 +14,9 @@
 //        - the app's code (signed by SwiftIPA inside Bayit, see BIPack.m) is
 //          loaded with dlopen and its main() is called. It never returns.
 //      If anything fails, Bayit starts as usual and shows why.
-//   3. a three-finger long press (1 s) anywhere in the app comes back to Bayit.
+//   3. a small "‹ בית" button (draggable) or a three-finger long press
+//      (1 s) anywhere in the app comes back to Bayit.
+// The app also gets its own NSUserDefaults (suite bayit.guest.<id>).
 //
 // Limits: one app at a time; the app sees Bayit's permissions, keychain and
 // app group; things that look up the app by its installed location (some
@@ -34,6 +36,10 @@ static NSString *const kErrorKey = @"BayitGuestLastError";
 
 static NSBundle *gGuestBundle;
 static IMP gOrigMainBundle;
+static BOOL gShowBackButton = YES;
+static NSUserDefaults *gGuestDefaults;
+
+static NSUserDefaults *guestStandardDefaults(id self, SEL _cmd) { return gGuestDefaults; }
 
 static NSBundle *guestMainBundle(id self, SEL _cmd) { return gGuestBundle; }
 
@@ -43,19 +49,46 @@ static NSBundle *guestMainBundle(id self, SEL _cmd) { return gGuestBundle; }
 #pragma mark - Reopening Bayit
 
 /// Asks iOS to open Bayit again, then quits; iOS starts a fresh Bayit.
+/// Quitting only after iOS has taken the request makes the reopen reliable;
+/// if iOS never answers, Bayit quits anyway after a second (then a tap on
+/// its icon opens it).
 static void reopenSelf(void) {
+  static BOOL going = NO;
+  if (going) return;
+  going = YES;
   NSString *bid = NSBundle.mainBundle.bundleIdentifier;
+  if (gGuestBundle) bid = ((NSBundle *(*)(id, SEL))gOrigMainBundle)(NSBundle.class, @selector(mainBundle)).bundleIdentifier ?: bid;
   Class ws = NSClassFromString(@"LSApplicationWorkspace");
   id workspace = [ws respondsToSelector:NSSelectorFromString(@"defaultWorkspace")]
-    ? [ws performSelector:NSSelectorFromString(@"defaultWorkspace")] : nil;
-  SEL open = NSSelectorFromString(@"openApplicationWithBundleID:");
-  if (workspace && bid && [workspace respondsToSelector:open]) {
-    ((BOOL (*)(id, SEL, NSString *))objc_msgSend)(workspace, open, bid);
+    ? ((id (*)(id, SEL))objc_msgSend)(ws, NSSelectorFromString(@"defaultWorkspace")) : nil;
+  void (^quit)(void) = ^{ dispatch_async(dispatch_get_main_queue(), ^{ exit(0); }); };
+  SEL withConfig = NSSelectorFromString(@"openApplicationWithBundleIdentifier:configuration:completionHandler:");
+  SEL simple = NSSelectorFromString(@"openApplicationWithBundleID:");
+  if (workspace && bid && [workspace respondsToSelector:withConfig]) {
+    id config = [[NSClassFromString(@"_LSOpenConfiguration") alloc] init];
+    void (^done)(BOOL, NSError *) = ^(BOOL ok, NSError *e) { quit(); };
+    ((void (*)(id, SEL, NSString *, id, id))objc_msgSend)(workspace, withConfig, bid, config, done);
+  } else if (workspace && bid && [workspace respondsToSelector:simple]) {
+    ((BOOL (*)(id, SEL, NSString *))objc_msgSend)(workspace, simple, bid);
   }
-  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-    exit(0);
-  });
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ exit(0); });
 }
+
+/// A small "בית" button over the app, which can be dragged out of the way.
+@interface BIBackButton : UIButton
+@end
+@implementation BIBackButton
+- (void)drag:(UIPanGestureRecognizer *)g {
+  UIView *v = g.view, *sv = v.superview;
+  CGPoint d = [g translationInView:sv];
+  CGPoint c = CGPointMake(v.center.x + d.x, v.center.y + d.y);
+  CGFloat hw = v.bounds.size.width / 2, hh = v.bounds.size.height / 2;
+  c.x = MAX(hw, MIN(sv.bounds.size.width - hw, c.x));
+  c.y = MAX(hh + sv.safeAreaInsets.top, MIN(sv.bounds.size.height - hh - sv.safeAreaInsets.bottom, c.y));
+  v.center = c;
+  [g setTranslation:CGPointZero inView:sv];
+}
+@end
 
 @implementation BILaunch
 
@@ -75,7 +108,8 @@ static void reopenSelf(void) {
   NSString *data = [NSHomeDirectory() stringByAppendingPathComponent:
                     [NSString stringWithFormat:@"Documents/ipa-data/%@", gid]];
   NSUserDefaults *ud = NSUserDefaults.standardUserDefaults;
-  [ud setObject:@{ @"id": gid, @"bundle": bundle, @"exe": found[@"executable"], @"data": data } forKey:kLaunchKey];
+  [ud setObject:@{ @"id": gid, @"bundle": bundle, @"exe": found[@"executable"], @"data": data,
+                   @"backButton": req[@"backButton"] ?: @YES } forKey:kLaunchKey];
   [ud removeObjectForKey:kErrorKey];
   [ud synchronize];
   dispatch_async(dispatch_get_main_queue(), ^{ reopenSelf(); });
@@ -95,6 +129,30 @@ static void reopenSelf(void) {
   if (g.state == UIGestureRecognizerStateBegan) reopenSelf();
 }
 
++ (void)backTapped:(UIButton *)b {
+  reopenSelf();
+}
+
++ (void)addBackButtonTo:(UIWindow *)w {
+  for (UIView *v in w.subviews) if ([v isKindOfClass:BIBackButton.class]) return;
+  BIBackButton *b = [BIBackButton buttonWithType:UIButtonTypeSystem];
+  [b setTitle:@"‹ בית" forState:UIControlStateNormal];
+  b.titleLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
+  [b setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+  b.backgroundColor = [UIColor colorWithWhite:0 alpha:0.45];
+  b.layer.cornerRadius = 14;
+  b.layer.zPosition = 10000;
+  b.frame = CGRectMake(8, w.safeAreaInsets.top + 4, 64, 28);
+  b.accessibilityLabel = @"Back to Bayit";
+  [b addTarget:BILaunch.class action:@selector(backTapped:) forControlEvents:UIControlEventTouchUpInside];
+  [b addGestureRecognizer:[[UIPanGestureRecognizer alloc] initWithTarget:b action:@selector(drag:)]];
+  [w addSubview:b];
+  // Keep it on top when the app adds its own views later.
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+    [w bringSubviewToFront:b];
+  });
+}
+
 + (void)watchWindows {
   [NSNotificationCenter.defaultCenter addObserverForName:UIWindowDidBecomeKeyNotification object:nil queue:nil
                                               usingBlock:^(NSNotification *n) {
@@ -106,6 +164,7 @@ static void reopenSelf(void) {
     lp.minimumPressDuration = 1.0;
     lp.cancelsTouchesInView = NO;
     [w addGestureRecognizer:lp];
+    if (gShowBackButton) [self addBackButtonTo:w];
   }];
 }
 
@@ -189,11 +248,18 @@ __attribute__((constructor)) static void BayitStartGuestIfAsked(void) {
     Method m = class_getClassMethod(NSBundle.class, @selector(mainBundle));
     gOrigMainBundle = method_setImplementation(m, (IMP)guestMainBundle);
 
+    // The app's own settings (NSUserDefaults), apart from Bayit's and the
+    // other apps'. Set before loading: the app's code may read them at once.
+    gGuestDefaults = [[NSUserDefaults alloc] initWithSuiteName:[@"bayit.guest." stringByAppendingString:req[@"id"] ?: @"app"]];
+    Method du = class_getClassMethod(NSUserDefaults.class, @selector(standardUserDefaults));
+    IMP origDefaults = gGuestDefaults ? method_setImplementation(du, (IMP)guestStandardDefaults) : NULL;
+
     void *h = dlopen(exe.fileSystemRepresentation, RTLD_NOW | RTLD_GLOBAL);
     void *entry = h ? entryPoint(exe.fileSystemRepresentation) : NULL;
     if (!entry) {
       // Put Bayit back the way it was and let it start.
       method_setImplementation(m, gOrigMainBundle);
+      if (origDefaults) method_setImplementation(du, origDefaults);
       setenv("HOME", oldHome.fileSystemRepresentation, 1);
       unsetenv("CFFIXED_USER_HOME");
       if (savedTmp) setenv("TMPDIR", savedTmp.fileSystemRepresentation, 1);
@@ -202,6 +268,7 @@ __attribute__((constructor)) static void BayitStartGuestIfAsked(void) {
     }
 
     adoptInfo(guest.infoDictionary);
+    gShowBackButton = req[@"backButton"] ? [req[@"backButton"] boolValue] : YES;
     [BILaunch watchWindows];
 
     int (*appMain)(int, char **, char **) = entry;

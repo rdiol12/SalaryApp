@@ -6,12 +6,13 @@
  *   SwiftIPA ("prepare install" builds the package and opens the share
  *   sheet), then a tap restarts בית into them.
  */
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Modal, View, ScrollView, TouchableOpacity, Alert, StyleSheet, Image, ActivityIndicator, Switch, TextInput } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 import * as DocumentPicker from "expo-document-picker";
 import * as Sharing from "expo-sharing";
+import * as ImagePicker from "expo-image-picker";
 import Text from "../shared/i18n/Text";
 import Ionicons from "../shared/i18n/Ionicons";
 import { darkTheme as T, themedStyles } from "../shared/theme.js";
@@ -20,7 +21,9 @@ import IpaFiles from "./engine/IpaFiles.js";
 import {
   ipaSupported, loadIpaApps, importIpa, refreshIpaApp, removeIpaApp, installedCode, appStatus, nativeApps,
   buildPackage, launchApp, absUri, signingStatus, importCertificate, forgetCertificate, testSigning,
+  ipaExtras, updateIpaApp, dataSize, backupData, restoreData, resetData, exportIpa, readDetails, saveDetails, setIcon,
 } from "./engine/ipaApps.js";
+import { CORDOVA_SHIM, answerCordova, cordovaReplyJs } from "./engine/ipaWebShim.js";
 
 const STATUS = {
   web: { icon: "globe-outline", text: "אפליקציית ווב: רצה עכשיו", color: "#22a06b" },
@@ -41,32 +44,127 @@ const ERRORS = {
 };
 const errText = (e) => t(ERRORS[String(e?.message || e)] || "משהו השתבש: {0}", String(e?.message || e));
 
-function AppIcon({ app }) {
-  if (app.icon) return <Image source={{ uri: absUri(app.icon) }} style={styles.icon} />;
+export function AppIcon({ app, big, style }) {
+  const st = [styles.icon, big && { width: 72, height: 72, borderRadius: 17 }, style];
+  if (app.icon) return <Image source={{ uri: `${absUri(app.icon)}?v=${app.iconStamp || 0}` }} style={st} />;
   return (
-    <View style={[styles.icon, { backgroundColor: T.accent, alignItems: "center", justifyContent: "center" }]}>
-      <Ionicons name="logo-apple" size={20} color="#fff" />
+    <View style={[...st, { backgroundColor: T.accent, alignItems: "center", justifyContent: "center" }]}>
+      <Ionicons name="logo-apple" size={big ? 34 : 20} color="#fff" />
     </View>
   );
 }
 
-function WebRunner({ app, onClose }) {
+export function WebRunner({ app, onClose }) {
   const insets = useSafeAreaInsets();
+  const ref = useRef(null);
   if (!app) return null;
   const folder = absUri(app.appPath);
+  // Cordova's plugins ask Bayit (engine/ipaWebShim.js).
+  const onMessage = async (e) => {
+    let msg;
+    try {
+      msg = JSON.parse(e.nativeEvent.data);
+    } catch {
+      return;
+    }
+    if (!msg?.bayitCordova) return;
+    const cmd = msg.bayitCordova;
+    const answer = await answerCordova(cmd).catch(() => null);
+    if (answer && cmd?.[0]) ref.current?.injectJavaScript(cordovaReplyJs(cmd[0], answer[0], answer[1]));
+  };
   return (
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: "#000", paddingBottom: insets.bottom }}>
         <View style={styles.grabber} />
         <WebView
+          ref={ref}
           source={{ uri: `${folder}/${app.webEntry}` }}
           originWhitelist={["*"]}
           allowFileAccess
           allowFileAccessFromFileURLs
           allowUniversalAccessFromFileURLs
           allowingReadAccessToURL={folder}
+          injectedJavaScriptBeforeContentLoaded={CORDOVA_SHIM}
+          onMessage={onMessage}
+          javaScriptCanOpenWindowsAutomatically={false}
+          allowsBackForwardNavigationGestures
           style={{ flex: 1 }}
         />
+      </View>
+    </Modal>
+  );
+}
+
+const sizeText = (n) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : n > 1024 ? `${Math.round(n / 1024)} KB` : `${n} B`);
+
+/** Name, version, id and icon of an app, written into its Info.plist. */
+function Details({ app, onClose, onSaved }) {
+  const insets = useSafeAreaInsets();
+  const [d, setD] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (app) readDetails(app).then(setD).catch((e) => Alert.alert("", errText(e)));
+  }, [app?.id]);
+  if (!app) return null;
+  const set = (k) => (v) => setD((x) => ({ ...x, [k]: v }));
+  const save = async () => {
+    setBusy(true);
+    try {
+      await saveDetails(app, d);
+      onSaved?.();
+      onClose();
+    } catch (e) {
+      Alert.alert("", errText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const pickIcon = async () => {
+    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsEditing: true, aspect: [1, 1], quality: 0.9, base64: true });
+    if (r.canceled || !r.assets?.[0]?.base64) return;
+    try {
+      await setIcon(app, r.assets[0].base64);
+      onSaved?.();
+      Alert.alert("", t("האייקון הוחלף"));
+    } catch (e) {
+      Alert.alert("", errText(e));
+    }
+  };
+  const field = (label, key, hint) => (
+    <View style={{ gap: 4 }}>
+      <Text style={styles.sub}>{label}</Text>
+      <TextInput style={styles.input} value={d?.[key] ?? ""} onChangeText={set(key)} autoCapitalize="none" autoCorrect={false} />
+      {hint ? <Text style={styles.sub}>{hint}</Text> : null}
+    </View>
+  );
+  return (
+    <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+      <View style={[styles.sheet, { paddingBottom: insets.bottom }]}>
+        <View style={styles.header}>
+          <TouchableOpacity onPress={onClose} hitSlop={10} style={{ width: 60 }}>
+            <Text style={styles.done}>{t("ביטול")}</Text>
+          </TouchableOpacity>
+          <Text style={styles.title}>{t("פרטי האפליקציה")}</Text>
+          <TouchableOpacity onPress={save} hitSlop={10} style={{ width: 60, alignItems: "flex-start" }} disabled={!d || busy}>
+            <Text style={styles.done}>{t("שמירה")}</Text>
+          </TouchableOpacity>
+        </View>
+        <ScrollView contentContainerStyle={[styles.body, { gap: 14 }]}>
+          <TouchableOpacity style={{ alignItems: "center", gap: 6 }} onPress={pickIcon}>
+            <AppIcon app={app} big />
+            <Text style={styles.done}>{t("החלפת אייקון")}</Text>
+          </TouchableOpacity>
+          {d ? (
+            <>
+              {field(t("שם"), "name")}
+              {field(t("גרסה"), "version")}
+              {field(t("מספר בנייה"), "build")}
+              {field(t("מזהה (Bundle ID)"), "bundleId", t("האפליקציה רואה את המזהה הזה. בית עצמו נשאר com.salarypro.app."))}
+            </>
+          ) : (
+            <ActivityIndicator color={T.accent} />
+          )}
+        </ScrollView>
       </View>
     </Modal>
   );
@@ -81,6 +179,17 @@ function Signing({ onDone }) {
   useEffect(() => {
     refresh();
   }, []);
+  // Opened from its tile on בית's home screen (or its phone home screen icon).
+  useEffect(() => {
+    if (!visible || !(runId || moreId)) return;
+    reload().then(({ list, inst }) => {
+      const app = list.find((a) => a.id === (runId || moreId));
+      onRan?.();
+      if (app && runId) run(app, inst);
+      else if (app) menu(app);
+    });
+  }, [visible, runId, moreId]);
+
   const pick = async () => {
     const res = await DocumentPicker.getDocumentAsync({ type: "*/*", copyToCacheDirectory: true });
     if (res.canceled) return;
@@ -156,7 +265,7 @@ function Signing({ onDone }) {
   );
 }
 
-export default function IpaApps({ visible, onClose, importUri, onImported }) {
+export default function IpaApps({ visible, onClose, importUri, onImported, runId, moreId, onRan, onAddToHome, onChanged }) {
   const insets = useSafeAreaInsets();
   const [apps, setApps] = useState([]);
   const [installed, setInstalled] = useState({});
@@ -165,10 +274,15 @@ export default function IpaApps({ visible, onClose, importUri, onImported }) {
   const [web, setWeb] = useState(null);
   const [withExt, setWithExt] = useState(true);
   const [advanced, setAdvanced] = useState(false);
+  const [details, setDetails] = useState(null);
 
   const reload = useCallback(async () => {
-    setApps(await loadIpaApps());
-    setInstalled(await installedCode());
+    const list = await loadIpaApps();
+    const inst = await installedCode();
+    setApps(list);
+    setInstalled(inst);
+    onChanged?.(list);
+    return { list, inst };
   }, []);
 
   useEffect(() => {
@@ -217,7 +331,8 @@ export default function IpaApps({ visible, onClose, importUri, onImported }) {
     try {
       const pkg = await buildPackage(apps, { extensions: withExt });
       setBusy(null);
-      const notes = pkg.problems.map((p) => (p.error === "same-name" ? t("{0}: ל{1} כבר יש {2}, נשאר של {1}", apps.find((a) => a.id === p.id)?.name || p.id, appName(), p.file) : `${apps.find((a) => a.id === p.id)?.name || p.id}: ${p.error}`));
+      const name = (p) => apps.find((a) => a.id === p.id)?.name || p.id;
+      const notes = pkg.problems.map((p) => (p.error === "renamed" ? t("{0}: {1} שונה ל-{2} (היה כבר באותו שם)", name(p), p.file, p.to) : p.error === "same-name" ? t("{0}: ל{1} כבר יש {2}, נשאר של {1}", apps.find((a) => a.id === p.id)?.name || p.id, appName(), p.file) : `${apps.find((a) => a.id === p.id)?.name || p.id}: ${p.error}`));
       if (notes.length) Alert.alert(t("שימו לב"), notes.join("\n"));
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(pkg.uri, { UTI: "com.apple.itunes.ipa", mimeType: "application/octet-stream", dialogTitle: t("פותחים ב-SwiftIPA") });
@@ -229,8 +344,8 @@ export default function IpaApps({ visible, onClose, importUri, onImported }) {
     }
   };
 
-  const run = async (app) => {
-    const st = appStatus(app, installed);
+  const run = async (app, inst = installed) => {
+    const st = appStatus(app, inst);
     if (st === "web") return setWeb(app);
     if (st === "ready" || st === "changed") {
       if (st === "changed") {
@@ -246,21 +361,85 @@ export default function IpaApps({ visible, onClose, importUri, onImported }) {
   };
 
   const go = (app) =>
-    Alert.alert(t("פותח את {0}", app.name), t("{0} ייפתח מחדש ישר לתוך האפליקציה. כדי לחזור: מחזיקים שלוש אצבעות על המסך שנייה אחת.", appName()), [
+    Alert.alert(t("פותח את {0}", app.name), t("{0} ייפתח מחדש ישר לתוך האפליקציה. כדי לחזור: הכפתור \"‹ בית\" למעלה, או שלוש אצבעות על המסך שנייה אחת.", appName()), [
       { text: t("ביטול"), style: "cancel" },
       { text: t("פתיחה"), onPress: () => launchApp(app).catch((e) => Alert.alert("", errText(e))) },
     ]);
 
-  const menu = (app) =>
-    Alert.alert(app.name, `${app.bundleId}\n${app.version ? `v${app.version} · ` : ""}${KIND[app.kind] || app.kind}`, [
-      { text: t("קבצים"), onPress: () => setFiles(app) },
+  const shareFile = async (uri, uti) => {
+    if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { UTI: uti, mimeType: "application/octet-stream" });
+  };
+
+  const work = async (label, fn) => {
+    setBusy(label);
+    try {
+      return await fn();
+    } catch (e) {
+      Alert.alert("", errText(e));
+      return null;
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const dataMenu = async (app) => {
+    const size = await dataSize(app).catch(() => 0);
+    Alert.alert(t("המידע של {0}", app.name), t("{0} בטלפון. לכל אפליקציה מידע משלה.", sizeText(size)), [
       {
-        text: t("מחיקה"),
+        text: t("גיבוי לקובץ"),
+        onPress: () => work(t("מגבה…"), async () => shareFile(await backupData(app), "public.zip-archive")),
+      },
+      {
+        text: t("שחזור מגיבוי"),
+        onPress: async () => {
+          const res = await DocumentPicker.getDocumentAsync({ type: "*/*", copyToCacheDirectory: true });
+          if (res.canceled) return;
+          const asset = (res.assets || [res])[0];
+          await work(t("משחזר…"), () => restoreData(app, asset.uri));
+          Alert.alert("", t("המידע שוחזר"));
+        },
+      },
+      {
+        text: t("איפוס המידע"),
         style: "destructive",
-        onPress: () => removeIpaApp(app).then(reload),
+        onPress: () =>
+          Alert.alert(t("למחוק את כל המידע של {0}?", app.name), t("אי אפשר לבטל."), [
+            { text: t("ביטול"), style: "cancel" },
+            { text: t("מחיקה"), style: "destructive", onPress: () => resetData(app) },
+          ]),
       },
       { text: t("ביטול"), style: "cancel" },
     ]);
+  };
+
+  const menu = (app) => {
+    const extras = ipaExtras();
+    const back = app.backButton !== false;
+    Alert.alert(app.name, `${app.bundleId}\n${app.version ? `v${app.version} · ` : ""}${KIND[app.kind] || app.kind}`, [
+      { text: t("קבצים"), onPress: () => setFiles(app) },
+      { text: t("פרטים ואייקון"), onPress: () => setDetails(app) },
+      ...(onAddToHome ? [{ text: t("הוספה למסך הבית"), onPress: () => onAddToHome(app) }] : []),
+      ...(extras
+        ? [
+            { text: t("ייצוא כ-.ipa"), onPress: () => work(t("אורז…"), async () => shareFile(await exportIpa(app), "com.apple.itunes.ipa")) },
+            { text: t("המידע של האפליקציה"), onPress: () => dataMenu(app) },
+            ...(app.kind !== "web"
+              ? [{ text: back ? t("הסתרת כפתור החזרה") : t("הצגת כפתור החזרה"), onPress: () => updateIpaApp(app.id, { backButton: !back }).then(reload) }]
+              : []),
+          ]
+        : []),
+      {
+        text: t("מחיקה"),
+        style: "destructive",
+        onPress: () =>
+          Alert.alert(t("למחוק את {0}?", app.name), t("הקבצים והמידע שלה יימחקו."), [
+            { text: t("ביטול"), style: "cancel" },
+            { text: t("מחיקה"), style: "destructive", onPress: () => removeIpaApp(app).then(reload) },
+          ]),
+      },
+      { text: t("ביטול"), style: "cancel" },
+    ]);
+  };
 
   const needInstall = nativeApps(apps).some((a) => appStatus(a, installed) !== "ready");
 
@@ -356,6 +535,13 @@ export default function IpaApps({ visible, onClose, importUri, onImported }) {
           onChanged={() => files && refreshIpaApp(files).then(reload)}
         />
         {web ? <WebRunner app={web} onClose={() => setWeb(null)} /> : null}
+        {details ? (
+          <Details
+            app={details}
+            onClose={() => setDetails(null)}
+            onSaved={() => refreshIpaApp(details).then((a) => updateIpaApp(a.id, { iconStamp: Date.now() })).then(reload)}
+          />
+        ) : null}
       </View>
     </Modal>
   );

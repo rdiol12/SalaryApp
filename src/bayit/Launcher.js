@@ -83,6 +83,9 @@ export default function Launcher({
   onOpenSettings,
   onSetStartApp,
   onAddToHome,
+  ipaApps = [],
+  onOpenIpaApp,
+  onIpaMore,
 }) {
   const insets = useSafeAreaInsets();
 
@@ -169,6 +172,38 @@ export default function Launcher({
             <View style={[styles.icon, { backgroundColor: app.color || T.accent }]}>
               <Text style={styles.emoji}>{app.emoji || "📱"}</Text>
             </View>
+          </Tile>
+        ))}
+
+        {/* iPhone apps from .ipa files (IpaApps.js). */}
+        {ipaApps.map((app) => (
+          <Tile
+            key={`ipa-${app.id}`}
+            label={app.name || t("אפליקציה")}
+            onPress={() => onOpenIpaApp?.(app)}
+            onLongPress={() => {
+              try {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              } catch (e) {
+                // no haptics (web)
+              }
+              Alert.alert(app.name, undefined, [
+                { text: t("הוספה למסך הבית"), onPress: () => onAddToHome?.(`ipa-${app.id}`) },
+                { text: t("קבצים, פרטים ועוד"), onPress: () => onIpaMore?.(app) },
+                { text: t("ביטול"), style: "cancel" },
+              ]);
+            }}
+            testID={`bayit-tile-ipa-${app.id}`}
+          >
+            {app.icon && app.iconUri ? (
+              <View style={[styles.icon, styles.imageIcon]}>
+                <Image source={{ uri: app.iconUri }} style={styles.iconImage} accessibilityIgnoresInvertColors />
+              </View>
+            ) : (
+              <View style={[styles.icon, { backgroundColor: "#111" }]}>
+                <Ionicons name="logo-apple" size={30} color="#fff" />
+              </View>
+            )}
           </Tile>
         ))}
 

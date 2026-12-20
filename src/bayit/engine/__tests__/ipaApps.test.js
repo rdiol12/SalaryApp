@@ -2,7 +2,7 @@ jest.mock("react-native", () => ({ Platform: { OS: "ios" } }));
 jest.mock("expo-modules-core", () => ({ requireOptionalNativeModule: () => null }));
 jest.mock("expo-file-system/legacy", () => ({ documentDirectory: "file:///docs/" }));
 
-import { appStatus, nativeApps, plain } from "../ipaApps.js";
+import { appStatus, nativeApps, plain, toHex, fromHex } from "../ipaApps.js";
 
 const app = (over = {}) => ({ id: "abc123", kind: "native", codeStamp: "s1", encrypted: false, arm64: true, ...over });
 
@@ -23,5 +23,12 @@ describe("ipa apps", () => {
 
   test("file uris become paths", () => {
     expect(plain("file:///var/mobile/Documents/ipa/My%20App.app")).toBe("/var/mobile/Documents/ipa/My App.app");
+  });
+
+  test("hex rows go both ways", () => {
+    expect(toHex([0, 15, 255, 72])).toBe("00 0f ff 48");
+    expect(fromHex("00 0f FF 48")).toEqual([0, 15, 255, 72]);
+    expect(fromHex("zz")).toBeNull();
+    expect(fromHex("123")).toBeNull();
   });
 });

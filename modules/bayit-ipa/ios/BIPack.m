@@ -173,6 +173,75 @@ NSString *BIPatchExecutable(NSString *path, NSString *libName) {
   });
 }
 
+
+/// Renames libraries a program links to, keeping each name's length (so the
+/// load commands keep their size): "X.framework/X" -> "Y.framework/Y" or
+/// "libX.dylib" -> "libY.dylib". Used when an app's framework has the same
+/// name as one Bayit (or another app) already has.
+static void renameLinkedLibraries(NSString *path, NSDictionary<NSString *, NSString *> *map) {
+  if (!map.count) return;
+  eachSlice(path, YES, ^NSString *(uint8_t *base, uint64_t size) {
+    struct mach_header_64 *h = (void *)base;
+    if (h->magic != MH_MAGIC_64) return (NSString *)nil;
+    uint8_t *p = base + sizeof(*h);
+    for (uint32_t i = 0; i < h->ncmds; i++) {
+      struct load_command *lc = (void *)p;
+      uint32_t c = lc->cmd;
+      if (c == LC_LOAD_DYLIB || c == LC_LOAD_WEAK_DYLIB || c == LC_REEXPORT_DYLIB || c == LC_LAZY_LOAD_DYLIB ||
+          c == LC_LOAD_UPWARD_DYLIB || c == LC_ID_DYLIB) {
+        struct dylib_command *d = (void *)lc;
+        char *name = (char *)lc + d->dylib.name.offset;
+        size_t max = lc->cmdsize - d->dylib.name.offset;
+        size_t len = strnlen(name, max);
+        for (NSString *from in map) {
+          const char *f = from.UTF8String, *t = map[from].UTF8String;
+          size_t fl = strlen(f);
+          if (fl != strlen(t) || len < fl) continue;
+          char *tail = name + len - fl;
+          if (memcmp(tail, f, fl) == 0 && (tail == name || tail[-1] == '/')) {
+            memcpy(tail, t, fl);
+            break;
+          }
+        }
+      }
+      p += lc->cmdsize;
+    }
+    return (NSString *)nil;
+  });
+}
+
+/// A free name of the same length: the last letter of the name changes.
+static NSString *sameLengthName(NSString *base, NSString *ext, NSString *dir, NSSet *taken) {
+  NSString *abc = @"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  NSString *stem = base.length > 1 ? [base substringToIndex:base.length - 1] : base;
+  for (NSUInteger i = 0; i < abc.length; i++) {
+    NSString *cand = [stem stringByAppendingString:[abc substringWithRange:NSMakeRange(i, 1)]];
+    if ([cand isEqualToString:base] || [taken containsObject:cand]) continue;
+    NSString *full = ext.length ? [cand stringByAppendingPathExtension:ext] : cand;
+    if (![NSFileManager.defaultManager fileExistsAtPath:[dir stringByAppendingPathComponent:full]]) return cand;
+  }
+  return nil;
+}
+
+/// Every Mach-O file under a path (or the path itself).
+static NSArray<NSString *> *machOFilesUnder(NSString *path) {
+  NSMutableArray *out = [NSMutableArray array];
+  BOOL isDir = NO;
+  NSFileManager *fm = NSFileManager.defaultManager;
+  if (![fm fileExistsAtPath:path isDirectory:&isDir]) return out;
+  NSArray *files = isDir ? [fm subpathsAtPath:path] : @[ @"" ];
+  for (NSString *rel in files) {
+    NSString *full = rel.length ? [path stringByAppendingPathComponent:rel] : path;
+    FILE *f = fopen(full.fileSystemRepresentation, "rb");
+    if (!f) continue;
+    uint32_t magic = 0;
+    size_t n = fread(&magic, 1, 4, f);
+    fclose(f);
+    if (n == 4 && (magic == MH_MAGIC_64 || magic == FAT_CIGAM || magic == FAT_MAGIC)) [out addObject:full];
+  }
+  return out;
+}
+
 static NSString *sha256File(NSString *path) {
   NSInputStream *in = [NSInputStream inputStreamWithFileAtPath:path];
   if (!in) return @"";
@@ -404,18 +473,51 @@ static NSString *sha256File(NSString *path) {
     [fwInfo writeToFile:[fwAbs stringByAppendingPathComponent:@"Info.plist"] atomically:YES];
     [files addObject:fwDir];
 
-    // The app's own frameworks and libraries.
+    // The app's own frameworks and libraries. One with the same name as
+    // one already there (Bayit's own, or another app's) gets a new name of
+    // the same length, and every library that links to it is changed to match.
     NSString *gfw = [app stringByAppendingPathComponent:@"Frameworks"];
+    NSString *ownFw = [bayit stringByAppendingPathComponent:@"Frameworks"];
+    NSMutableDictionary *renames = [NSMutableDictionary dictionary];
+    NSMutableSet *taken = [NSMutableSet set];
     for (NSString *n in [fm contentsOfDirectoryAtPath:gfw error:NULL]) {
-      NSString *dst = [bayit stringByAppendingPathComponent:[@"Frameworks" stringByAppendingPathComponent:n]];
-      if ([fm fileExistsAtPath:dst]) {
-        [problems addObject:@{ @"id": gid, @"error": @"same-name", @"file": n }];
-        continue;
+      NSString *src = [gfw stringByAppendingPathComponent:n];
+      NSString *name = n;
+      if ([fm fileExistsAtPath:[ownFw stringByAppendingPathComponent:n]]) {
+        NSString *ext = n.pathExtension, *base = n.stringByDeletingPathExtension;
+        NSString *nb = sameLengthName(base, ext, ownFw, taken);
+        if (!nb) {
+          [problems addObject:@{ @"id": gid, @"error": @"same-name", @"file": n }];
+          continue;
+        }
+        [taken addObject:nb];
+        name = ext.length ? [nb stringByAppendingPathExtension:ext] : nb;
+        if ([ext isEqualToString:@"framework"]) {
+          NSDictionary *fi = [NSDictionary dictionaryWithContentsOfFile:[src stringByAppendingPathComponent:@"Info.plist"]];
+          NSString *bin = fi[@"CFBundleExecutable"] ?: base;
+          NSString *nbin = [bin isEqualToString:base] ? nb : bin;
+          renames[[NSString stringWithFormat:@"%@/%@", n, bin]] = [NSString stringWithFormat:@"%@/%@", name, nbin];
+        } else {
+          renames[n] = name;
+        }
+        [problems addObject:@{ @"id": gid, @"error": @"renamed", @"file": n, @"to": name }];
       }
-      if ([fm copyItemAtPath:[gfw stringByAppendingPathComponent:n] toPath:dst error:NULL]) {
-        [files addObject:[@"Frameworks" stringByAppendingPathComponent:n]];
-        [addedFw addObject:n];
+      NSString *dst = [ownFw stringByAppendingPathComponent:name];
+      if (![fm copyItemAtPath:src toPath:dst error:NULL]) continue;
+      if (![name isEqualToString:n] && [n.pathExtension isEqualToString:@"framework"]) {
+        NSString *plist = [dst stringByAppendingPathComponent:@"Info.plist"];
+        NSMutableDictionary *fi = [[NSDictionary dictionaryWithContentsOfFile:plist] mutableCopy] ?: [NSMutableDictionary dictionary];
+        NSString *base = n.stringByDeletingPathExtension, *nb = name.stringByDeletingPathExtension;
+        NSString *bin = fi[@"CFBundleExecutable"] ?: base;
+        if ([bin isEqualToString:base]) {
+          [fm moveItemAtPath:[dst stringByAppendingPathComponent:bin] toPath:[dst stringByAppendingPathComponent:nb] error:NULL];
+          fi[@"CFBundleExecutable"] = nb;
+        }
+        fi[@"CFBundleIdentifier"] = [NSString stringWithFormat:@"%@.g%@", fi[@"CFBundleIdentifier"] ?: base, gid];
+        [fi writeToFile:plist atomically:YES];
       }
+      [files addObject:[@"Frameworks" stringByAppendingPathComponent:name]];
+      [addedFw addObject:name];
     }
 
     // Its extensions, as Bayit's own.
@@ -435,6 +537,13 @@ static NSString *sha256File(NSString *path) {
         xi[@"CFBundleIdentifier"] = [NSString stringWithFormat:@"%@.g%@%@", bayitId, gid, last];
         [xi writeToFile:plist atomically:YES];
         [files addObject:rel];
+      }
+    }
+
+    // Point the app's code at the renamed libraries.
+    if (renames.count) {
+      for (NSString *rel in files) {
+        for (NSString *f in machOFilesUnder([bayit stringByAppendingPathComponent:rel])) renameLinkedLibraries(f, renames);
       }
     }
 
@@ -520,6 +629,85 @@ static NSString *sha256File(NSString *path) {
                                                          options:0 error:&e];
   if (!out) return @{ @"ok": @NO, @"error": e.localizedDescription ?: @"plist" };
   if (![out writeToFile:plainPath(path) atomically:YES]) return @{ @"ok": @NO, @"error": @"write" };
+  return @{ @"ok": @YES };
+}
+
+#pragma mark - Zip, data, bytes
+
+/// { folder, prefix?, out }: zips a folder (an edited app as an .ipa, an
+/// app's data as a backup).
++ (NSDictionary *)zip:(NSDictionary *)req {
+  NSString *folder = plainPath(req[@"folder"] ?: @""), *out = plainPath(req[@"out"] ?: @"");
+  if (![NSFileManager.defaultManager fileExistsAtPath:folder]) return @{ @"ok": @NO, @"error": @"not-found" };
+  [NSFileManager.defaultManager createDirectoryAtPath:out.stringByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:NULL];
+  NSString *err = [BIZip zipFolder:folder prefix:req[@"prefix"] ?: @"" to:out];
+  if (err) return @{ @"ok": @NO, @"error": err };
+  return @{ @"ok": @YES, @"path": out, @"size": @([[NSFileManager.defaultManager attributesOfItemAtPath:out error:NULL] fileSize]) };
+}
+
+/// { zip, folder, clear? }: unzips into a folder (restoring an app's data).
++ (NSDictionary *)unzip:(NSDictionary *)req {
+  NSString *zip = plainPath(req[@"zip"] ?: @""), *folder = plainPath(req[@"folder"] ?: @"");
+  NSString *tmp = [folder stringByAppendingString:@".restore"];
+  [NSFileManager.defaultManager removeItemAtPath:tmp error:NULL];
+  NSString *err = [BIZip unzip:zip to:tmp];
+  if (err) {
+    [NSFileManager.defaultManager removeItemAtPath:tmp error:NULL];
+    return @{ @"ok": @NO, @"error": err };
+  }
+  if ([req[@"clear"] boolValue]) [NSFileManager.defaultManager removeItemAtPath:folder error:NULL];
+  if ([NSFileManager.defaultManager fileExistsAtPath:folder]) {
+    for (NSString *n in [NSFileManager.defaultManager contentsOfDirectoryAtPath:tmp error:NULL]) {
+      NSString *d = [folder stringByAppendingPathComponent:n];
+      [NSFileManager.defaultManager removeItemAtPath:d error:NULL];
+      [NSFileManager.defaultManager moveItemAtPath:[tmp stringByAppendingPathComponent:n] toPath:d error:NULL];
+    }
+    [NSFileManager.defaultManager removeItemAtPath:tmp error:NULL];
+  } else {
+    [NSFileManager.defaultManager moveItemAtPath:tmp toPath:folder error:NULL];
+  }
+  return @{ @"ok": @YES };
+}
+
+/// { path }: the size of a file or a whole folder.
++ (NSDictionary *)sizeOf:(NSDictionary *)req {
+  NSString *path = plainPath(req[@"path"] ?: @"");
+  NSFileManager *fm = NSFileManager.defaultManager;
+  BOOL dir = NO;
+  if (![fm fileExistsAtPath:path isDirectory:&dir]) return @{ @"ok": @YES, @"size": @0 };
+  if (!dir) return @{ @"ok": @YES, @"size": @([[fm attributesOfItemAtPath:path error:NULL] fileSize]) };
+  unsigned long long total = 0;
+  NSDirectoryEnumerator *en = [fm enumeratorAtPath:path];
+  for (NSString *rel in en) {
+    (void)rel;
+    total += en.fileAttributes.fileSize;
+  }
+  return @{ @"ok": @YES, @"size": @(total) };
+}
+
+/// { path, offset, length }: bytes of a file as base64 (for the hex view).
++ (NSDictionary *)readBytes:(NSDictionary *)req {
+  NSString *path = plainPath(req[@"path"] ?: @"");
+  NSFileHandle *fh = [NSFileHandle fileHandleForReadingAtPath:path];
+  if (!fh) return @{ @"ok": @NO, @"error": @"read" };
+  unsigned long long size = [fh seekToEndOfFile];
+  unsigned long long off = MIN((unsigned long long)[req[@"offset"] longLongValue], size);
+  [fh seekToFileOffset:off];
+  NSData *d = [fh readDataOfLength:(NSUInteger)MIN([req[@"length"] unsignedLongLongValue], (unsigned long long)1 << 20)];
+  [fh closeFile];
+  return @{ @"ok": @YES, @"base64": [d base64EncodedStringWithOptions:0] ?: @"", @"size": @(size), @"offset": @(off) };
+}
+
+/// { path, offset, base64 }: writes bytes in place (the hex view's edits).
++ (NSDictionary *)writeBytes:(NSDictionary *)req {
+  NSString *path = plainPath(req[@"path"] ?: @"");
+  NSData *d = [[NSData alloc] initWithBase64EncodedString:req[@"base64"] ?: @"" options:0];
+  NSFileHandle *fh = [NSFileHandle fileHandleForUpdatingAtPath:path];
+  if (!fh || !d) return @{ @"ok": @NO, @"error": @"write" };
+  [fh seekToFileOffset:(unsigned long long)[req[@"offset"] longLongValue]];
+  [fh writeData:d];
+  [fh synchronizeFile];
+  [fh closeFile];
   return @{ @"ok": @YES };
 }
 

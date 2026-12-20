@@ -6,6 +6,9 @@ so a change reaches the phone in the first build made after it merged.
 
 ## December 20, 2026
 
+### iPhone apps (.ipa) inside בית
+- בית opens `.ipa` files: pick one in בית's settings → "אפליקציות iPhone", or "Open in בית" from Files. You can browse and edit all its files (Info.plist and other plists as JSON, texts, images; any file can be replaced). Web/JS apps run right away. For native apps, "prepare install" builds a copy of בית with the app's code inside, which you install with SwiftIPA (signed with your own certificate, data kept). After that a tap restarts בית straight into the app, and three fingers held for a second come back. Needs the new build; App Store copies must be decrypted ([#135](https://github.com/rdiol12/SalaryApp/pull/135))
+
 ### Share apps by QR code
 - An app can now be shared as QR codes, not only as a file: app settings → קבצים → "שיתוף בקוד QR" shows the app as a few codes that change on screen, and on the other phone האפליקציות שלי → "סריקת קוד QR" collects them with the camera and adds the app. No internet needed. Very big apps (over about 60 KB) still go as a file ([#132](https://github.com/rdiol12/SalaryApp/pull/132))
 

@@ -8,7 +8,7 @@
  * its code modules. goToPage stays inside the mini app.
  */
 import React, { useEffect, useMemo, useRef } from "react";
-import { View, TouchableOpacity, StyleSheet, PanResponder, Platform, Animated, Easing, BackHandler, useWindowDimensions } from "react-native";
+import { View, TouchableOpacity, StyleSheet, Platform, Animated, Easing, BackHandler, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Text from "../../shared/i18n/Text";
 import Ionicons from "../../shared/i18n/Ionicons";
@@ -19,7 +19,9 @@ import { miniAppTabs } from "./miniApps.js";
 import { TabBarContext } from "./blocks/basic.js";
 import { appBack } from "./blocks/reactApp.js";
 import { darkTheme as T, flip } from "../../shared/theme.js";
-import { t } from "../../shared/i18n";
+import { t, isRTL } from "../../shared/i18n";
+import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
+import { EDGE, backSwipeTarget, swipedBack } from "./react/AppParts.js";
 
 export function useMiniAppEngine({ engine, app, layout, store, onSaveStore, onSetPermission, onSetWidget, onClose, pageId, setPageId }) {
   // Kept current during render (not in an effect), so blocks that run
@@ -84,19 +86,21 @@ export function useMiniAppEngine({ engine, app, layout, store, onSaveStore, onSe
  * the app, and pulling it down drags the whole app away with the finger.
  * (It used to be an X in the corner, like a web page's.)
  */
-function CloseHandle({ top, onClose, handlers }) {
+function CloseHandle({ top, onClose, gesture }) {
   return (
-    <View {...handlers} style={{ position: "absolute", top, alignSelf: "center", zIndex: 5, paddingHorizontal: 50, paddingBottom: 10 }}>
-      <TouchableOpacity
-        onPress={onClose}
-        hitSlop={{ top: 10, bottom: 14, left: 30, right: 30 }}
-        accessibilityRole="button"
-        accessibilityLabel={t("חזרה לבית")}
-        style={{ marginTop: 2, paddingVertical: 4, paddingHorizontal: 10 }}
-      >
-        <View style={{ width: 38, height: 5, borderRadius: 3, backgroundColor: T.textSecondary, opacity: 0.55 }} />
-      </TouchableOpacity>
-    </View>
+    <GestureDetector gesture={gesture}>
+      <View collapsable={false} style={{ position: "absolute", top, alignSelf: "center", zIndex: 5, paddingHorizontal: 50, paddingBottom: 10 }}>
+        <TouchableOpacity
+          onPress={onClose}
+          hitSlop={{ top: 10, bottom: 14, left: 30, right: 30 }}
+          accessibilityRole="button"
+          accessibilityLabel={t("חזרה לבית")}
+          style={{ marginTop: 2, paddingVertical: 4, paddingHorizontal: 10 }}
+        >
+          <View style={{ width: 38, height: 5, borderRadius: 3, backgroundColor: T.textSecondary, opacity: 0.55 }} />
+        </TouchableOpacity>
+      </View>
+    </GestureDetector>
   );
 }
 
@@ -134,12 +138,10 @@ export default function MiniAppScreen({ app, layout, miniEngine, pageId, setPage
     return () => sub.remove();
   }, []);
 
-  // The app follows the finger down from the handle, like a sheet. It never
-  // moves sideways: only a screen inside an app slides, on a swipe back.
-  const { height } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const drag = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
   const live = useRef({});
-  live.current = { height, onClose };
+  live.current = { width, height, onClose };
   const native = Platform.OS !== "web";
   const leave = (to) => {
     if (closing.current) return;
@@ -147,17 +149,56 @@ export default function MiniAppScreen({ app, layout, miniEngine, pageId, setPage
     Animated.timing(drag, { toValue: to, duration: 190, easing: Easing.out(Easing.cubic), useNativeDriver: native }).start(() => live.current.onClose());
   };
   const settle = () => Animated.spring(drag, { toValue: { x: 0, y: 0 }, bounciness: 0, speed: 20, useNativeDriver: native }).start();
-  const handlePan = useRef(
-    PanResponder.create({
-      onMoveShouldSetPanResponder: (_e, g) => g.dy > 6 && Math.abs(g.dx) < g.dy,
-      onPanResponderMove: (_e, g) => drag.setValue({ x: 0, y: Math.max(0, g.dy) }),
-      onPanResponderRelease: (_e, g) => {
-        if (g.dy > 120 || (g.dy > 30 && g.vy > 0.6)) leave({ x: 0, y: live.current.height });
-        else settle();
-      },
-      onPanResponderTerminate: settle,
-    }),
-  ).current;
+  // Native gestures (react-native-gesture-handler), so they work on the phone
+  // and don't fight scrolling. From the screen's leading edge: one screen
+  // back inside the app when there is one, otherwise the whole app follows
+  // the finger and leaves.
+  const rtl = isRTL();
+  const sign = rtl ? -1 : 1;
+  const swipe = useRef({ target: null, moved: false });
+  const edgePan = usePanGesture({
+    disableReanimated: true,
+    activeOffsetX: rtl ? -10 : 10,
+    failOffsetY: [-20, 20],
+    hitSlop: rtl ? { right: 0, width: EDGE } : { left: 0, width: EDGE },
+    onBegin: () => {
+      swipe.current = { target: backSwipeTarget(), moved: false };
+    },
+    onUpdate: (e) => {
+      const w = live.current.width;
+      const dx = Math.max(0, sign * e.translationX);
+      swipe.current.moved = true;
+      if (swipe.current.target) swipe.current.target.move(dx / w);
+      else drag.setValue({ x: sign * dx, y: 0 });
+    },
+    onDeactivate: (e) => {
+      const { target, moved } = swipe.current;
+      if (!moved) return;
+      swipe.current.moved = false;
+      const w = live.current.width;
+      const done = !e.canceled && swipedBack(sign * e.translationX, (sign * e.velocityX) / 1000, w);
+      if (target) target.end(done);
+      else if (done) leave({ x: sign * w, y: 0 });
+      else settle();
+    },
+  });
+  // Pulling the handle down drags the app away, like a sheet.
+  const pulled = useRef(false);
+  const handlePan = usePanGesture({
+    disableReanimated: true,
+    activeOffsetY: 6,
+    failOffsetX: [-20, 20],
+    onUpdate: (e) => {
+      pulled.current = true;
+      drag.setValue({ x: 0, y: Math.max(0, e.translationY) });
+    },
+    onDeactivate: (e) => {
+      if (!pulled.current) return;
+      pulled.current = false;
+      if (!e.canceled && (e.translationY > 120 || (e.translationY > 30 && e.velocityY > 600))) leave({ x: 0, y: live.current.height });
+      else settle();
+    },
+  });
 
   return (
     <Animated.View
@@ -196,15 +237,17 @@ export default function MiniAppScreen({ app, layout, miniEngine, pageId, setPage
           </TouchableOpacity>
         </View>
       ) : behavior.closeButton === false ? null : (
-        <CloseHandle top={insets.top} onClose={close} handlers={handlePan.panHandlers} />
+        <CloseHandle top={insets.top} onClose={close} gesture={handlePan} />
       )}
-      <View style={{ flex: 1 }}>
-        <EngineContext.Provider value={miniEngine}>
-          <TabBarContext.Provider value={showTabs}>
-            <PageView page={page} />
-          </TabBarContext.Provider>
-        </EngineContext.Provider>
-      </View>
+      <GestureDetector gesture={edgePan}>
+        <View style={{ flex: 1 }} collapsable={false}>
+          <EngineContext.Provider value={miniEngine}>
+            <TabBarContext.Provider value={showTabs}>
+              <PageView page={page} />
+            </TabBarContext.Provider>
+          </EngineContext.Provider>
+        </View>
+      </GestureDetector>
       <FloatingButton isVisible={!!page?.fab} onPress={() => miniEngine.runAction(page?.fab)} />
       {showTabs ? <BottomTabs viewMode={pageId} setViewMode={setPageId} tabs={tabs} /> : null}
     </Animated.View>

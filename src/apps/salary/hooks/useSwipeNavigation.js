@@ -2,8 +2,8 @@ import { useRef, useCallback } from "react";
 import { Animated } from "react-native";
 import * as Haptics from "expo-haptics";
 
-const SWIPE_THRESHOLD = 50; // Minimum distance to trigger swipe
-const VELOCITY_THRESHOLD = 0.3; // Minimum velocity for quick swipes
+const SWIPE_THRESHOLD = 40; // Minimum distance to trigger swipe
+const VELOCITY_THRESHOLD = 300; // points a second // Minimum velocity for quick swipes
 const VERTICAL_LIMIT = 100; // Max vertical movement allowed
 
 /**
@@ -45,28 +45,10 @@ export default function useSwipeNavigation(views, currentView, setCurrentView) {
     [translateX],
   );
 
-  const handleGestureEvent = useCallback(
-    ({ nativeEvent }) => {
-      const { translationX, translationY } = nativeEvent;
-
-      // Ignore if too vertical
-      if (Math.abs(translationY) > VERTICAL_LIMIT) return;
-
-      // Limit drag at edges with resistance
-      const isAtStart = currentIndex === 0 && translationX > 0;
-      const isAtEnd = currentIndex === views.length - 1 && translationX < 0;
-
-      if (isAtStart || isAtEnd) {
-        // Apply rubber band effect at edges (1/3 resistance)
-        translateX.setValue(translationX / 3);
-      } else {
-        // Clamp translation to reasonable range
-        const clampedX = Math.max(-150, Math.min(150, translationX));
-        translateX.setValue(clampedX);
-      }
-    },
-    [currentIndex, views.length, translateX],
-  );
+  // The page stays where it is while the finger moves: a page that slides
+  // around loosely feels like a web page (ron, 2026-12-20). A short swipe
+  // changes the tab when the finger lifts.
+  const handleGestureEvent = useCallback(() => {}, []);
 
   const handleGestureStateChange = useCallback(
     ({ nativeEvent }) => {
@@ -84,7 +66,7 @@ export default function useSwipeNavigation(views, currentView, setCurrentView) {
       // Determine swipe direction using both distance and velocity
       // Quick swipes with velocity count even if distance is shorter
       const isQuickSwipe = Math.abs(velocityX) > VELOCITY_THRESHOLD;
-      const minDistance = isQuickSwipe ? 30 : SWIPE_THRESHOLD;
+      const minDistance = isQuickSwipe ? 20 : SWIPE_THRESHOLD;
 
       const shouldSwipe = Math.abs(translationX) >= minDistance;
 

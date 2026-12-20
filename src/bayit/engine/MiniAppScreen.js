@@ -59,6 +59,8 @@ export function useMiniAppEngine({ engine, app, layout, store, onSaveStore, onSe
       miniApp: {
         id: app.id,
         name: app.name,
+        color: app.color,
+        emoji: app.emoji,
         modules: Array.isArray(app.modules) ? app.modules : [],
         // Changes when packages are installed or removed, so the app restarts with them.
         packagesAt: app.packagesAt || 0,

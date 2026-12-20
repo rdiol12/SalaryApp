@@ -677,6 +677,18 @@ export const SANDBOX_HTML = `<!DOCTYPE html>
           cancel: function (id) { return request("remind", { op: "cancel", id: id === undefined ? null : id }); },
           list: function () { return request("remind", { op: "list" }); },
         },
+        // Notifications with the app's own name and picture (the user turns them on per app):
+        // api.notifications.send({ title, body, data }) now; .schedule({ id, title, body, at | inSeconds | repeat + hour }).
+        notifications: {
+          send: function (o, body) {
+            if (typeof o !== "object" || o === null) o = { title: o, body: body };
+            return request("remind", Object.assign({}, o, { op: "send" }));
+          },
+          schedule: function (o) { return request("remind", Object.assign({}, o, { op: "add" })); },
+          cancel: function (id) { return request("remind", { op: "cancel", id: id === undefined ? null : id }); },
+          list: function () { return request("remind", { op: "list" }); },
+          enabled: function () { return request("remind", { op: "status" }); },
+        },
         // Sounds: a tone, or a sound file as base64.
         sound: {
           tone: function (frequency, ms, volume) { return request("sound", { op: "tone", frequency: frequency || 880, ms: ms || 200, volume: volume === undefined ? 0.5 : volume }); },

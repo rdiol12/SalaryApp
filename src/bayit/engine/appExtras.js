@@ -106,7 +106,7 @@ async function remind(args, ctx) {
   if (op === "list") {
     return (await mine()).map((n) => ({
       id: n.content.data.key || n.identifier,
-      title: n.content.title || "",
+      title: n.content.data.title ?? n.content.title ?? "",
       body: n.content.body || "",
       when: n.content.data.when || null,
     }));
@@ -117,20 +117,35 @@ async function remind(args, ctx) {
     await Promise.all(gone.map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)));
     return gone.length;
   }
+  if (op === "status") return ctx.notificationsOn ? !!ctx.notificationsOn() : false;
+  if (op === "send") {
+    // Now: shown at once with the app's name and picture.
+    const app = await notifyingApp(ctx);
+    const { sendAppNotification } = require("./appNotifications.js");
+    await sendAppNotification(app, args);
+    return true;
+  }
   const trigger = reminderTrigger(args);
   const key = args.id == null ? `r${Date.now().toString(36)}` : cleanKey(args.id);
-  const { ensureNotificationPermission } = require("../../shared/notifications.js");
-  if (!(await ensureNotificationPermission())) throw new Error(t("לא ניתנה הרשאה"));
+  const app = await notifyingApp(ctx);
   const all = await mine();
   // The same id again replaces the old reminder.
   await Promise.all(all.filter((n) => n.content.data.key === key).map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)));
   if (all.length >= MAX_REMINDERS) throw new Error(t("יותר מדי תזכורות לאפליקציה אחת ({0})", MAX_REMINDERS));
   const when = trigger.type === "date" ? { at: trigger.date } : trigger.type === "timeInterval" ? { at: Date.now() + trigger.seconds * 1000 } : trigger;
-  await Notifications.scheduleNotificationAsync({
-    content: { title: String(args.title || ""), body: String(args.body || ""), data: { appId: ctx.appId, key, when } },
-    trigger: trigger.type === "date" ? { type: "date", date: new Date(trigger.date) } : trigger,
-  });
+  const { scheduleAppNotification } = require("./appNotifications.js");
+  await scheduleAppNotification(app, args, trigger.type === "date" ? { type: "date", date: new Date(trigger.date) } : trigger, { key, when });
   return { id: key };
+}
+
+/**
+ * The app that wants to notify, once its notifications are on (the user is
+ * asked the first time). ctx.notifyApp comes from the open app's screen.
+ */
+async function notifyingApp(ctx) {
+  const app = ctx.notifyApp ? await ctx.notifyApp() : null;
+  if (!app) throw new Error(t("לא ניתנה הרשאה"));
+  return app;
 }
 
 // ---- sound ----

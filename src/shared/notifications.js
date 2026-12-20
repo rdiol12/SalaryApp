@@ -7,17 +7,32 @@ import * as Notifications from "expo-notifications";
 import { t } from "./i18n";
 
 let handlerSet = false;
+let filter = null;
+/**
+ * Decides whether a notification shows while בית is open (an app's
+ * notifications only while they're on for it). null shows everything.
+ */
+export function setNotificationFilter(fn) {
+  filter = typeof fn === "function" ? fn : null;
+  setHandler();
+}
 const setHandler = () => {
   if (handlerSet) return;
   handlerSet = true;
   // Show alerts even while the app is open.
   Notifications.setNotificationHandler({
-    handleNotification: async () => ({
-      shouldShowBanner: true,
-      shouldShowList: true,
-      shouldPlaySound: true,
-      shouldSetBadge: false,
-    }),
+    handleNotification: async (notification) => {
+      let show = true;
+      try {
+        show = filter ? filter(notification) !== false : true;
+      } catch {}
+      return {
+        shouldShowBanner: show,
+        shouldShowList: show,
+        shouldPlaySound: show,
+        shouldSetBadge: false,
+      };
+    },
   });
 };
 

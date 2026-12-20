@@ -14,7 +14,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Modal, View, ScrollView, TouchableOpacity, TextInput, Switch, Alert, StyleSheet, Platform, Image } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Rect, Text as SvgText, Defs, LinearGradient, Stop } from "react-native-svg";
 import * as ImagePicker from "expo-image-picker";
 import Text from "../../shared/i18n/Text";
 import Ionicons from "../../shared/i18n/Ionicons";
@@ -53,6 +52,9 @@ import {
   SHORTCUTS_STEPS,
 } from "./homeScreen.js";
 import { plainIconBase64 } from "./iconPng.js";
+import IconMaker, { notifyIconKey } from "./AppIconMaker.js";
+import { notificationsAllowed, saveAppNotificationIcon, sendAppNotification, writeNotifyIconKey } from "./appNotifications.js";
+import { cancelAppNotifications } from "./phoneActions.js";
 import CodeEditor from "./editor/CodeEditor.js";
 import AppWorkspace from "./editor/AppWorkspace.js";
 import { exampleReact } from "./blocks/reactApp.js";
@@ -132,50 +134,6 @@ const Field = ({ label, children, hint }) => (
   </View>
 );
 
-/**
- * Draws the emoji icon off screen and gives it back as a PNG (base64).
- * Falls back to the plain icon where the phone can't draw it.
- */
-const IconMaker = React.forwardRef(function IconMaker({ app }, ref) {
-  const svg = useRef(null);
-  React.useImperativeHandle(ref, () => ({
-    capture: () =>
-      new Promise((resolve) => {
-        const fallback = () => resolve(plainIconBase64(app.color));
-        if (!svg.current?.toDataURL || Platform.OS === "web") return fallback();
-        const timer = setTimeout(fallback, 1500);
-        try {
-          svg.current.toDataURL(
-            (b64) => {
-              clearTimeout(timer);
-              resolve(b64 || plainIconBase64(app.color));
-            },
-            { width: 180, height: 180 },
-          );
-        } catch {
-          clearTimeout(timer);
-          fallback();
-        }
-      }),
-  }));
-  return (
-    <View pointerEvents="none" style={{ position: "absolute", left: -1000, top: 0, width: 180, height: 180, opacity: 0 }}>
-      <Svg ref={svg} width={180} height={180} viewBox="0 0 180 180">
-        <Defs>
-          <LinearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0" stopColor={app.color || "#3E8ED0"} stopOpacity="1" />
-            <Stop offset="1" stopColor={app.color || "#3E8ED0"} stopOpacity="0.8" />
-          </LinearGradient>
-        </Defs>
-        <Rect x="0" y="0" width="180" height="180" fill="url(#g)" />
-        <SvgText x="90" y="118" fontSize="96" textAnchor="middle">
-          {app.emoji || "📱"}
-        </SvgText>
-      </Svg>
-    </View>
-  );
-});
-
 // ---------- the home screen sheet ----------
 
 function HomeScreenSheet({ app, visible, onClose, onAdded }) {
@@ -217,9 +175,10 @@ function HomeScreenSheet({ app, visible, onClose, onAdded }) {
   const add = async () => {
     setBusy(true);
     try {
-      const r = await addToHomeScreen(app, await iconBase64());
+      const icon = await iconBase64();
+      const r = await addToHomeScreen(app, icon);
       setDone(r.method);
-      if (r.ok) onAdded?.();
+      if (r.ok) onAdded?.(icon);
       else if (r.method === "pin") Alert.alert("", t("מסך הבית של הטלפון לא מאפשר להוסיף אייקונים. אפשר להשתמש בקיצור דרך במקום."));
     } catch (e) {
       Alert.alert(t("שגיאה"), String(e?.message || e));
@@ -782,7 +741,7 @@ function ModuleEditor({ app, mod, onSave, onDelete, onClose }) {
 
 // ---------- one app ----------
 
-function AppDetail({ draft, setDraft, dirty, onSave, onDelete, onOpen, onEditScreens, onHomeScreen, store, onClearStore, onBack, onPackages }) {
+function AppDetail({ draft, setDraft, dirty, onSave, onDelete, onOpen, onEditScreens, onHomeScreen, store, onClearStore, onBack, onPackages, onTestNotification }) {
   const [moduleOpen, setModuleOpen] = useState(null); // module being edited, or {new:true}
   const [codeOpen, setCodeOpen] = useState(false); // the code workspace (all the app's files)
   const theme = cleanTheme(draft.theme);
@@ -955,6 +914,54 @@ function AppDetail({ draft, setDraft, dirty, onSave, onDelete, onOpen, onEditScr
       <Text style={styles.groupTitle}>{t("הרשאות")}</Text>
       <View style={styles.card}>
         <Row
+          icon="notifications-outline"
+          label={t("התראות")}
+          sub={
+            notificationsAllowed(draft)
+              ? t("מותר: ההתראות מופיעות עם השם והתמונה של {0}", draft.name || "")
+              : t("כבוי. האפליקציה תשאל אם היא צריכה.")
+          }
+          right={
+            <Switch
+              value={notificationsAllowed(draft)}
+              onValueChange={(v) => setDraft({ ...draft, permissions: { ...(draft.permissions || {}), notifications: v } })}
+              trackColor={{ true: T.accent }}
+            />
+          }
+        />
+        {notificationsAllowed(draft) ? (
+          <View style={[{ padding: 12, gap: 8 }, styles.rowBorder]}>
+            <Text style={styles.fieldLabel}>{t("התמונה בהתראות")}</Text>
+            <Chips
+              items={[
+                { key: "emoji", label: t("האימוג'י והצבע") },
+                ...(draft.notifyPicture === "home" ? [{ key: "home", label: t("האייקון של מסך הבית") }] : []),
+                { key: "photo", label: draft.notifyPicture === "photo" ? t("התמונה שבחרתם") : t("תמונה מהגלריה…") },
+              ]}
+              selected={draft.notifyPicture || "emoji"}
+              onSelect={async (key) => {
+                if (key !== "photo") return setDraft({ ...draft, notifyPicture: key });
+                const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsEditing: true, aspect: [1, 1], quality: 0.6, base64: true });
+                if (r.canceled || !r.assets?.[0]?.base64) return;
+                try {
+                  await saveAppNotificationIcon(draft.id, r.assets[0].base64);
+                  setDraft({ ...draft, notifyPicture: "photo" });
+                } catch (e) {
+                  Alert.alert(t("שגיאה"), String(e?.message || e));
+                }
+              }}
+            />
+            <Text style={styles.hint}>
+              {Platform.OS === "ios"
+                ? t("באייפון התמונה היא הסמל הגדול של ההתראה, וסמל בית קטן בפינה שלה.")
+                : t("באנדרואיד התמונה מופיעה כסמל הגדול של ההתראה, ולכל אפליקציה יש קטגוריה משלה בהגדרות ההתראות.")}
+            </Text>
+            <TouchableOpacity onPress={onTestNotification} hitSlop={6}>
+              <Text style={styles.link}>{t("שליחת התראת ניסיון")}</Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
+        <Row
           icon="globe-outline"
           label={t("גישה לאינטרנט")}
           sub={
@@ -1121,11 +1128,23 @@ export default function MiniAppsManager({
     }
   }, [saved?.layout, saved?.tabsShown]);
 
+  // The picture on the app's notifications, drawn now for a test (Bayit's
+  // NotifyIconKeeper redraws it when the emoji or color changes).
+  const iconMaker = useRef(null);
+  const refreshNotifyIcon = async (app) => {
+    if (!notificationsAllowed(app) || app.notifyPicture === "photo" || app.notifyPicture === "home") return;
+    const b64 = iconMaker.current ? await iconMaker.current.capture() : plainIconBase64(app.color);
+    await saveAppNotificationIcon(app.id, b64);
+    await writeNotifyIconKey(app.id, notifyIconKey(app));
+  };
+
   const save = (andThen) => {
     if (!draft) return;
     const app = { ...draft, name: draft.name.trim() || t("אפליקציה חדשה"), savedAt: Date.now() };
     onSaveApp(app);
     setDraft(app);
+    // Turned off: the reminders it scheduled won't come.
+    if (notificationsAllowed(saved) && !notificationsAllowed(app)) cancelAppNotifications(app.id).catch(() => {});
     if (andThen) return andThen(app);
     if (!app.homeIconAdded) {
       Alert.alert(t("נשמר"), t("להוסיף את {0} למסך הבית של הטלפון?", app.name), [
@@ -1254,6 +1273,15 @@ export default function MiniAppsManager({
             onEditScreens={() => leave(() => onEditScreens(draft.id))}
             onHomeScreen={() => leave(() => setHomeFor(saved || draft))}
             onClearStore={() => onClearStore(draft.id)}
+            onTestNotification={async () => {
+              try {
+                const on = { ...draft, name: draft.name.trim() || t("אפליקציה חדשה") };
+                await refreshNotifyIcon(on);
+                await sendAppNotification(on, { title: t("התראת ניסיון"), body: t("כך ייראו ההתראות של {0}", on.name) }, { test: true });
+              } catch (e) {
+                Alert.alert(t("שגיאה"), String(e?.message || e));
+              }
+            }}
             onPackages={(patch) => {
               // Packages are saved at once (their files already are), with the app as it was saved.
               setDraft((d) => ({ ...d, ...patch }));
@@ -1308,15 +1336,20 @@ export default function MiniAppsManager({
           </ScrollView>
         )}
       </View>
+      {draft ? <IconMaker ref={iconMaker} app={draft} /> : null}
       {homeFor ? (
         <HomeScreenSheet
           app={homeFor}
           visible={!!homeFor}
           onClose={() => setHomeFor(null)}
-          onAdded={() => {
+          onAdded={(iconB64) => {
             const a = apps.find((x) => x.id === homeFor.id);
-            if (a && !a.homeIconAdded) onSaveApp({ ...a, homeIconAdded: true });
-            if (draft?.id === homeFor.id) setDraft((d) => ({ ...d, homeIconAdded: true }));
+            // The same picture on its notifications, unless a photo was chosen for them.
+            const usePic = iconB64 && a?.notifyPicture !== "photo";
+            if (usePic) saveAppNotificationIcon(homeFor.id, iconB64).catch(() => {});
+            const patch = { homeIconAdded: true, ...(usePic ? { notifyPicture: "home" } : {}) };
+            if (a) onSaveApp({ ...a, ...patch });
+            if (draft?.id === homeFor.id) setDraft((d) => ({ ...d, ...patch }));
           }}
         />
       ) : null}

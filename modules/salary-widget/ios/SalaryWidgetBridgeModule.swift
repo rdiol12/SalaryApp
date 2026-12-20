@@ -35,6 +35,15 @@ public class SalaryWidgetBridgeModule: Module {
       return false
     }
 
+    /// A notification from an app inside Bayit, shown with that app's picture
+    /// as the main icon (an iOS communication notification). See AppNotification.swift.
+    AsyncFunction("scheduleAppNotification") { (json: String, promise: Promise) in
+      AppNotification.schedule(json) { result, error in
+        if let result = result { promise.resolve(result) }
+        else { promise.reject("ERR_APP_NOTIFICATION", error ?? "failed") }
+      }
+    }
+
     /// The App Group in use, or nil: shows whether the widget can get data.
     Function("getAppGroup") { () -> String? in
       SalarySharedGroup.resolve()

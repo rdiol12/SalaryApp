@@ -234,6 +234,17 @@ export function cleanSharedItems(items) {
 }
 
 /** A share's id from salarypro://share?id=..., or null. */
+/**
+ * The app chosen inside the share sheet (share.app, iPhone), when every
+ * share names the same one and it still takes them. Pure.
+ */
+export function pickedShareApp(shares, takers) {
+  const ids = new Set((shares || []).map((x) => (isObject(x) && typeof x.app === "string" ? x.app : "")));
+  if (ids.size !== 1) return null;
+  const [id] = ids;
+  return id && (takers || []).some((a) => a.id === id) ? id : null;
+}
+
 export function shareIdFromUrl(url) {
   if (typeof url !== "string") return null;
   const m = url.match(/^[a-z][a-z0-9+.-]*:\/\/+share\/?(?:\?(.*))?$/i);
@@ -339,4 +350,7 @@ async function map(args, ctx) {
   return !!(await ctx.allowInternet?.());
 }
 
-export const SYSTEM_KINDS = { badge, actions, liveActivity, share, map };
+/** api.notifications.watch / unwatch / watches (engine/appWatches.js). */
+const watch = (args, ctx) => require("./appWatches.js").watchRequest(args, ctx);
+
+export const SYSTEM_KINDS = { badge, actions, liveActivity, share, map, watch };

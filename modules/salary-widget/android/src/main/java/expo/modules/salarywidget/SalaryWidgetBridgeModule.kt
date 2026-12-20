@@ -71,12 +71,26 @@ class SalaryWidgetBridgeModule : Module() {
             null
           }
           if (bitmap != null) {
+            ShortcutBadges.keepIcon(context, id, bitmap)
             builder.setIcon(Icon.createWithAdaptiveBitmap(bitmap))
           } else {
             builder.setIcon(Icon.createWithResource(context, context.applicationInfo.icon))
           }
           manager.requestPinShortcut(builder.build(), null)
         }
+      }
+    }
+
+    /** Each pinned app icon's badge: JSON { appId: count }. Returns how many icons changed. */
+    Function("setShortcutBadges") { json: String ->
+      val context = appContext.reactContext?.applicationContext
+      if (context == null) 0 else {
+        val counts = mutableMapOf<String, Int>()
+        try {
+          val obj = org.json.JSONObject(json)
+          for (key in obj.keys()) counts[key] = obj.optInt(key, 0)
+        } catch (_: Exception) {}
+        ShortcutBadges.apply(context, counts)
       }
     }
 

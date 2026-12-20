@@ -35,6 +35,9 @@ if (TaskManager && BackgroundTask) {
     TaskManager.defineTask(BACKGROUND_TASK, async () => {
       try {
         if (handler) await handler();
+        // Apps' watched addresses ("push" with no server, engine/appWatches.js):
+        // needs nothing from the screen, so it also runs when בית wasn't open.
+        await require("../appWatches.js").runWatches();
         return BackgroundTask.BackgroundTaskResult.Success;
       } catch {
         return BackgroundTask.BackgroundTaskResult.Failed;
@@ -45,8 +48,13 @@ if (TaskManager && BackgroundTask) {
   }
 }
 
-/** Registers the task while some script wants it, and removes it otherwise. */
-export async function syncBackgroundTask(wanted) {
+// Who wants the task: "scripts" (background script blocks), "watches" (apps' watched addresses).
+const wants = { scripts: false, watches: false };
+
+/** Registers the task while scripts or watches want it, and removes it otherwise. */
+export async function syncBackgroundTask(want, who = "scripts") {
+  wants[who] = !!want;
+  const wanted = Object.values(wants).some(Boolean);
   if (!TaskManager || !BackgroundTask) return false;
   try {
     const registered = await TaskManager.isTaskRegisteredAsync(BACKGROUND_TASK);

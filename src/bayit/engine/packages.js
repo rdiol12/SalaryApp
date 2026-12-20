@@ -33,7 +33,7 @@ export class PackageError extends Error {}
 /** A package with Swift / Kotlin: it can only come with a new build. */
 export class NeedsBuildError extends PackageError {
   constructor(name, range = "latest") {
-    super(t("ב-{0} יש קוד של iPhone או Android (Swift/Kotlin). חבילה כזו צריכה גרסה חדשה של SalaryApp.", name || "החבילה"));
+    super(t("ב-{0} יש קוד של iPhone או Android (Swift/Kotlin). חבילה כזו צריכה גרסה חדשה של בית.", name || "החבילה"));
     this.pkg = name;
     this.range = range;
   }

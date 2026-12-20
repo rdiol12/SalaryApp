@@ -646,6 +646,31 @@ export default function App() {
     await wait();
     expect(find(lastTree(), (n) => n.props?.testID === "v").children).toEqual(["1 ababab done"]);
   });
+  test("the phone's back goes one screen back inside the app first", async () => {
+    start(
+      `import { Text, Pressable } from "react-native";
+import { Stack } from "salaryapp";
+const Home = ({ nav }) => <Pressable testID="go" onPress={() => nav.push("Detail")}><Text testID="v">home</Text></Pressable>;
+const Detail = () => <Text testID="v">detail</Text>;
+export default function App() { return <Stack screens={{ Home, Detail }} header={false} />; }`,
+    );
+    await wait();
+    const text = () => find(lastTree(), (n) => n.props?.testID === "v").children;
+    const back = async (id) => {
+      send({ type: "navBack", id });
+      await wait();
+      return out.find((m) => m.type === "navBack" && m.id === id);
+    };
+    // On the first screen there is nowhere to go back to: the app is left.
+    expect(await back(1)).toMatchObject({ handled: false });
+    const go = find(lastTree(), (n) => n.props?.testID === "go");
+    send({ type: "event", h: `${go.id}:onPress`, args: [] });
+    await wait();
+    expect(text()).toEqual(["detail"]);
+    expect(await back(2)).toMatchObject({ handled: true });
+    expect(text()).toEqual(["home"]);
+    expect(await back(3)).toMatchObject({ handled: false });
+  });
   test("java: handles go back as refs, and the context", async () => {
     start(
       `import { java } from "salaryapp";

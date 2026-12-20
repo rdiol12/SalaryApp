@@ -7,8 +7,8 @@
  * mini app's own data), and its scripts get api.store and api.require for
  * its code modules. goToPage stays inside the mini app.
  */
-import React, { useMemo, useRef } from "react";
-import { View, TouchableOpacity, StyleSheet } from "react-native";
+import React, { useEffect, useMemo, useRef } from "react";
+import { View, TouchableOpacity, StyleSheet, PanResponder, Animated, Easing, BackHandler } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Text from "../../shared/i18n/Text";
 import Ionicons from "../../shared/i18n/Ionicons";
@@ -17,6 +17,7 @@ import FloatingButton from "../../shared/components/FloatingButton.js";
 import { EngineContext, PageView } from "./Renderer.js";
 import { miniAppTabs } from "./miniApps.js";
 import { TabBarContext } from "./blocks/basic.js";
+import { appBack } from "./blocks/reactApp.js";
 import { darkTheme as T, flip } from "../../shared/theme.js";
 import { t } from "../../shared/i18n";
 
@@ -70,6 +71,39 @@ export function useMiniAppEngine({ engine, app, layout, store, onSaveStore, onSe
   }, [engine, app, layout, store, pageId]);
 }
 
+/**
+ * The way out of a full screen app that has no header, the way a phone does
+ * it: a swipe in from the screen's edge goes back (inside the app first, then
+ * out of it), and a small handle at the top, like the one on an iOS sheet,
+ * closes it. (It used to be an X in the corner, like a web page's.)
+ */
+function CloseHandle({ top, onBack, onClose }) {
+  const backRef = useRef(onBack);
+  backRef.current = onBack;
+  const swipe = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_e, g) => g.dx > 12 && Math.abs(g.dy) < 20,
+      onPanResponderRelease: (_e, g) => {
+        if (g.dx > 70) backRef.current();
+      },
+    }),
+  ).current;
+  return (
+    <>
+      <View {...swipe.panHandlers} style={{ position: "absolute", top: top + 40, bottom: 90, left: 0, width: 18, zIndex: 5 }} />
+      <TouchableOpacity
+        onPress={onClose}
+        hitSlop={{ top: 10, bottom: 14, left: 30, right: 30 }}
+        accessibilityRole="button"
+        accessibilityLabel={t("חזרה לבית")}
+        style={{ position: "absolute", top: top + 2, alignSelf: "center", zIndex: 5, paddingVertical: 4, paddingHorizontal: 10 }}
+      >
+        <View style={{ width: 38, height: 5, borderRadius: 3, backgroundColor: T.textSecondary, opacity: 0.55 }} />
+      </TouchableOpacity>
+    </>
+  );
+}
+
 export default function MiniAppScreen({ app, layout, miniEngine, pageId, setPageId, onClose, onEdit }) {
   const insets = useSafeAreaInsets();
   const tabs = miniAppTabs(layout, app.tabsShown);
@@ -78,8 +112,39 @@ export default function MiniAppScreen({ app, layout, miniEngine, pageId, setPage
   const showTabs = behavior.tabBar !== "hidden" && tabs.length > 1;
   const showHeader = behavior.header !== false;
 
+  // Opens and closes like an app does: it grows in, and shrinks away.
+  const shown = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(shown, { toValue: 1, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  }, [shown]);
+  const closing = useRef(false);
+  const close = () => {
+    if (closing.current) return;
+    closing.current = true;
+    Animated.timing(shown, { toValue: 0, duration: 180, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(() => onClose());
+  };
+  // "Back": one screen back inside the app, and out of it from its first screen.
+  const back = async () => {
+    if (!(await appBack())) close();
+  };
+  const backRef = useRef(back);
+  backRef.current = back;
+  useEffect(() => {
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      backRef.current();
+      return true;
+    });
+    return () => sub.remove();
+  }, []);
+
   return (
-    <View style={[StyleSheet.absoluteFill, { backgroundColor: T.bg, paddingTop: insets.top, zIndex: 1500, elevation: 15 }]}>
+    <Animated.View
+      style={[
+        StyleSheet.absoluteFill,
+        { backgroundColor: T.bg, paddingTop: insets.top, zIndex: 1500, elevation: 15 },
+        { opacity: shown, transform: [{ scale: shown.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }] },
+      ]}
+    >
       {showHeader ? (
         <View style={flip({ flexDirection: "row-reverse", alignItems: "center", paddingHorizontal: 14, paddingVertical: 10, gap: 10 })}>
           <View
@@ -104,19 +169,12 @@ export default function MiniAppScreen({ app, layout, miniEngine, pageId, setPage
               <Ionicons name="color-wand-outline" size={22} color={T.accent} />
             </TouchableOpacity>
           ) : null}
-          <TouchableOpacity onPress={onClose} hitSlop={10} accessibilityLabel={t("חזרה לבית")}>
-            <Ionicons name="close-circle" size={28} color={T.textSecondary} />
+          <TouchableOpacity onPress={close} hitSlop={10} accessibilityLabel={t("חזרה לבית")}>
+            <Ionicons name="chevron-down" size={26} color={T.textSecondary} />
           </TouchableOpacity>
         </View>
       ) : behavior.closeButton === false ? null : (
-        <TouchableOpacity
-          onPress={onClose}
-          hitSlop={10}
-          accessibilityLabel={t("חזרה לבית")}
-          style={flip({ position: "absolute", top: insets.top + 6, left: 12, zIndex: 5 })}
-        >
-          <Ionicons name="close-circle" size={28} color={T.textSecondary} />
-        </TouchableOpacity>
+        <CloseHandle top={insets.top} onBack={back} onClose={close} />
       )}
       <View style={{ flex: 1 }}>
         <EngineContext.Provider value={miniEngine}>
@@ -127,6 +185,6 @@ export default function MiniAppScreen({ app, layout, miniEngine, pageId, setPage
       </View>
       <FloatingButton isVisible={!!page?.fab} onPress={() => miniEngine.runAction(page?.fab)} />
       {showTabs ? <BottomTabs viewMode={pageId} setViewMode={setPageId} tabs={tabs} /> : null}
-    </View>
+    </Animated.View>
   );
 }

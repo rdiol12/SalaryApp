@@ -479,6 +479,16 @@ const JSX = String.raw`
   // Screens with a back button: <Stack screens={{ home: Home, item: Item }} />,
   // and in a screen: const nav = useNav(); nav.push("item", { id }); nav.back().
   var NavContext = React.createContext(null);
+  // Every Stack on screen, so the phone's "back" (edge swipe, Android's
+  // button) goes one screen back inside the app before it leaves the app.
+  var navStacks = [];
+  function navBack() {
+    for (var i = navStacks.length - 1; i >= 0; i--) {
+      var n = navStacks[i].current;
+      if (n && n.canGoBack) { n.back(); return true; }
+    }
+    return false;
+  }
   function makeStack(start) {
     return function Stack(props) {
       var screens = props.screens || {};
@@ -497,6 +507,12 @@ const JSX = String.raw`
         replace: function (name, params) { setStack(function (s) { return s.slice(0, -1).concat([{ name: name, params: params || {} }]); }); },
         reset: function (name) { setStack([{ name: name || names[0], params: {} }]); },
       };
+      var navRef = React.useRef(nav);
+      navRef.current = nav;
+      React.useEffect(function () {
+        navStacks.push(navRef);
+        return function () { navStacks.splice(navStacks.indexOf(navRef), 1); };
+      }, []);
       var Screen = screens[top.name];
       var opts = (props.options || {})[top.name] || {};
       var title = typeof opts.title === "function" ? opts.title(top.params || {}) : opts.title !== undefined ? opts.title : top.name;
@@ -1005,6 +1021,7 @@ const JSX = String.raw`
 
       return {
         api: api,
+        back: navBack,
         event: function (handlerId, args) {
           var inst = handlers[handlerId];
           var prop = handlerId.slice(handlerId.indexOf(":") + 1);

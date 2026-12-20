@@ -8,7 +8,7 @@
  * values, values kept in the mini app's store, and the app's actions.
  */
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { View, Platform, Dimensions, Alert, TouchableOpacity } from "react-native";
+import { View, Platform, Dimensions, Alert, TouchableOpacity, StyleSheet } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { loadAppPackages } from "../appPackages.js";
 import { describeNative } from "../native/nativeBridge.js";
@@ -74,11 +74,22 @@ const dataKeyOf = (engine) => {
   return d ? [d.month.key, d.month.shiftCount, d.month.hours, d.month.net, d.today.hours, d.shift.running, d.job.id].join("|") : "";
 };
 
+// The React apps on screen, for the phone's "back" (edge swipe, Android's button).
+const backHandlers = new Set();
+let backSeq = 0;
+/** One screen back inside the open app. Resolves false when the app has nowhere to go back to. */
+export async function appBack() {
+  for (const ask of [...backHandlers].reverse()) if (await ask()) return true;
+  return false;
+}
+
 function ReactAppBlock({ code, height, engine }) {
   const host = useScriptHost();
   const mini = engine?.miniApp || null;
   const [tree, setTree] = useState(null);
   const [error, setError] = useState(null);
+  const [restarts, setRestarts] = useState(0);
+  const backWaiting = useRef(new Map());
   const session = useRef(null);
   const engineRef = useRef(engine);
   engineRef.current = engine;
@@ -228,7 +239,10 @@ function ReactAppBlock({ code, height, engine }) {
             sentStore.current = JSON.stringify(msg.appStore || {});
             engineRef.current?.miniApp?.saveStore?.(msg.appStore || {});
           } else if (msg.type === "alert") Alert.alert("", msg.message);
-          else if (msg.type === "error") setError(msg);
+          else if (msg.type === "navBack") {
+            backWaiting.current.get(msg.id)?.(!!msg.handled);
+            backWaiting.current.delete(msg.id);
+          } else if (msg.type === "error") setError(msg);
           else if (msg.type === "db" && appId) saveAppDb(appId, msg.data).catch((e) => console.error("app database not saved", e));
         },
         // A saved app gets a sandbox of its own (its own web process on the phone).
@@ -249,7 +263,23 @@ function ReactAppBlock({ code, height, engine }) {
       // Native objects the app still holds (see engine/native/runtime.js).
       if (appId) require("../native/runtime.js").releaseApp(appId);
     };
-  }, [host, code, modulesKey, mini?.packagesAt]);
+  }, [host, code, modulesKey, mini?.packagesAt, restarts]);
+
+  // The phone's "back": the app goes one screen back if it can (see appBack).
+  useEffect(() => {
+    const ask = () =>
+      new Promise((resolve) => {
+        if (!session.current) return resolve(false);
+        const id = ++backSeq;
+        backWaiting.current.set(id, resolve);
+        session.current.send({ type: "navBack", id });
+        setTimeout(() => {
+          if (backWaiting.current.delete(id)) resolve(false);
+        }, 400);
+      });
+    backHandlers.add(ask);
+    return () => backHandlers.delete(ask);
+  }, []);
 
   // New salary values, or a store changed elsewhere: the app redraws.
   const dataKey = dataKeyOf(engine);
@@ -306,7 +336,24 @@ function ReactAppBlock({ code, height, engine }) {
   return (
     <View style={fill ? { flex: 1, minHeight: 300 } : { height: Number(height) }}>
       {tree ? <ReactTree tree={tree} send={send} allowNet={mini?.permissions?.internet === true} rtl={isRTL()} /> : null}
-      {errorText ? (
+      {error?.fatal ? (
+        // The app stopped: a screen of its own with a way to start again, not a line of red text.
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: T.bg, alignItems: "center", justifyContent: "center", padding: 28, gap: 14 }]}>
+          <Text style={{ color: T.text, fontSize: 20, fontWeight: "800", textAlign: "center" }}>{t("האפליקציה נעצרה")}</Text>
+          <Text style={{ color: T.textSecondary, fontSize: 14, lineHeight: 20, textAlign: "center" }} selectable>
+            {errorText}
+          </Text>
+          <TouchableOpacity
+            onPress={() => {
+              setError(null);
+              setRestarts((n) => n + 1);
+            }}
+            style={{ backgroundColor: T.accent, borderRadius: T.radiusMd, paddingVertical: 12, paddingHorizontal: 26 }}
+          >
+            <Text style={{ color: "#fff", fontSize: 16, fontWeight: "700" }}>{t("הפעלה מחדש")}</Text>
+          </TouchableOpacity>
+        </View>
+      ) : errorText ? (
         <TouchableOpacity
           onPress={() => setError(null)}
           style={{ margin: 8, padding: 12, borderRadius: T.radiusMd, borderWidth: 1, borderColor: T.red, backgroundColor: T.cardBg }}

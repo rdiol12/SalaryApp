@@ -64,3 +64,41 @@ describe("code modules and syntax check", () => {
     expect(r.ok).toBe(false);
   });
 });
+
+describe("the stuck-app check", () => {
+  // The check lives in the sandbox page; it is taken out of the page's source to run here.
+  const { SANDBOX_HTML, WORKER_TIMEOUT_MS } = require("../scripts/sandboxHtml.js");
+  const src = /function stuck\(s, now\) \{[\s\S]*?\n  \}/.exec(SANDBOX_HTML)[0];
+  const stuck = new Function("TIMEOUT_MS", src + "; return stuck;")(WORKER_TIMEOUT_MS);
+  const LIMIT = WORKER_TIMEOUT_MS + 1000;
+
+  test("an app that stops answering is stopped", () => {
+    const s = { lastPong: 0, lastTick: 0 };
+    let now = 0;
+    let stopped = false;
+    while (!stopped && now < 20000) {
+      now += 1000;
+      stopped = stuck(s, now);
+    }
+    expect(stopped).toBe(true);
+    expect(now).toBeGreaterThan(LIMIT);
+    expect(now).toBeLessThanOrEqual(LIMIT + 1000);
+  });
+
+  test("coming back from the background is not being stuck", () => {
+    const s = { lastPong: 5000, lastTick: 5000 };
+    // SalaryApp was in the background for 10 minutes: the page's timer didn't run.
+    expect(stuck(s, 605000)).toBe(false);
+    // The app answers again, and stays fine.
+    s.lastPong = 605100;
+    expect(stuck(s, 606000)).toBe(false);
+    // And if it really hangs after coming back, it is still stopped.
+    let now = 606000;
+    let stopped = false;
+    while (!stopped && now < 640000) {
+      now += 1000;
+      stopped = stuck(s, now);
+    }
+    expect(stopped).toBe(true);
+  });
+});

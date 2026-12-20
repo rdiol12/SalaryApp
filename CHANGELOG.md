@@ -7,7 +7,7 @@ so a change reaches the phone in the first build made after it merged.
 ## December 20, 2026
 
 ### בית (Bayit), the main app
-- The app is now called בית (Bayit in English) and opens on its own home screen: salary is one app on it, next to the apps you built. Long-press a tile to open that app right away at launch. The salary screen has a home button, and closing any app returns home. The code is split to match: `src/bayit` (the main app and its app engine), `src/apps/salary` (the salary app) and `src/shared` ([#102](https://github.com/rdiol12/SalaryApp/pull/102))
+- The app is now called בית (Bayit in English) and opens on its own home screen: salary is one app on it, next to the apps you built. Long-press a tile to open that app right away at launch. The salary screen has a home button, and closing any app returns home. The code is split to match: `src/bayit` (the main app and its app engine), `src/apps/salary` (the salary app) and `src/shared` ([#103](https://github.com/rdiol12/SalaryApp/pull/103))
 
 ## December 19, 2026
 

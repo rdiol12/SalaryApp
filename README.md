@@ -316,10 +316,10 @@ npm run ios
 
 ### GitHub Actions
 
-The iOS and Android build runs in GitHub Actions only when started by hand (Actions → Build iOS & Android → Run workflow), with a build number you choose (for example 1.0):
+The iOS and Android build runs in GitHub Actions only when started by hand (Actions → Build בית (Bayit) → Run workflow), with a build number you choose (for example 1.0):
 
-- **iOS**: built on macOS with xcodebuild into an IPA
-- **Android**: built on Ubuntu with Gradle into an APK
+- **iOS**: built on macOS with xcodebuild into `Bayit.ipa`
+- **Android**: built on Ubuntu with Gradle into `Bayit.apk`
 
 The files are on the run's Artifacts and on the [Releases](https://github.com/rdiol12/SalaryApp/releases) page.
 

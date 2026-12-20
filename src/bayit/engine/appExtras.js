@@ -224,7 +224,8 @@ async function files(args, ctx) {
   phoneOnly();
   if (!ctx.appId) throw new Error(t("רק אפליקציה שמורה יכולה לשמור קבצים"));
   const FileSystem = load(() => require("expo-file-system/legacy"));
-  const dir = `${FileSystem.documentDirectory}miniapps/${ctx.appId}/files/`;
+  await require("./miniAppFiles.js").appsDirReady();
+  const dir = `${FileSystem.documentDirectory}apps/${ctx.appId}/files/`;
   await FileSystem.makeDirectoryAsync(dir, { intermediates: true }).catch(() => {});
   if (op === "list") {
     const names = await FileSystem.readDirectoryAsync(dir);

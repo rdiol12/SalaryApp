@@ -1,6 +1,6 @@
 /**
  * Each user-built app's SQLite database, as one file:
- * documentDirectory/miniapps/<id>/data.sqlite (a real SQLite file).
+ * documentDirectory/apps/<id>/data.sqlite (a real SQLite file).
  * On the web it is kept in localStorage.
  *
  * The database itself runs inside the sandbox (sql.js). The app only keeps
@@ -10,7 +10,7 @@
  */
 import { Platform } from "react-native";
 import * as FileSystem from "expo-file-system/legacy";
-import { MINI_APPS_DIR } from "./miniAppFiles.js";
+import { MINI_APPS_DIR, appsDirReady } from "./miniAppFiles.js";
 
 const native = Platform.OS === "ios" || Platform.OS === "android";
 const WEB_KEY = "miniapp_db_";
@@ -29,6 +29,7 @@ async function readOne(id) {
       return null;
     }
   }
+  await appsDirReady();
   const info = await FileSystem.getInfoAsync(fileOf(id));
   return info.exists ? FileSystem.readAsStringAsync(fileOf(id), { encoding: FileSystem.EncodingType.Base64 }) : null;
 }
@@ -52,6 +53,7 @@ export async function saveAppDb(id, b64) {
     }
     return;
   }
+  await appsDirReady();
   await FileSystem.makeDirectoryAsync(`${MINI_APPS_DIR}${id}`, { intermediates: true }).catch(() => {});
   await FileSystem.writeAsStringAsync(fileOf(id), b64, { encoding: FileSystem.EncodingType.Base64 });
 }

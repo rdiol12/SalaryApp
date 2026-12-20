@@ -172,7 +172,8 @@
           "enableBackgroundPlayback": false
         }
       ],
-      "./plugins/withAppName.js"
+      "./plugins/withAppName.js",
+      "expo-secure-store"
     ],
     "locales": {
       "he": "./locales/he.json",

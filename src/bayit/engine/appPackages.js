@@ -1,11 +1,11 @@
 /**
  * Where each app's npm packages are kept (see packages.js for the shape):
- * documentDirectory/miniapps/<id>/packages.json, or localStorage on the web.
+ * documentDirectory/apps/<id>/packages.json, or localStorage on the web.
  * Deleting the app's folder deletes them too.
  */
 import { Platform } from "react-native";
 import * as FileSystem from "expo-file-system/legacy";
-import { MINI_APPS_DIR } from "./miniAppFiles.js";
+import { MINI_APPS_DIR, appsDirReady } from "./miniAppFiles.js";
 
 const native = Platform.OS === "ios" || Platform.OS === "android";
 const WEB_KEY = "miniapp_pkgs_";
@@ -20,7 +20,7 @@ export async function loadAppPackages(id) {
   let text = null;
   try {
     if (!native) text = globalThis.localStorage?.getItem(WEB_KEY + id) || null;
-    else if ((await FileSystem.getInfoAsync(fileOf(id))).exists) text = await FileSystem.readAsStringAsync(fileOf(id));
+    else if ((await appsDirReady(), await FileSystem.getInfoAsync(fileOf(id))).exists) text = await FileSystem.readAsStringAsync(fileOf(id));
   } catch (e) {
     text = null;
   }
@@ -41,6 +41,7 @@ export async function saveAppPackages(id, pkgs) {
     else globalThis.localStorage?.removeItem(WEB_KEY + id);
     return;
   }
+  await appsDirReady();
   await FileSystem.makeDirectoryAsync(`${MINI_APPS_DIR}${id}`, { intermediates: true }).catch(() => {});
   await FileSystem.writeAsStringAsync(fileOf(id), text);
 }

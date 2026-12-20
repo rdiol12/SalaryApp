@@ -1,7 +1,9 @@
 /**
- * Mini apps as files on the phone (see the layout in miniApps.js):
- *   <documents>/miniapps/<id>/app.json
- *   <documents>/miniapps/<id>/modules/<name>.<ext>
+ * Apps as files on the phone, each in its own folder inside בית's
+ * folder (see the layout in miniApps.js):
+ *   <documents>/apps/<id>/app.json
+ *   <documents>/apps/<id>/modules/<name>.<ext>
+ * (Older versions kept them in <documents>/miniapps/: moved on first use.)
  * Saving writes each app's folder; loading reads every folder, so files
  * copied in from outside (the Files app on iPhone) are picked up too.
  * Opening a shared file (.salaryapp.json) goes through the document picker.
@@ -16,7 +18,34 @@ import { appFileOf, moduleFileName, langFromFileName, cleanModuleName, buildMini
 import { t } from "../../shared/i18n";
 
 const native = Platform.OS === "ios" || Platform.OS === "android";
-export const MINI_APPS_DIR = native ? `${FileSystem.documentDirectory}miniapps/` : null;
+export const MINI_APPS_DIR = native ? `${FileSystem.documentDirectory}apps/` : null;
+const OLD_APPS_DIR = native ? `${FileSystem.documentDirectory}miniapps/` : null;
+
+let movingOld = null;
+/** Moves the apps from the old "miniapps" folder once; await before touching app files. */
+export function appsDirReady() {
+  if (!native) return Promise.resolve();
+  movingOld =
+    movingOld ||
+    (async () => {
+      try {
+        if (!(await FileSystem.getInfoAsync(OLD_APPS_DIR)).exists) return;
+        if (!(await FileSystem.getInfoAsync(MINI_APPS_DIR)).exists) {
+          await FileSystem.moveAsync({ from: OLD_APPS_DIR, to: MINI_APPS_DIR });
+          return;
+        }
+        // Both exist: move over each app folder the new one doesn't have.
+        for (const id of await FileSystem.readDirectoryAsync(OLD_APPS_DIR)) {
+          const to = `${MINI_APPS_DIR}${id}`;
+          if (!(await FileSystem.getInfoAsync(to)).exists) await FileSystem.moveAsync({ from: `${OLD_APPS_DIR}${id}`, to });
+        }
+        await FileSystem.deleteAsync(OLD_APPS_DIR, { idempotent: true });
+      } catch (e) {
+        console.warn("[apps] could not move the old folder", e?.message || e);
+      }
+    })();
+  return movingOld;
+}
 
 const ensureDir = async (dir) => {
   const info = await FileSystem.getInfoAsync(dir);
@@ -29,6 +58,7 @@ const lastWritten = new Map(); // id -> JSON written, so unchanged apps aren't r
 export async function writeMiniAppFiles(apps) {
   if (!native) return;
   try {
+    await appsDirReady();
     await ensureDir(MINI_APPS_DIR);
     const ids = new Set(apps.map((a) => a.id));
     for (const app of apps) {
@@ -64,6 +94,7 @@ export async function readMiniAppFiles() {
   if (!native) return [];
   const out = [];
   try {
+    await appsDirReady();
     await ensureDir(MINI_APPS_DIR);
     for (const id of await FileSystem.readDirectoryAsync(MINI_APPS_DIR)) {
       const dir = `${MINI_APPS_DIR}${id}/`;
@@ -217,6 +248,7 @@ export async function pickPluginFiles() {
 export async function deleteMiniAppFolder(id) {
   if (!native || typeof id !== "string" || !/^[\w-]+$/.test(id)) return;
   lastWritten.delete(id);
+  await appsDirReady();
   await FileSystem.deleteAsync(`${MINI_APPS_DIR}${id}`, { idempotent: true });
 }
 

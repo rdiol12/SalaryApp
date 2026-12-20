@@ -26,6 +26,7 @@ export const SANDBOX_SCREENS = [
   { key: "calendar", label: "לוח שנה" },
   { key: "stats", label: "סטטיסטיקות חודשיות" },
   { key: "yearly", label: "סיכום שנתי" },
+  { key: "shift", label: "הוספת משמרת ופרטי משמרת" },
 ];
 
 /** Whether the user turned on the sandbox version of this screen. */

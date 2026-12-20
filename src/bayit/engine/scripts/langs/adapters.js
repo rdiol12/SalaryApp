@@ -319,7 +319,7 @@ const JSX = String.raw`
   // the app decides what each one draws.
   var COMPONENTS = ["View", "Text", "Image", "ScrollView", "TextInput", "Switch", "Pressable",
     "TouchableOpacity", "Button", "ActivityIndicator", "SafeAreaView", "KeyboardAvoidingView",
-    "Modal", "Icon", "LinearGradient", "AnimatedView", "NativeObjectView", "BottomSheet", "DatePicker", "SwipeRow", "DrawPad", "TouchArea", "Follow", "SwipeArea", "StackHost", "StackScreen",
+    "Modal", "Icon", "LinearGradient", "AnimatedView", "NativeObjectView", "BottomSheet", "SheetHeader", "DatePicker", "SwipeRow", "DrawPad", "TouchArea", "Follow", "SwipeArea", "StackHost", "StackScreen",
     "Svg", "Path", "Circle", "Rect", "Line", "Polyline", "Polygon", "G", "SvgText", "Ellipse"];
   // Web tags work too: they become the native component closest to them.
   var WEB = {
@@ -471,6 +471,9 @@ const JSX = String.raw`
   // Drawn by the app, so drags and pickers stay smooth:
   // <BottomSheet visible onClose>, <DatePicker value mode onChange>, <SwipeRow actions onAction>.
   function BottomSheet(p) { return h("BottomSheet", p); }
+  // <SheetHeader> inside a <BottomSheet>: stays at the top while the rest
+  // scrolls, and dragging it always moves the sheet.
+  function SheetHeader(p) { return h("SheetHeader", p); }
   function DatePicker(p) { return h("DatePicker", p); }
   function SwipeRow(p) { return h("SwipeRow", p); }
   // The finger is followed by the app itself, with no round trip:
@@ -829,7 +832,7 @@ const JSX = String.raw`
       var builtins = {
         react: React,
         "react-native": nativeModule(start, api),
-        salaryapp: Object.assign({ api: api, objc: api.objc, java: api.java, swift: api.swift, kotlin: api.kotlin, BottomSheet: BottomSheet, DatePicker: DatePicker, SwipeRow: SwipeRow, DrawPad: DrawPad, TouchArea: TouchArea, Follow: Follow, SwipeArea: SwipeArea, NativeView: NativeView, useData: useData, useStore: useStore, db: appDb, useQuery: useQuery, Icon: Icon, Stack: makeStack(start), useNav: useNav, AnimatedView: AnimatedView }, makeCharts(start)),
+        salaryapp: Object.assign({ api: api, objc: api.objc, java: api.java, swift: api.swift, kotlin: api.kotlin, BottomSheet: BottomSheet, SheetHeader: SheetHeader, DatePicker: DatePicker, SwipeRow: SwipeRow, DrawPad: DrawPad, TouchArea: TouchArea, Follow: Follow, SwipeArea: SwipeArea, NativeView: NativeView, useData: useData, useStore: useStore, db: appDb, useQuery: useQuery, Icon: Icon, Stack: makeStack(start), useNav: useNav, AnimatedView: AnimatedView }, makeCharts(start)),
         "react-native-svg": SVG,
         "expo-linear-gradient": { LinearGradient: "LinearGradient" },
         "@expo/vector-icons": { Ionicons: Icon },

@@ -15,7 +15,18 @@ const { withDangerousMod, withXcodeProject } = require("expo/config-plugins");
 
 const TARGET = "BayitShare";
 const SOURCES_DIR = path.join("targets", "share");
-const SHARED_SWIFT = [path.join("modules", "salary-widget", "ios", "SharedGroup.swift")];
+// App-side Swift shared into this target. It is copied in under a
+// target-unique basename on purpose: the widget target (withSalaryWidget.js)
+// already adds its own SharedGroup.swift, and node-xcode keys file references
+// by basename across the whole Pods project. A duplicate basename makes the
+// two targets share one file reference and one build file, so the same build
+// file lands in both targets' Sources phases and CocoaPods' post_install hook
+// aborts with "[Xcodeproj] Consistency issue: no parent for object
+// SharedGroup.swift". The class (SalarySharedGroup) stays the same; only the
+// file name differs, and each extension compiles it in its own module.
+const SHARED_SWIFT = [
+  { src: path.join("modules", "salary-widget", "ios", "SharedGroup.swift"), name: "BayitShareGroup.swift" },
+];
 const DEPLOYMENT_TARGET = "16.4";
 const quoted = (v) => `"${v}"`;
 
@@ -25,7 +36,7 @@ const shareFiles = (projectRoot) => {
     .readdirSync(dir)
     .filter((f) => !f.startsWith("."))
     .map((f) => [path.join(dir, f), f]);
-  SHARED_SWIFT.forEach((file) => files.push([path.join(projectRoot, file), path.basename(file)]));
+  SHARED_SWIFT.forEach(({ src, name }) => files.push([path.join(projectRoot, src), name]));
   return files;
 };
 
@@ -47,6 +58,11 @@ const withShareTarget = (config) =>
 
     const names = shareFiles(cfg.modRequest.projectRoot).map(([, name]) => name);
     const swiftFiles = names.filter((n) => n.endsWith(".swift"));
+    // Info.plist is wired through the INFOPLIST_FILE build setting, not as a
+    // group member. The widget target already adds its own Info.plist, and a
+    // shared basename would give the file reference two parent groups (another
+    // xcodeproj consistency error), so keep it out of this target's group.
+    const groupNames = names.filter((n) => n !== "Info.plist");
     const bundleId = `${cfg.ios.bundleIdentifier}.share`;
 
     const objects = project.hash.project.objects;
@@ -73,7 +89,7 @@ const withShareTarget = (config) =>
       phases.splice(resources >= 0 ? resources + 1 : phases.length, 0, entry);
     });
 
-    const group = project.addPbxGroup(names, TARGET, TARGET);
+    const group = project.addPbxGroup(groupNames, TARGET, TARGET);
     const mainGroupId = project.getFirstProject().firstProject.mainGroup;
     project.addToPbxGroup(group.uuid, mainGroupId);
 

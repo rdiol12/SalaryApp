@@ -6,6 +6,9 @@ so a change reaches the phone in the first build made after it merged.
 
 ## December 20, 2026
 
+### Share apps by QR code
+- An app can now be shared as QR codes, not only as a file: app settings → קבצים → "שיתוף בקוד QR" shows the app as a few codes that change on screen, and on the other phone האפליקציות שלי → "סריקת קוד QR" collects them with the camera and adds the app. No internet needed. Very big apps (over about 60 KB) still go as a file ([#132](https://github.com/rdiol12/SalaryApp/pull/132))
+
 ### Apps on the phone's home screen, and בית's own settings
 - The first time you open an app from בית (salary included), בית asks once whether to add it to the phone's home screen. Long-press any tile for its menu: "Add to home screen" starts right away (Android shows its own add prompt; on iPhone the icon file opens in the share sheet, then it's installed in Settings), or open that app straight when בית starts. The salary app has its own ₪ icon again, bundled with it, on its tile and its home screen icon, which opens straight into salary.
 - The gear on בית's home screen opens בית's own settings (colors, language, what opens at launch, home screen icons for every app) instead of the salary settings, which stay inside the salary app and are one tap away from there ([#123](https://github.com/rdiol12/SalaryApp/pull/123))

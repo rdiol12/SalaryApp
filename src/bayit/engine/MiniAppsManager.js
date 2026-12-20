@@ -41,7 +41,9 @@ import { nativeVersions } from "./native/nativeBridge.js";
 import { pluginsSupported, pluginsUnsupportedReason, listPlugins, installPluginFile, removePlugin, pluginSignature, loadPlugin, callPlugin } from "./native/pluginStore.js";
 import { pickPluginFiles } from "./miniAppFiles.js";
 import { loadAppPackages, saveAppPackages, packageList } from "./appPackages.js";
-import { cleanPatches } from "./miniApps.js";
+import { cleanPatches, buildMiniAppFile } from "./miniApps.js";
+import { encodeAppQr, createAppQrCollector } from "./qr.js";
+import { QrShowModal, QrScanModal } from "./editor/QrModals.js";
 import {
   addToHomeScreen,
   homeScreenMethod,
@@ -765,6 +767,15 @@ function ModuleEditor({ app, mod, onSave, onDelete, onClose }) {
 function AppDetail({ draft, setDraft, dirty, onSave, onDelete, onOpen, onEditScreens, onHomeScreen, store, onClearStore, onBack, onPackages, onTestNotification }) {
   const [moduleOpen, setModuleOpen] = useState(null); // module being edited, or {new:true}
   const [codeOpen, setCodeOpen] = useState(false); // the code workspace (all the app's files)
+  const [qrCodes, setQrCodes] = useState(null); // the app as QR codes, being shown
+  const showQr = () => {
+    const codes = encodeAppQr(buildMiniAppFile(draft));
+    if (!codes) {
+      Alert.alert(t("האפליקציה גדולה מדי לקוד QR"), t("אפשר לשתף אותה בקובץ במקום."));
+      return;
+    }
+    setQrCodes(codes);
+  };
   const theme = cleanTheme(draft.theme);
   const behavior = draft.behavior || {};
   const setTheme = (patch) => setDraft({ ...draft, theme: { ...theme, ...patch } });
@@ -1072,6 +1083,7 @@ function AppDetail({ draft, setDraft, dirty, onSave, onDelete, onOpen, onEditScr
       <Text style={styles.groupTitle}>{t("קבצים")}</Text>
       <View style={styles.card}>
         <Row icon="share-outline" label={t("שיתוף האפליקציה בקובץ")} onPress={() => shareMiniAppFile(draft).catch((e) => Alert.alert(t("שגיאה"), String(e?.message || e)))} />
+        <Row icon="qr-code-outline" label={t("שיתוף בקוד QR")} onPress={showQr} />
         <Row
           icon="trash-outline"
           color={T.red}
@@ -1080,6 +1092,13 @@ function AppDetail({ draft, setDraft, dirty, onSave, onDelete, onOpen, onEditScr
           last
         />
       </View>
+      <QrShowModal
+        visible={!!qrCodes}
+        texts={qrCodes}
+        title={draft.name}
+        hint={t("בטלפון השני: האפליקציות שלי ← סריקת קוד QR, ומכוונים את המצלמה לקוד עד שכל החלקים נסרקים.")}
+        onClose={() => setQrCodes(null)}
+      />
     </ScrollView>
   );
 }
@@ -1129,6 +1148,8 @@ export default function MiniAppsManager({
 }) {
   const [showExamples, setShowExamples] = useState(false);
   const [showPlugins, setShowPlugins] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const qrCollector = useRef(null);
   const insets = useSafeAreaInsets();
   const [draft, setDraft] = useState(null);
   const [homeFor, setHomeFor] = useState(null);
@@ -1228,6 +1249,21 @@ export default function MiniAppsManager({
     if (modulesAdded) parts.push(t("נוספו {0} מודולי קוד (שמרו כדי לשמור אותם)", modulesAdded));
     if (!parts.length && !problems.length) problems.push(t("לא נמצאה אפליקציה בקבצים"));
     setMessage({ error: !!problems.length && !parts.length, text: [...parts, ...problems].join("\n") });
+  };
+
+  // An app scanned from QR codes shown on another phone (see QrShowModal).
+  const startScan = () => {
+    setMessage(null);
+    qrCollector.current = createAppQrCollector();
+    setScanning(true);
+  };
+  const onAppScanned = ({ text }) => {
+    setScanning(false);
+    const { apps: added, problems } = appsFromFiles([{ name: "app.json", text }], { isKnownType: isKnownBlockType });
+    if (added.length) {
+      onAddApps(added);
+      setMessage(t("נטענה האפליקציה {0}", added[0].name));
+    } else setMessage({ error: true, text: problems.map((p) => t(p.message)).join("\n") || t("לא נמצאה אפליקציה בקבצים") });
   };
 
   // A ready example app (React code), added as a new app of the user's.
@@ -1344,6 +1380,7 @@ export default function MiniAppsManager({
               <Row icon="logo-react" label={t("אפליקציה חדשה בקוד React")} onPress={() => newApp(true)} />
               <Row icon="sparkles-outline" label={t("דוגמאות מוכנות")} onPress={() => setShowExamples(true)} />
               <Row icon="folder-open-outline" label={t("טעינת קבצים")} onPress={openFiles} />
+              {Platform.OS !== "web" ? <Row icon="qr-code-outline" label={t("סריקת קוד QR")} onPress={startScan} /> : null}
               <Row icon="hardware-chip-outline" label={t("תוספים (Swift / Kotlin)")} onPress={() => setShowPlugins(true)} last />
             </View>
             <Text style={styles.hint}>
@@ -1357,6 +1394,14 @@ export default function MiniAppsManager({
           </ScrollView>
         )}
       </View>
+      <QrScanModal
+        visible={scanning}
+        accept={(data) => qrCollector.current.add(data)}
+        onScanned={onAppScanned}
+        onClose={() => setScanning(false)}
+        hint={t("מכוונים את המצלמה לקוד QR של אפליקציה")}
+        wrongHint={t("זה לא קוד של אפליקציה")}
+      />
       {draft ? <IconMaker ref={iconMaker} app={draft} /> : null}
       {homeFor ? (
         <HomeScreenSheet

@@ -4,6 +4,7 @@ import AddShiftModal from "./AddShiftModal.js";
 import PayslipModal from "./PayslipModal.js";
 import SandboxShiftSheet from "../sandbox/ShiftSheet.js";
 import SandboxPayslipSheet from "../sandbox/PayslipSheet.js";
+import SandboxSettingsSheet from "../sandbox/SettingsSheet.js";
 import { usesSandboxScreen } from "../sandbox/SandboxScreens.js";
 import AboutModal from "./AboutModal.js";
 
@@ -89,24 +90,29 @@ export default function ModalManager({
         </>
       )}
 
-      <SettingsModal
-        visible={!!modals.settings}
-        // A section name when opened from a side menu shortcut.
-        initialSection={typeof modals.settings === "string" ? modals.settings : null}
-        fullConfig={fullConfig}
-        shiftsByJob={shiftsByJob}
-        backupPayload={backupPayload}
-        displayDate={displayDate}
-        onRestore={(data) => {
-          onRestore(data);
-          // The open settings still hold the old config: close them so a
-          // later "save" cannot write it back over the restored data.
-          closeSettings();
-        }}
-        onSave={onSaveConfig}
-        onThemeChange={onThemeChange}
-        onClose={closeSettings}
-      />
+      {(() => {
+        const Settings = usesSandboxScreen(config, "settings") ? SandboxSettingsSheet : SettingsModal;
+        return (
+          <Settings
+            visible={!!modals.settings}
+            // A section name when opened from a side menu shortcut.
+            initialSection={typeof modals.settings === "string" ? modals.settings : null}
+            fullConfig={fullConfig}
+            shiftsByJob={shiftsByJob}
+            backupPayload={backupPayload}
+            displayDate={displayDate}
+            onRestore={(data) => {
+              onRestore(data);
+              // The open settings still hold the old config: close them so a
+              // later "save" cannot write it back over the restored data.
+              closeSettings();
+            }}
+            onSave={onSaveConfig}
+            onThemeChange={onThemeChange}
+            onClose={closeSettings}
+          />
+        );
+      })()}
 
       {usesSandboxScreen(config, "payslip") ? (
         <SandboxPayslipSheet

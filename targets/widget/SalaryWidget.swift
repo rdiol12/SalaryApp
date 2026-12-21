@@ -209,8 +209,8 @@ struct TodayHoursView: View {
   var body: some View {
     let logged = snapshot.isFor(now) ? snapshot.todayHours : 0
     if let start = snapshot.clockStart {
-      // Counts up from the shift start, plus hours already logged today.
-      Text(start.addingTimeInterval(-logged * 3600), style: .timer)
+      // Counts the running shift only, like the clock in the app.
+      Text(start, style: .timer)
         .font(.system(size: size, weight: .bold, design: .rounded).monospacedDigit())
         .foregroundColor(Palette.green)
         .lineLimit(1)
@@ -538,7 +538,7 @@ struct LockCircularView: View {
         Image(systemName: snapshot.clockStart != nil ? "record.circle" : "clock")
           .font(.system(size: 10, weight: .semibold))
         if let start = snapshot.clockStart {
-          Text(start.addingTimeInterval(-today * 3600), style: .timer)
+          Text(start, style: .timer)
             .font(.system(size: 12, weight: .bold).monospacedDigit())
             .multilineTextAlignment(.center)
             .minimumScaleFactor(0.5)
@@ -566,7 +566,7 @@ struct LockRectangularView: View {
         Text(snapshot.clockStart != nil ? "במשמרת" : "היום")
           .font(.system(size: 13, weight: .semibold))
         if let start = snapshot.clockStart {
-          Text(start.addingTimeInterval(-today * 3600), style: .timer)
+          Text(start, style: .timer)
             .font(.system(size: 15, weight: .bold).monospacedDigit())
             .environment(\.layoutDirection, .leftToRight)
         } else {
@@ -593,7 +593,7 @@ struct LockInlineView: View {
   var body: some View {
     let today = snapshot.isFor(now) ? snapshot.todayHours : 0
     if let start = snapshot.clockStart {
-      Text("במשמרת ") + Text(start.addingTimeInterval(-today * 3600), style: .timer)
+      Text("במשמרת ") + Text(start, style: .timer)
     } else {
       Text("\(Fmt.hours(today)) ש׳ · \(Fmt.money(snapshot.monthNet))")
     }

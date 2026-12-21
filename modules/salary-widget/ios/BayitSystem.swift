@@ -229,6 +229,82 @@ enum BayitSystem {
     }
   }
 
+  // MARK: Widget diagnostics
+
+  /// Facts about the installed widget extension that only the phone knows,
+  /// one per line: how it was signed, which widgets iOS has on screens, and
+  /// whether a Live Activity can start (a 5 second test one).
+  static func widgetDiagnostics(done: @escaping (String) -> Void) {
+    var lines: [String] = []
+    lines.append("App sign: " + signingSummary(of: Bundle.main.bundleURL, executable: Bundle.main.infoDictionary?["CFBundleExecutable"] as? String))
+    if let plugins = Bundle.main.builtInPlugInsURL {
+      let widget = plugins.appendingPathComponent("SalaryWidget.appex")
+      let info = NSDictionary(contentsOf: widget.appendingPathComponent("Info.plist"))
+      lines.append("Widget sign: " + signingSummary(of: widget, executable: info?["CFBundleExecutable"] as? String))
+      lines.append("Widget id: \(info?["CFBundleIdentifier"] as? String ?? "?") v\(info?["CFBundleVersion"] as? String ?? "?")")
+    }
+    lines.append(liveActivityTest())
+    WidgetCenter.shared.getCurrentConfigurations { result in
+      switch result {
+      case .success(let infos):
+        let list = infos.map { "\($0.kind)/\($0.family.rawValue)" }.joined(separator: ", ")
+        lines.append("On screens: \(infos.count)\(infos.isEmpty ? "" : " (" + list + ")")")
+      case .failure(let error):
+        lines.append("On screens: error \(error.localizedDescription)")
+      }
+      DispatchQueue.main.async { done(lines.joined(separator: "\n")) }
+    }
+  }
+
+  /// "id TEAM.bundle · groups 1 · profile yes" from the entitlements inside
+  /// the installed binary's signature, as the sideloading tool wrote them.
+  private static func signingSummary(of bundle: URL, executable: String?) -> String {
+    let profile = FileManager.default.fileExists(atPath: bundle.appendingPathComponent("embedded.mobileprovision").path)
+    guard
+      let name = executable,
+      let data = try? Data(contentsOf: bundle.appendingPathComponent(name), options: .alwaysMapped)
+    else { return "unreadable · profile \(profile ? "yes" : "no")" }
+    // The entitlements are an XML plist near the end of the file.
+    let marker = Data("application-identifier".utf8)
+    guard
+      let hit = data.range(of: marker, options: .backwards),
+      let start = data.range(of: Data("<?xml".utf8), options: .backwards, in: data.startIndex..<hit.lowerBound),
+      let end = data.range(of: Data("</plist>".utf8), in: hit.upperBound..<data.endIndex),
+      let plist = try? PropertyListSerialization.propertyList(
+        from: data.subdata(in: start.lowerBound..<end.upperBound), format: nil) as? [String: Any]
+    else { return "no app id in signature · profile \(profile ? "yes" : "no")" }
+    let id = plist["application-identifier"] as? String ?? "?"
+    let groups = plist["com.apple.security.application-groups"] as? [String] ?? []
+    return "id \(id) · groups \(groups.isEmpty ? "none" : groups.joined(separator: ",")) · profile \(profile ? "yes" : "no")"
+  }
+
+  /// Starts a Live Activity for 5 seconds and says how that went.
+  private static func liveActivityTest() -> String {
+    #if canImport(ActivityKit)
+    if #available(iOS 16.2, *) {
+      let running = Activity<ShiftActivityAttributes>.activities.count
+      guard ActivityAuthorizationInfo().areActivitiesEnabled else { return "Live Activity: turned off in Settings" }
+      if running > 0 { return "Live Activity: \(running) running now" }
+      let now = Date()
+      let state = ShiftActivityAttributes.ContentState(
+        timerStart: now, clockStart: now, targetAt: nil, alertHours: nil, alertAt: nil)
+      do {
+        let activity = try Activity.request(
+          attributes: ShiftActivityAttributes(jobName: "בדיקה"),
+          content: ActivityContent(state: state, staleDate: nil),
+          pushType: nil)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
+          Task { await activity.end(nil, dismissalPolicy: .immediate) }
+        }
+        return "Live Activity: test started (look at the island for 5s)"
+      } catch {
+        return "Live Activity: failed: \(error)"
+      }
+    }
+    #endif
+    return "Live Activity: not available"
+  }
+
   /// What the widgets have to show, and what they last did (targets/widget/WidgetLog.swift).
   private static func widgetRows() -> [[String: Any]] {
     var rows: [[String: Any]] = []

@@ -211,6 +211,16 @@ export async function probeWidgets(seconds = 8) {
   }
 }
 
+/** iPhone: signing of the widget part, widgets on screens, a test Live Activity; text or null. */
+export async function widgetDiagnostics() {
+  if (Platform.OS !== "ios" || !has("widgetDiagnostics")) return null;
+  try {
+    return String((await Native.widgetDiagnostics()) ?? "");
+  } catch (e) {
+    return `diagnostics failed: ${e?.message || e}`;
+  }
+}
+
 /** iPhone: this build can serve a file on the phone itself, for Safari (one-tap profiles). */
 export const canServeFile = () => Platform.OS === "ios" && has("serveFile");
 

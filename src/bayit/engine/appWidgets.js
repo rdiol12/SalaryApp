@@ -30,6 +30,8 @@
  *   { type: "button", text, action }           opens the app with that action
  *   { type: "spacer" }
  */
+import { t } from "../../shared/i18n";
+
 // Same as miniApps.miniAppLink (not imported: miniApps.js reads widgets from here).
 const miniAppLink = (id) => `salarypro://app?id=${encodeURIComponent(id)}`;
 
@@ -206,17 +208,52 @@ export function widgetEntry(app, data = {}) {
 }
 
 /**
+ * The widget of an app that didn't make one: its icon and name, and a tap
+ * opens it. So every app shows itself in the phone's widget list, like an
+ * app installed by itself. Null when the app has no id.
+ */
+export function basicEntry(app) {
+  if (!app?.id) return null;
+  const name = short(app.name, 30) || "App";
+  const emoji = short(app.emoji, 8);
+  const items = [
+    { type: "value", text: emoji || name.slice(0, 1) },
+    { type: "text", text: name },
+    { type: "text", text: t("נגיעה לפתיחה"), muted: true },
+  ];
+  return {
+    id: String(app.id),
+    name,
+    emoji,
+    color: color(app.color) || "#3E8ED0",
+    link: miniAppLink(app.id),
+    sizes: { small: items, medium: items, large: items },
+    basic: true,
+  };
+}
+
+/**
  * The feed of all widgets: { v: 1, apps: [entry] }. `apps` are the user's
  * apps with their stores in `stores` (by id); `extra` are entries built
- * elsewhere (the salary app's). Apps without a widget are left out.
+ * elsewhere (the salary app's). Built-in ones come first, then the apps
+ * with their own widget, then every other app with a basic one
+ * (basicEntry), so each app is in the phone's widget list.
  */
 export function widgetFeed({ apps = [], stores = {}, extra = [] } = {}) {
   const out = [];
+  const has = (id) => out.some((e) => e.id === id);
   for (const e of extra) if (e && e.id) out.push(e);
+  const plain = [];
   for (const app of apps) {
     const data = isObject(stores?.[app?.id]) ? stores[app.id] : {};
     const entry = widgetEntry(app, data);
-    if (entry && !out.some((e) => e.id === entry.id)) out.push(entry);
+    if (entry) {
+      if (!has(entry.id)) out.push(entry);
+    } else plain.push(app);
+  }
+  for (const app of plain) {
+    const entry = basicEntry(app);
+    if (entry && !has(entry.id)) out.push(entry);
   }
   return { v: 1, apps: out.slice(0, MAX_APPS) };
 }

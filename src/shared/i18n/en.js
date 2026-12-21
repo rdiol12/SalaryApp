@@ -1401,6 +1401,7 @@ export default {
   "רק אפליקציה שמורה יכולה לעשות את זה": "Only a saved app can do this",
   "הפעילות החיה כבויה בטלפון (הגדרות ← בית)": "Live Activities are off on this phone (Settings → Bayit)",
   "ווידג׳ט של {0}": "{0} widget",
+  "נגיעה לפתיחה": "Tap to open",
   "לוחצים לחיצה ארוכה על מסך הבית ← עריכה ← הוספת ווידג׳ט ← {0}. שם מופיע \"{1}\", או \"אפליקציות בית\" ובוחרים בו את {1}.": "Long-press the home screen → Edit → Add Widget → {0}. \"{1}\" is listed there, or pick \"Bayit apps\" and choose {1} in it.",
   "לוחצים לחיצה ארוכה על מסך הבית ← ווידג׳טים ← {0} ← \"אפליקציות בית\", ובוחרים את {1}.": "Long-press the home screen → Widgets → {0} → \"Bayit apps\", and pick {1}.",
   "הוספת ווידג׳ט": "Add widget",

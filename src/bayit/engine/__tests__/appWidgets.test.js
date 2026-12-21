@@ -63,15 +63,21 @@ describe("app widgets", () => {
     expect(widgetEntry({ id: "x", name: "x" }, {})).toBeNull();
   });
 
-  test("the feed lists apps with widgets, built-in ones first", () => {
+  test("the feed lists every app: built-in first, own widgets, then basic ones", () => {
     const feed = widgetFeed({
-      apps: [water, { id: "m2", name: "בלי", layout: {} }],
+      apps: [{ id: "m2", name: "בלי", emoji: "📦", layout: {} }, water],
       stores: { m1: { cups: 2, goal: 8 } },
       extra: [{ id: "salary", name: "שכר", sizes: {} }],
     });
     expect(feed.v).toBe(1);
-    expect(feed.apps.map((a) => a.id)).toEqual(["salary", "m1"]);
+    expect(feed.apps.map((a) => a.id)).toEqual(["salary", "m1", "m2"]);
     expect(feed.apps[1].sizes.medium[1].text).toBe("2 כוסות");
+    // An app without a widget still gets one: its icon and name, tap opens it.
+    const basic = feed.apps[2];
+    expect(basic.link).toBe("salarypro://app?id=m2");
+    expect(basic.basic).toBe(true);
+    expect(basic.sizes.small[0]).toEqual({ type: "value", text: "📦" });
+    expect(basic.sizes.large[1]).toEqual({ type: "text", text: "בלי" });
   });
 
   test("a widget button's action is read from its link", () => {

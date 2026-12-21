@@ -62,7 +62,7 @@ struct AppWidgetFeed: Decodable {
   static let key = SalarySharedGroup.appWidgetsKey
 
   /// The feed בית last wrote. The widget list asks for it once per place
-  /// (sixteen), so it is decoded again only when בית has written a new one.
+  /// (four), so it is decoded again only when בית has written a new one.
   static func load() -> AppWidgetFeed? {
     guard let json = SalarySharedGroup.defaults()?.string(forKey: key) else { return nil }
     cacheLock.lock()

@@ -16,6 +16,7 @@
  *
  * Everything in this file is pure.
  */
+import { cleanSplash } from "./appSplash.js";
 import { validateLayout, LAYOUT_SCHEMA_VERSION } from "./layout.js";
 import { PROVIDED } from "./packages.js";
 import { cleanWidget } from "./appWidgets.js";
@@ -166,6 +167,7 @@ export function buildMiniAppFile(app) {
       behavior: app.behavior || null,
       modules: Array.isArray(app.modules) ? app.modules : [],
       ...(app.widget ? { widget: app.widget } : {}),
+      ...(cleanSplash(app.splash) ? { splash: cleanSplash(app.splash) } : {}),
       // Siri / Shortcuts actions and what it takes from the share menu (appSystem.js).
       ...(cleanActions(app.actions).length ? { actions: cleanActions(app.actions) } : {}),
       ...(cleanReceives(app.receives).length ? { receives: cleanReceives(app.receives) } : {}),
@@ -242,6 +244,7 @@ export function parseMiniAppFile(text, isKnownType, now = Date.now()) {
       patches: cleanPatches(src.patches),
       // Its home screen widget (appWidgets.js), checked like everything else.
       ...(cleanWidget(src.widget) ? { widget: cleanWidget(src.widget) } : {}),
+      ...(cleanSplash(src.splash) ? { splash: cleanSplash(src.splash) } : {}),
       ...(cleanActions(src.actions).length ? { actions: cleanActions(src.actions) } : {}),
       ...(cleanReceives(src.receives).length ? { receives: cleanReceives(src.receives) } : {}),
     },
@@ -487,6 +490,7 @@ export function mergeFromFiles(list, read, isKnownType) {
       id,
       layout,
       widget: cleanWidget(src.widget) || undefined,
+      splash: cleanSplash(src.splash) || undefined,
       actions: cleanActions(src.actions).length ? cleanActions(src.actions) : undefined,
       receives: cleanReceives(src.receives).length ? cleanReceives(src.receives) : undefined,
       savedAt,

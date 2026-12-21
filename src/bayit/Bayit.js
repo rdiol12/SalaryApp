@@ -110,7 +110,9 @@ import { themeOverrideOf, fontFamilyFor } from "./engine/miniAppTheme.js";
 import { readMiniAppFiles, writeMiniAppFiles, keepImage, readOutsideFile } from "./engine/miniAppFiles.js";
 import { loadAllAppDbs, allAppDbs, restoreAppDbs } from "./engine/appDb.js";
 import { copyOpenedFile } from "../shared/widgetBridge.js";
-import useMiniAppLinks from "./hooks/useMiniAppLinks.js";
+import useMiniAppLinks, { peekStartLink } from "./hooks/useMiniAppLinks.js";
+import { appIdOfQuickAction } from "./engine/appSystem.js";
+import { initialQuickAction } from "../apps/salary/utils/quickActions.js";
 import useAppWidgets from "./hooks/useAppWidgets.js";
 import useAppSystem, { noteAppOpened } from "./hooks/useAppSystem.js";
 import { appIndex, appsForShare, pickedShareApp } from "./engine/appSystem.js";
@@ -127,7 +129,18 @@ import BayitSettings from "./BayitSettings.js";
 import IpaApps from "./IpaApps.js";
 import { lastLaunchError, loadIpaApps, installedCode, appStatus, launchApp, absUri } from "./engine/ipaApps.js";
 import * as IpaFS from "expo-file-system/legacy";
-import { SALARY_ICON_BASE64 } from "../apps/salary/salaryIcon.js";
+import { SALARY_ICON_BASE64, SALARY_ICON_URI } from "../apps/salary/salaryIcon.js";
+import AppSplash from "./AppSplash.js";
+import { APP_ICON_BASE64 } from "./engine/appIconBase64.js";
+
+/** An app picked from the long-press menu of בית's icon, at launch. */
+const safeQuickActionApp = () => {
+  try {
+    return appIdOfQuickAction(initialQuickAction()) || null;
+  } catch {
+    return null;
+  }
+};
 
 /** Time in the background after which the app lock asks again. */
 const LOCK_AFTER_MS = 60 * 1000;
@@ -193,15 +206,20 @@ export default function App() {
   const [launchLink, setLaunchLink] = useState(undefined);
   // A user-built app that the launch link is about to open (its files load
   // a moment later): the home screen stays hidden until it is open.
-  const [launchApp, setLaunchApp] = useState(null);
+  const [linkApp, setLinkApp] = useState(null);
   useEffect(() => {
     let done = false;
     const finish = (url) => {
       if (done) return;
       done = true;
-      const id = miniAppIdFromUrl(url);
+      // A home screen icon: its link, or the link a Shortcuts icon left
+      // ("פתיחת אפליקציה בבית"), or an app on the long-press menu.
+      const id =
+        miniAppIdFromUrl(url) ||
+        miniAppIdFromUrl(peekStartLink()) ||
+        safeQuickActionApp();
       if (id === SALARY_APP_ID) setHomeOpen(false);
-      else if (id) setLaunchApp(id);
+      else if (id) setLinkApp(id);
       setLaunchLink(id || null);
     };
     Linking.getInitialURL().then(finish).catch(() => finish(null));
@@ -210,12 +228,12 @@ export default function App() {
     return () => clearTimeout(timer);
   }, []);
   useEffect(() => {
-    if (!launchApp) return;
-    if (openMiniId) return setLaunchApp(null);
+    if (!linkApp) return;
+    if (openMiniId) return setLinkApp(null);
     // The app was not found (or onboarding is still ahead): show home.
-    const timer = setTimeout(() => setLaunchApp(null), 4000);
+    const timer = setTimeout(() => setLinkApp(null), 4000);
     return () => clearTimeout(timer);
-  }, [launchApp, openMiniId]);
+  }, [linkApp, openMiniId]);
   const openSalary = () => {
     setOpenMiniId(null);
     setHomeOpen(false);
@@ -1049,12 +1067,18 @@ export default function App() {
   };
 
   // Show loading spinner while checking AsyncStorage
-  if (onboardingDone === null || !settingsLoaded || launchLink === undefined) {
-    return (
-      <View style={{ flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: T.bg }}>
-        <ActivityIndicator size="large" color={T.accent} />
-      </View>
+  // While starting: the splash of the app being opened from its icon, or
+  // בית's own when it was opened by itself.
+  const splashFor = (id) =>
+    id === SALARY_APP_ID ? (
+      <AppSplash icon={SALARY_ICON_URI} />
+    ) : id ? (
+      <AppSplash app={findMiniApp(fullConfig, id) || { id }} />
+    ) : (
+      <AppSplash icon={`data:image/png;base64,${APP_ICON_BASE64}`} />
     );
+  if (onboardingDone === null || !settingsLoaded || launchLink === undefined) {
+    return <View style={{ flex: 1, backgroundColor: T.bg }}>{launchLink === undefined ? null : splashFor(launchLink)}</View>;
   }
 
   // Show onboarding on first launch: the sandbox version unless safe mode
@@ -1339,11 +1363,11 @@ export default function App() {
                 }
               }}
             />
-            {homeOpen && launchApp && !openMini ? (
-              // Opening an app from its own icon: a plain screen, not בית's home.
-              <View style={[StyleSheet.absoluteFill, { backgroundColor: T.bg, zIndex: 1400, elevation: 14 }]} />
+            {homeOpen && linkApp && !openMini ? (
+              // Opening an app from its own icon: its splash, not בית's home.
+              <View style={[StyleSheet.absoluteFill, { zIndex: 1400, elevation: 14 }]}>{splashFor(linkApp)}</View>
             ) : null}
-            {homeOpen && !launchApp ? (
+            {homeOpen && !linkApp ? (
               <Launcher
                 apps={miniApps}
                 startApp={fullConfig.startApp || null}

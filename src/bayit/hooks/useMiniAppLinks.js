@@ -10,6 +10,20 @@ import { takePendingLink, addPendingLinkListener, takeSharedItems, addSharedList
 /** A file handed to the app ("Open with SalaryPro"): file:// or content:// */
 export const isOpenedFileUrl = (url) => typeof url === "string" && /^(file|content):\/\//i.test(url);
 
+// The link Siri / Shortcuts left for בית, read once at start so בית can
+// decide what to show first (peekStartLink) and still open it here.
+let startLink = null;
+/** The link left by Siri / Shortcuts, without using it up. */
+export function peekStartLink() {
+  if (!startLink) startLink = takePendingLink() || null;
+  return startLink;
+}
+const takeLink = () => {
+  const link = startLink || takePendingLink();
+  startLink = null;
+  return link;
+};
+
 /**
  * A mini app's home screen icon opens salarypro://app?id=<id>: open that
  * mini app, once settings are loaded (on launch and while running).
@@ -45,7 +59,7 @@ export default function useMiniAppLinks({ ready, onOpen, onFile, onShare }) {
     };
     // Siri / Shortcuts leave the link for בית to open.
     const siri = () => {
-      const link = takePendingLink();
+      const link = takeLink();
       if (link) take(link);
     };
     Linking.getInitialURL().then(take).catch(() => {});

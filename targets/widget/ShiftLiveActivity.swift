@@ -3,30 +3,77 @@
 // starts and ends it (modules/salary-widget, src/hooks/useWidgetSync.js);
 // the system counts the timer, so it stays right while the app is closed.
 //
-// Styled like the app: the blue header gradient (theme.js gradients.accent),
-// the white app badge with the pay icon, rounded numbers and soft pills.
+// Styled like the app's cards (src/shared/theme.js): the card colour of the
+// light or dark palette (following the phone), a green running timer like
+// the clock bar in the app and the home screen widget, and soft tinted pills.
 import ActivityKit
 import AppIntents
 import SwiftUI
+import UIKit
 import WidgetKit
 
-/// The app's blue, as used by the header and buttons (src/shared/theme.js).
-enum ShiftStyle {
-  static let blue = Color(red: 0x3E / 255, green: 0x8E / 255, blue: 0xD0 / 255)
-  static let blueDeep = Color(red: 0x25 / 255, green: 0x75 / 255, blue: 0xB0 / 255)
-  static let blueNight = Color(red: 0x1B / 255, green: 0x5A / 255, blue: 0x8C / 255)
-  /// accentLight, readable on the black Dynamic Island.
-  static let blueLight = Color(red: 0x8C / 255, green: 0xC6 / 255, blue: 0xF2 / 255)
-  static let live = Color(red: 0x5F / 255, green: 0xE0 / 255, blue: 0x84 / 255)
-  static let payIcon = "wallet.pass.fill"
-  /// The app's red (theme.js red), for the stop button.
-  static let red = Color(red: 0xD9 / 255, green: 0x53 / 255, blue: 0x4F / 255)
+/// The colours of one look. `auto` follows the phone's light or dark mode
+/// (the lock screen card); `dark` is always the dark palette (the Dynamic
+/// Island, which is always black).
+struct ShiftTone {
+  let card: Color
+  let border: Color
+  let text: Color
+  let secondary: Color
+  let accent: Color
+  let accentLight: Color
+  let green: Color
+  let greenLight: Color
+  let red: Color
+  let redLight: Color
+  /// Faint fill behind chips and the empty part of the bar (theme.js tintStrong).
+  let tint: Color
 
-  static let background = LinearGradient(
-    colors: [blue, blueDeep, blueNight],
-    startPoint: .topTrailing,
-    endPoint: .bottomLeading
+  private static func rgb(_ hex: UInt32, _ alpha: CGFloat = 1) -> UIColor {
+    UIColor(
+      red: CGFloat((hex >> 16) & 0xFF) / 255,
+      green: CGFloat((hex >> 8) & 0xFF) / 255,
+      blue: CGFloat(hex & 0xFF) / 255,
+      alpha: alpha
+    )
+  }
+
+  private static func pair(_ light: UIColor, _ dark: UIColor) -> Color {
+    Color(UIColor { $0.userInterfaceStyle == .dark ? dark : light })
+  }
+
+  /// theme.js lightPalette / darkPalette.
+  static let auto = ShiftTone(
+    card: pair(rgb(0xFFFFFF), rgb(0x1A2129)),
+    border: pair(rgb(0xE1E7EF), rgb(0x2E3843)),
+    text: pair(rgb(0x2B2F33), rgb(0xE6EAEE)),
+    secondary: pair(rgb(0x6B7280), rgb(0xA3ADB9)),
+    accent: pair(rgb(0x3E8ED0), rgb(0x5AA6E6)),
+    accentLight: pair(rgb(0xD9ECFB), rgb(0x1B3348)),
+    green: pair(rgb(0x2FA84F), rgb(0x3FC266)),
+    greenLight: pair(rgb(0xE1F5E7), rgb(0x173524)),
+    red: pair(rgb(0xD9534F), rgb(0xEF6B67)),
+    redLight: pair(rgb(0xFBE4E3), rgb(0x3D1F1F)),
+    tint: pair(rgb(0x000000, 0.06), rgb(0xFFFFFF, 0.08))
   )
+
+  static let dark = ShiftTone(
+    card: Color(rgb(0x1A2129)),
+    border: Color(rgb(0x2E3843)),
+    text: Color(rgb(0xE6EAEE)),
+    secondary: Color(rgb(0xA3ADB9)),
+    accent: Color(rgb(0x5AA6E6)),
+    accentLight: Color(rgb(0x1B3348)),
+    green: Color(rgb(0x3FC266)),
+    greenLight: Color(rgb(0x173524)),
+    red: Color(rgb(0xEF6B67)),
+    redLight: Color(rgb(0x3D1F1F)),
+    tint: Color(rgb(0xFFFFFF, 0.12))
+  )
+}
+
+enum ShiftStyle {
+  static let payIcon = "wallet.pass.fill"
 }
 
 struct ShiftLiveActivity: Widget {
@@ -40,12 +87,12 @@ struct ShiftLiveActivity: Widget {
           .font(.system(size: 17, weight: .bold))
           .foregroundColor(.white)
           .padding(20)
-          .activityBackgroundTint(ShiftStyle.blueDeep)
+          .activityBackgroundTint(ShiftTone.dark.card)
       } else {
         ShiftLockScreenView(context: context)
           .environment(\.layoutDirection, .rightToLeft)
-          .activityBackgroundTint(ShiftStyle.blueDeep)
-          .activitySystemActionForegroundColor(.white)
+          .activityBackgroundTint(ShiftTone.auto.card)
+          .activitySystemActionForegroundColor(ShiftTone.auto.text)
           .widgetURL(WidgetLink.openApp)
       }
     } dynamicIsland: { context in
@@ -71,13 +118,13 @@ enum ShiftIsland {
     return DynamicIsland {
         DynamicIslandExpandedRegion(.leading) {
           HStack(spacing: 8) {
-            AppBadge(size: 30)
-            VStack(alignment: .leading, spacing: 1) {
+            AppBadge(size: 30, tone: .dark)
+            VStack(alignment: .leading, spacing: 2) {
               Text(ShiftText.job(context.attributes))
                 .font(.system(size: 14, weight: .bold, design: .rounded))
-                .foregroundColor(.white)
+                .foregroundColor(ShiftTone.dark.text)
                 .lineLimit(1)
-              LiveLabel(color: ShiftStyle.live)
+              LiveLabel(tone: .dark)
             }
           }
           .padding(.leading, 4)
@@ -85,28 +132,28 @@ enum ShiftIsland {
         DynamicIslandExpandedRegion(.trailing) {
           ShiftTimer(state: context.state)
             .font(.system(size: 26, weight: .bold, design: .rounded).monospacedDigit())
-            .foregroundColor(ShiftStyle.blueLight)
+            .foregroundColor(ShiftTone.dark.green)
             .frame(maxWidth: 130, alignment: .trailing)
             .padding(.trailing, 4)
         }
         DynamicIslandExpandedRegion(.bottom) {
-          ShiftDetails(state: context.state, bar: ShiftStyle.blueLight)
+          ShiftDetails(state: context.state, tone: .dark)
             .environment(\.layoutDirection, .rightToLeft)
             .padding(.top, 4)
         }
       } compactLeading: {
         Image(systemName: ShiftStyle.payIcon)
-          .foregroundColor(ShiftStyle.blueLight)
+          .foregroundColor(ShiftTone.dark.accent)
       } compactTrailing: {
         ShiftTimer(state: context.state)
           .font(.system(size: 14, weight: .semibold, design: .rounded).monospacedDigit())
-          .foregroundColor(ShiftStyle.blueLight)
+          .foregroundColor(ShiftTone.dark.green)
           .frame(maxWidth: 64)
       } minimal: {
         Image(systemName: ShiftStyle.payIcon)
-          .foregroundColor(ShiftStyle.blueLight)
+          .foregroundColor(ShiftTone.dark.accent)
       }
-      .keylineTint(ShiftStyle.blue)
+      .keylineTint(ShiftTone.dark.green)
       .widgetURL(WidgetLink.openApp)
 
   }
@@ -119,37 +166,39 @@ enum ShiftText {
   }
 }
 
-/// The app's icon: the pay symbol on a white rounded square.
+/// The pay symbol on a soft blue rounded square, like the icon chips in the app.
 struct AppBadge: View {
   let size: CGFloat
+  var tone: ShiftTone = .auto
 
   var body: some View {
     RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
-      .fill(Color.white)
+      .fill(tone.accentLight)
       .frame(width: size, height: size)
       .overlay(
         Image(systemName: ShiftStyle.payIcon)
           .font(.system(size: size * 0.5, weight: .semibold))
-          .foregroundColor(ShiftStyle.blue)
+          .foregroundColor(tone.accent)
       )
-      .shadow(color: Color.black.opacity(0.15), radius: 3, x: 0, y: 1)
   }
 }
 
-/// A green dot and "במשמרת".
+/// A green pill: a dot and "במשמרת".
 struct LiveLabel: View {
-  let color: Color
+  var tone: ShiftTone = .auto
 
   var body: some View {
     HStack(spacing: 5) {
       Circle()
-        .fill(color)
+        .fill(tone.green)
         .frame(width: 7, height: 7)
-        .overlay(Circle().stroke(color.opacity(0.35), lineWidth: 3))
       Text("במשמרת")
-        .font(.system(size: 12, weight: .semibold, design: .rounded))
-        .foregroundColor(.white.opacity(0.85))
+        .font(.system(size: 12, weight: .bold, design: .rounded))
+        .foregroundColor(tone.green)
     }
+    .padding(.horizontal, 8)
+    .padding(.vertical, 2)
+    .background(Capsule().fill(tone.greenLight))
   }
 }
 
@@ -168,22 +217,25 @@ struct ShiftTimer: View {
 struct InfoChip: View {
   let icon: String
   let text: String
+  var tone: ShiftTone = .auto
 
   var body: some View {
     HStack(spacing: 4) {
       Image(systemName: icon).font(.system(size: 10, weight: .bold))
       Text(text).font(.system(size: 12, weight: .semibold, design: .rounded))
     }
-    .foregroundColor(.white)
+    .foregroundColor(tone.secondary)
     .padding(.horizontal, 9)
     .padding(.vertical, 4)
-    .background(Capsule().fill(Color.white.opacity(0.18)))
+    .background(Capsule().fill(tone.tint))
   }
 }
 
 /// "סיים" on iOS 17 and later: ends the shift (ShiftStopIntent.swift) and
 /// saves it, without opening the app. Nothing on older iOS.
 struct StopShiftButton: View {
+  var tone: ShiftTone = .auto
+
   var body: some View {
     if #available(iOSApplicationExtension 17.0, *) {
       Button(intent: StopShiftIntent()) {
@@ -191,10 +243,10 @@ struct StopShiftButton: View {
           Image(systemName: "stop.fill").font(.system(size: 10, weight: .bold))
           Text("סיים").font(.system(size: 13, weight: .bold, design: .rounded))
         }
-        .foregroundColor(ShiftStyle.red)
+        .foregroundColor(tone.red)
         .padding(.horizontal, 12)
         .padding(.vertical, 5)
-        .background(Capsule().fill(Color.white))
+        .background(Capsule().fill(tone.redLight))
       }
       .buttonStyle(.plain)
     }
@@ -204,7 +256,7 @@ struct StopShiftButton: View {
 /// Clock-in time, and a bar toward today's target when there is one.
 struct ShiftDetails: View {
   let state: ShiftActivityAttributes.ContentState
-  var bar: Color = .white
+  var tone: ShiftTone = .auto
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
@@ -214,14 +266,14 @@ struct ShiftDetails: View {
         } currentValueLabel: {
           EmptyView()
         }
-        .tint(bar)
+        .tint(tone.green)
         .environment(\.layoutDirection, .leftToRight)
       }
       HStack(spacing: 6) {
-        InfoChip(icon: "clock.fill", text: "התחלה \(Fmt.clock(state.clockStart))")
-        if let note = note { InfoChip(icon: note.icon, text: note.text) }
+        InfoChip(icon: "clock.fill", text: "התחלה \(Fmt.clock(state.clockStart))", tone: tone)
+        if let note = note { InfoChip(icon: note.icon, text: note.text, tone: tone) }
         Spacer(minLength: 4)
-        StopShiftButton()
+        StopShiftButton(tone: tone)
       }
     }
   }
@@ -245,29 +297,19 @@ struct ShiftLockScreenView: View {
         VStack(alignment: .leading, spacing: 2) {
           Text(ShiftText.job(context.attributes))
             .font(.system(size: 17, weight: .bold, design: .rounded))
-            .foregroundColor(.white)
+            .foregroundColor(ShiftTone.auto.text)
             .lineLimit(1)
-          LiveLabel(color: ShiftStyle.live)
+          LiveLabel()
         }
         Spacer(minLength: 8)
         ShiftTimer(state: context.state)
           .font(.system(size: 34, weight: .bold, design: .rounded).monospacedDigit())
-          .foregroundColor(.white)
+          .foregroundColor(ShiftTone.auto.green)
           .frame(maxWidth: 160, alignment: .trailing)
       }
       ShiftDetails(state: context.state)
     }
     .padding(16)
-    .background(
-      ZStack {
-        ShiftStyle.background
-        // A soft glow in the corner, like the app's glass cards.
-        Circle()
-          .fill(Color.white.opacity(0.10))
-          .frame(width: 180, height: 180)
-          .offset(x: 120, y: -70)
-          .blur(radius: 2)
-      }
-    )
+    .background(ShiftTone.auto.card)
   }
 }

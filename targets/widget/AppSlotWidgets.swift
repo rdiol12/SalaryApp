@@ -1,9 +1,10 @@
 // Each app's own entry in the phone's widget list ("מים", "הרגלים", …),
 // next to the one "אפליקציות בית" widget that can show any app.
 //
-// A widget extension can't add widget kinds while it runs, so it has eight
-// places (BayitApp1 … BayitApp8). בית gives every app that has a widget one
-// place and keeps it (src/bayit/engine/appSystem.js assignSlots), and writes
+// A widget extension can't add widget kinds while it runs, so it has sixteen
+// places (BayitApp1 … BayitApp16). בית gives every app one place and keeps
+// it (an app that didn't make a widget shows its icon and name, and a tap
+// opens it; appWidgets.js basicEntry) (src/bayit/engine/appSystem.js assignSlots), and writes
 // which app is where to the App Group ("appIndex" → slots). Each place takes
 // its name from that app. Places without an app are left out of the list.
 //
@@ -14,6 +15,9 @@ import SwiftUI
 import WidgetKit
 
 enum AppSlots {
+  /// Keep in step with WIDGET_SLOTS in src/bayit/engine/appSystem.js.
+  static let count = 16
+
   private struct Index: Decodable {
     var slots: [String: Int]? = nil
   }
@@ -44,7 +48,7 @@ enum AppSlots {
   }
 
   static func configuration(_ slot: Int) -> some WidgetConfiguration {
-    // iOS builds the widget list from this for all eight places, so read
+    // iOS builds the widget list from this for all sixteen places, so read
     // the App Group once here instead of three times.
     let used = slots()
     let app = used.first { $0.value == slot }.flatMap { place in
@@ -52,7 +56,7 @@ enum AppSlots {
     }
     let name = app.map { [$0.emoji, $0.name].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ") } ?? "בית"
     // The first place with no app stays in the list as "the next app".
-    let firstFree = (1...8).first { !Set(used.values).contains($0) }
+    let firstFree = (1...AppSlots.count).first { !Set(used.values).contains($0) }
     let spare = app == nil && firstFree == slot
     return StaticConfiguration(kind: "BayitApp\(slot)", provider: AppSlotProvider(slot: slot)) { entry in
       AppSlotView(entry: entry)
@@ -124,8 +128,16 @@ struct BayitApp5: Widget { var body: some WidgetConfiguration { AppSlots.configu
 struct BayitApp6: Widget { var body: some WidgetConfiguration { AppSlots.configuration(6) } }
 struct BayitApp7: Widget { var body: some WidgetConfiguration { AppSlots.configuration(7) } }
 struct BayitApp8: Widget { var body: some WidgetConfiguration { AppSlots.configuration(8) } }
+struct BayitApp9: Widget { var body: some WidgetConfiguration { AppSlots.configuration(9) } }
+struct BayitApp10: Widget { var body: some WidgetConfiguration { AppSlots.configuration(10) } }
+struct BayitApp11: Widget { var body: some WidgetConfiguration { AppSlots.configuration(11) } }
+struct BayitApp12: Widget { var body: some WidgetConfiguration { AppSlots.configuration(12) } }
+struct BayitApp13: Widget { var body: some WidgetConfiguration { AppSlots.configuration(13) } }
+struct BayitApp14: Widget { var body: some WidgetConfiguration { AppSlots.configuration(14) } }
+struct BayitApp15: Widget { var body: some WidgetConfiguration { AppSlots.configuration(15) } }
+struct BayitApp16: Widget { var body: some WidgetConfiguration { AppSlots.configuration(16) } }
 
-/// The eight places, as one group for the extension's widget list.
+/// The places, in two groups of eight (a widget group takes at most ten).
 struct AppSlotWidgets: WidgetBundle {
   var body: some Widget {
     BayitApp1()
@@ -136,5 +148,18 @@ struct AppSlotWidgets: WidgetBundle {
     BayitApp6()
     BayitApp7()
     BayitApp8()
+  }
+}
+
+struct AppSlotWidgetsMore: WidgetBundle {
+  var body: some Widget {
+    BayitApp9()
+    BayitApp10()
+    BayitApp11()
+    BayitApp12()
+    BayitApp13()
+    BayitApp14()
+    BayitApp15()
+    BayitApp16()
   }
 }

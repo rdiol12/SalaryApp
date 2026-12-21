@@ -91,7 +91,8 @@ export default function Launcher({
 
   // Long-press: the tile's menu. Add it to the phone's home screen, or
   // open it (or stop opening it) when Bayit starts.
-  // An app's own home screen widget: on Android the launcher adds it already
+  // An app's own home screen widget (every app has one: an app that
+  // didn't make its own gets its icon and name). On Android the launcher adds it already
   // showing this app; on iPhone it is in the phone's widget list.
   const addWidget = (id, name) => {
     if (canPinAppWidget() && pinAppWidget(id)) return;
@@ -167,7 +168,7 @@ export default function Launcher({
             isStart={startApp === app.id}
             count={app.badge || 0}
             onPress={() => onOpenApp(app.id)}
-            onLongPress={() => showMenu(app.id, app.name || t("אפליקציה"), !!app.widget)}
+            onLongPress={() => showMenu(app.id, app.name || t("אפליקציה"), true)}
           >
             <View style={[styles.icon, { backgroundColor: app.color || T.accent }]}>
               <Text style={styles.emoji}>{app.emoji || "📱"}</Text>

@@ -740,6 +740,7 @@ struct SalaryWidgets: WidgetBundle {
     }
     // Each app's own entry in the widget list (AppSlotWidgets.swift).
     AppSlotWidgets().body
+    AppSlotWidgetsMore().body
   }
 }
 

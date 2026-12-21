@@ -41,21 +41,6 @@ enum WidgetLog {
     if lines.count > keep { lines.removeFirst(lines.count - keep) }
     defaults.set(lines, forKey: key)
   }
-
-  /// Time spent describing the widget places for iOS's widget list, added
-  /// up over all of them; noted once the last place is described.
-  private static var listTime: TimeInterval = 0
-
-  static func addListTime(_ slot: Int, since started: Date) {
-    lock.lock()
-    listTime += Date().timeIntervalSince(started)
-    let total = listTime
-    if slot == AppSlots.count { listTime = 0 }
-    lock.unlock()
-    if slot == AppSlots.count {
-      note("list", "\(AppSlots.count) places", since: Date().addingTimeInterval(-total))
-    }
-  }
 }
 
 extension WidgetState {

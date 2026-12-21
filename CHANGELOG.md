@@ -7,6 +7,7 @@ so a change reaches the phone in the first build made after it merged.
 ## December 21, 2026
 
 ### Widgets
+- iPhone: no בית widget ran at all since build 1.12 (missing from the list, then gray or black), and the shift timer was gone from the lock screen and the Dynamic Island. The app places with no app were hidden in a way that makes iOS drop every widget. They are now simply left out. Needs the new build ([#150](https://github.com/rdiol12/SalaryApp/pull/150))
 - iPhone: the widgets showed only gray bars. Each one looked up the shared data dozens of times while starting, slowly enough that iOS gave up. Now it looks once. Needs the new build
 - Settings → "בדיקת הטלפון" now shows what the widgets have to show (salary data, apps) and their last runs: which widget, how it ended (ok / no data / no App Group) and how long it took. Running it also asks all widgets to refresh; run it again a few seconds later to see the result. Needs the new build
 - "בדיקת הטלפון" also watches the widgets live for 8 seconds and lists each step they report (started, reading the shared data, done), so a widget part that doesn't start or gets stuck shows where. Needs the new build

@@ -6,7 +6,8 @@
 // it (an app that didn't make a widget shows its icon and name, and a tap
 // opens it; appWidgets.js basicEntry) (src/bayit/engine/appSystem.js assignSlots), and writes
 // which app is where to the App Group ("appIndex" → slots). Each place takes
-// its name from that app. Places without an app are left out of the list.
+// its name from that app. Places without an app are left out of the list
+// (and of the widget group: see AppSlots.shownCount).
 //
 // iOS reads the list of widgets when בית is installed or updated, so an app
 // that got its widget after that shows up in the list after the next install;
@@ -47,23 +48,23 @@ enum AppSlots {
     return AppsEntry(date: Date(), state: .ready(app, rtl: AppWidgetFeed.load()?.rtl ?? true))
   }
 
+  /// How many places are in the phone's widget list: every place up to the
+  /// last one with an app, plus one more (kept as "the next app").
+  ///
+  /// The places after that are left out of the bundle altogether (see
+  /// SalaryWidgetsMain). A place must never be a widget with no sizes
+  /// (`supportedFamilies([])`): one such widget makes iOS drop every widget
+  /// and Live Activity of the extension, which is what builds 1.12 to 1.18 did.
+  static func shownCount() -> Int {
+    let last = slots().values.filter { (1...count).contains($0) }.max() ?? 0
+    return min(count, last + 1)
+  }
+
   static func configuration(_ slot: Int) -> some WidgetConfiguration {
-    if slot == 1 { WidgetLog.step("list.start") }
-    let started = Date()
-    defer {
-      WidgetLog.addListTime(slot, since: started)
-      if slot == AppSlots.count { WidgetLog.step("list.done") }
-    }
-    // iOS builds the widget list from this for all sixteen places, so read
-    // the App Group once here instead of three times.
-    let used = slots()
-    let app = used.first { $0.value == slot }.flatMap { place in
-      AppWidgetFeed.load()?.apps.first { $0.id == place.key }
-    }
+    let app = app(slot)
     let name = app.map { [$0.emoji, $0.name].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ") } ?? "בית"
-    // The first place with no app stays in the list as "the next app".
-    let firstFree = (1...AppSlots.count).first { !Set(used.values).contains($0) }
-    let spare = app == nil && firstFree == slot
+    // A place with no app (or whose app has no widget yet) is "the next app".
+    let spare = app == nil
     return StaticConfiguration(kind: "BayitApp\(slot)", provider: AppSlotProvider(slot: slot)) { entry in
       AppSlotView(entry: entry)
     }
@@ -71,7 +72,7 @@ enum AppSlots {
     .description(spare
       ? "יציג את האפליקציה הבאה בבית שתקבל ווידג׳ט."
       : "הווידג׳ט של \(app?.name ?? "האפליקציה") מתוך בית.")
-    .supportedFamilies(app == nil && !spare ? [] : WidgetFamily.supported)
+    .supportedFamilies(WidgetFamily.supported)
   }
 }
 
@@ -152,29 +153,97 @@ struct BayitApp14: Widget { var body: some WidgetConfiguration { AppSlots.config
 struct BayitApp15: Widget { var body: some WidgetConfiguration { AppSlots.configuration(15) } }
 struct BayitApp16: Widget { var body: some WidgetConfiguration { AppSlots.configuration(16) } }
 
-/// The places, in two groups of eight (a widget group takes at most ten).
-struct AppSlotWidgets: WidgetBundle {
+/// The first N places, one group type per N. A widget group can't hold an
+/// `if`, so the extension picks the group of the right length when it starts
+/// (SalaryWidgetsMain).
+struct AppSlotsUpTo1: WidgetBundle { var body: some Widget { BayitApp1() } }
+struct AppSlotsUpTo2: WidgetBundle {
   var body: some Widget {
-    BayitApp1()
+    AppSlotsUpTo1().body
     BayitApp2()
+  }
+}
+struct AppSlotsUpTo3: WidgetBundle {
+  var body: some Widget {
+    AppSlotsUpTo2().body
     BayitApp3()
+  }
+}
+struct AppSlotsUpTo4: WidgetBundle {
+  var body: some Widget {
+    AppSlotsUpTo3().body
     BayitApp4()
+  }
+}
+struct AppSlotsUpTo5: WidgetBundle {
+  var body: some Widget {
+    AppSlotsUpTo4().body
     BayitApp5()
+  }
+}
+struct AppSlotsUpTo6: WidgetBundle {
+  var body: some Widget {
+    AppSlotsUpTo5().body
     BayitApp6()
+  }
+}
+struct AppSlotsUpTo7: WidgetBundle {
+  var body: some Widget {
+    AppSlotsUpTo6().body
     BayitApp7()
+  }
+}
+struct AppSlotsUpTo8: WidgetBundle {
+  var body: some Widget {
+    AppSlotsUpTo7().body
     BayitApp8()
   }
 }
-
-struct AppSlotWidgetsMore: WidgetBundle {
+struct AppSlotsUpTo9: WidgetBundle {
   var body: some Widget {
+    AppSlotsUpTo8().body
     BayitApp9()
+  }
+}
+struct AppSlotsUpTo10: WidgetBundle {
+  var body: some Widget {
+    AppSlotsUpTo9().body
     BayitApp10()
+  }
+}
+struct AppSlotsUpTo11: WidgetBundle {
+  var body: some Widget {
+    AppSlotsUpTo10().body
     BayitApp11()
+  }
+}
+struct AppSlotsUpTo12: WidgetBundle {
+  var body: some Widget {
+    AppSlotsUpTo11().body
     BayitApp12()
+  }
+}
+struct AppSlotsUpTo13: WidgetBundle {
+  var body: some Widget {
+    AppSlotsUpTo12().body
     BayitApp13()
+  }
+}
+struct AppSlotsUpTo14: WidgetBundle {
+  var body: some Widget {
+    AppSlotsUpTo13().body
     BayitApp14()
+  }
+}
+struct AppSlotsUpTo15: WidgetBundle {
+  var body: some Widget {
+    AppSlotsUpTo14().body
     BayitApp15()
+  }
+}
+struct AppSlotsUpTo16: WidgetBundle {
+  var body: some Widget {
+    AppSlotsUpTo15().body
     BayitApp16()
   }
 }

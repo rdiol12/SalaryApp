@@ -48,6 +48,8 @@ enum AppSlots {
   }
 
   static func configuration(_ slot: Int) -> some WidgetConfiguration {
+    let started = Date()
+    defer { WidgetLog.addListTime(slot, since: started) }
     // iOS builds the widget list from this for all sixteen places, so read
     // the App Group once here instead of three times.
     let used = slots()
@@ -77,14 +79,19 @@ struct AppSlotProvider: TimelineProvider {
   }
 
   func getSnapshot(in context: Context, completion: @escaping (AppsEntry) -> Void) {
+    let started = Date()
     let entry = AppSlots.entry(slot)
+    WidgetLog.note("place \(slot) snapshot", entry.state.logName, since: started)
     if context.isPreview, case .noApps = entry.state { return completion(placeholder(in: context)) }
     completion(entry)
   }
 
   func getTimeline(in context: Context, completion: @escaping (Timeline<AppsEntry>) -> Void) {
     // בית reloads these whenever an app or its data changes.
-    completion(Timeline(entries: [AppSlots.entry(slot)], policy: .after(Date().addingTimeInterval(3600))))
+    let started = Date()
+    let entry = AppSlots.entry(slot)
+    WidgetLog.note("place \(slot)", entry.state.logName, since: started)
+    completion(Timeline(entries: [entry], policy: .after(Date().addingTimeInterval(3600))))
   }
 }
 

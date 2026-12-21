@@ -162,6 +162,7 @@ enum BayitSystem {
       try? FileManager.default.contentsOfDirectory(atPath: $0.path)
     } ?? []
     add("Widget extension", plugins.contains { $0.hasPrefix("SalaryWidget") }, plugins.joined(separator: ", "))
+    widgetRows().forEach { rows.append($0) }
     add("Share extension", plugins.contains { $0.hasPrefix("BayitShare") })
     add("Siri / Shortcuts", NSClassFromString("BayitIntentsHook") != nil)
     add("Spotlight", CSSearchableIndex.isIndexingAvailable())
@@ -175,7 +176,41 @@ enum BayitSystem {
     // The objc bridge (SARuntime.m): a class by name, as an app's code finds it.
     add("Native bridge (objc)", NSClassFromString("SARuntime") != nil)
     let data = (try? JSONSerialization.data(withJSONObject: rows)) ?? Data("[]".utf8)
+    // Ask every widget for fresh content, so running the check again a few
+    // seconds later shows what they did just now.
+    WidgetCenter.shared.reloadAllTimelines()
     return String(data: data, encoding: .utf8) ?? "[]"
+  }
+
+  /// What the widgets have to show, and what they last did (targets/widget/WidgetLog.swift).
+  private static func widgetRows() -> [[String: Any]] {
+    var rows: [[String: Any]] = []
+    guard let defaults = SalarySharedGroup.defaults() else { return rows }
+    let snapshot = defaults.string(forKey: SalarySharedGroup.snapshotKey)
+    let feed = defaults.string(forKey: SalarySharedGroup.appWidgetsKey)
+    let feedApps = feed
+      .flatMap { $0.data(using: .utf8) }
+      .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+      .flatMap { $0["apps"] as? [Any] }?.count ?? 0
+    rows.append([
+      "name": "Widget data", "ok": snapshot != nil, "always": true,
+      "note": "salary: \(snapshot.map { "\($0.utf8.count) bytes" } ?? "none") · apps: \(feedApps) (\(feed?.utf8.count ?? 0) bytes)",
+    ])
+    let log = (defaults.array(forKey: "widgetLog") as? [[String: Any]]) ?? []
+    guard !log.isEmpty else {
+      rows.append(["name": "Widget ran", "ok": false, "always": true,
+                   "note": "never: iOS hasn't asked the widgets for content. Run the check again in 10 seconds"])
+      return rows
+    }
+    let f = DateFormatter()
+    f.dateFormat = "HH:mm:ss"
+    let lines = log.suffix(8).reversed().map { line -> String in
+      let at = (line["at"] as? Double).map { f.string(from: Date(timeIntervalSince1970: $0)) } ?? "?"
+      return "\(at) \(line["widget"] as? String ?? "?"): \(line["result"] as? String ?? "?"), \(line["ms"] as? Int ?? 0) ms"
+    }
+    let slow = log.contains { ($0["ms"] as? Int ?? 0) > 1000 }
+    rows.append(["name": "Widget ran", "ok": !slow, "always": true, "note": "\n" + lines.joined(separator: "\n")])
+    return rows
   }
 }
 

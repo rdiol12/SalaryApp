@@ -115,16 +115,20 @@ struct SalaryProvider: TimelineProvider {
   }
 
   func getSnapshot(in context: Context, completion: @escaping (SalaryEntry) -> Void) {
-    if context.isPreview, WidgetSnapshot.load() == nil {
+    let started = Date()
+    let state = currentState()
+    WidgetLog.note("שעות ושכר snapshot", state.logName, since: started)
+    if context.isPreview, !state.isReady {
       completion(placeholder(in: context))
     } else {
-      completion(SalaryEntry(date: Date(), state: currentState()))
+      completion(SalaryEntry(date: Date(), state: state))
     }
   }
 
   func getTimeline(in context: Context, completion: @escaping (Timeline<SalaryEntry>) -> Void) {
     let now = Date()
     let state = currentState()
+    WidgetLog.note("שעות ושכר", state.logName, since: now)
     var dates = [now]
     // Redraw when the target or the alert hour is reached on a running shift.
     if case .ready(let s) = state, s.clockStart != nil {

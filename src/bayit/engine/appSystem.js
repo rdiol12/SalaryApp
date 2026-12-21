@@ -25,7 +25,7 @@ import { t } from "../../shared/i18n";
 export const SHARE_KINDS = ["text", "url", "image", "file"];
 export const MAX_ACTIONS = 10;
 export const MAX_QUICK_APPS = 4;
-export const WIDGET_SLOTS = 4;
+export const WIDGET_SLOTS = 16;
 const HEX = /^#[0-9a-f]{6}$/i;
 
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);

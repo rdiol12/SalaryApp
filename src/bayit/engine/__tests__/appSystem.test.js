@@ -138,13 +138,13 @@ describe("app index, quick actions, share", () => {
 });
 
 describe("widget slots", () => {
-  test("an app keeps its place; new apps take free ones; at most 4", () => {
+  test("an app keeps its place; new apps take free ones; at most 16", () => {
     const first = assignSlots({}, ["a", "b", "c"]);
     expect(first).toEqual({ a: 1, b: 2, c: 3 });
     const next = assignSlots(first, ["c", "d"]);
     expect(next).toEqual({ c: 3, d: 1 });
     const many = assignSlots({}, Array.from({ length: 20 }, (_, i) => `x${i}`));
-    expect(Object.keys(many)).toHaveLength(4);
+    expect(Object.keys(many)).toHaveLength(16);
   });
 });
 

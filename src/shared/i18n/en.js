@@ -1540,4 +1540,7 @@ export default {
   "הקישור הועתק.": "Link copied.",
   "שמירת תמונת האייקון": "Save the icon picture",
   "תמונת האייקון": "Icon picture",
+  "בחלון השיתוף מקישים \"שמירת תמונה\": תמונת האייקון נשמרת בתמונות. אחר כך נפתח קיצור חדש באפליקציית קיצורים, והקישור כבר מועתק.": "In the share sheet tap \"Save Image\": the icon picture is saved to Photos. Then a new shortcut opens in Shortcuts, with the link already copied.",
+  "מקישים \"הוספת פעולה\", מחפשים \"בית\" ובוחרים \"פתיחת אפליקציה בבית\" ואת האפליקציה. (או: \"פתיחת URL\" ומדביקים את הקישור.)": "Tap \"Add Action\", search for \"Bayit\" and choose \"Open app in Bayit\" and the app. (Or: \"Open URLs\" and paste the link.)",
+  "מקישים על השם למעלה ← \"הוספה למסך הבית\". נותנים שם, מקישים על הסמל ← \"בחירת תמונה\" ובוחרים את התמונה ששמרתם.": "Tap the name at the top → \"Add to Home Screen\". Give it a name, tap the icon → \"Choose Photo\" and pick the picture you saved.",
 };

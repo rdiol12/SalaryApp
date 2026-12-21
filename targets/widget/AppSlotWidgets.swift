@@ -1,3 +1,7 @@
+// NOT IN USE since PR 158: these per-app entries are not in the widget list
+// (see SalaryWidgets in SalaryWidget.swift for why). Kept for when they can
+// come back safely.
+//
 // Each app's own entry in the phone's widget list ("מים", "הרגלים", …),
 // next to the one "אפליקציות בית" widget that can show any app.
 //

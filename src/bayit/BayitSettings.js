@@ -23,7 +23,8 @@ function runSelfTest() {
     Alert.alert(t("בדיקת הטלפון"), t("הבדיקה צריכה גרסה חדשה של {0}.", appName()));
     return;
   }
-  const lines = rows.map((r) => `${r.ok ? "✓" : "✗"} ${r.name}${r.note && !r.ok ? ` (${r.note})` : ""}`);
+  // `always` rows (what the widgets last did) show their note even when fine.
+  const lines = rows.map((r) => `${r.ok ? "✓" : "✗"} ${r.name}${r.note && (!r.ok || r.always) ? ` (${r.note})` : ""}`);
   Alert.alert(t("בדיקת הטלפון"), lines.join("\n"));
 }
 

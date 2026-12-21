@@ -7,6 +7,8 @@ so a change reaches the phone in the first build made after it merged.
 ## December 21, 2026
 
 ### Widgets
+- iPhone: the widgets showed only gray bars. Each one looked up the shared data dozens of times while starting, slowly enough that iOS gave up. Now it looks once. Needs the new build
+- Settings → "בדיקת הטלפון" now shows what the widgets have to show (salary data, apps) and their last runs: which widget, how it ended (ok / no data / no App Group) and how long it took. Running it also asks all widgets to refresh; run it again a few seconds later to see the result. Needs the new build
 - iPhone: בית's widgets are back in the home screen and lock screen widget lists. The widget and the app each had an App Intents type with the same name, which iOS couldn't tell apart. Needs the new build
 
 ### iPhone apps (.ipa) inside בית

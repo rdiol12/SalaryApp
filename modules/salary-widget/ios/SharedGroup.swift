@@ -21,18 +21,25 @@ enum SalarySharedGroup {
   static let appWidgetsKey = "appWidgets"
 
   /// The App Group both sides can open, or nil when signing granted none.
-  static func resolve() -> String? {
+  ///
+  /// Worked out once per process: it reads the provisioning profile and asks
+  /// the system about every candidate group, and the widget extension asks
+  /// dozens of times each time it starts (one per widget in the list). Done
+  /// every time, that was slow enough for iOS to give up on the widgets and
+  /// show only gray placeholders.
+  static func resolve() -> String? { resolved }
+
+  private static let resolved: String? = {
     for id in candidates() where FileManager.default.containerURL(
       forSecurityApplicationGroupIdentifier: id) != nil {
       return id
     }
     return nil
-  }
+  }()
 
-  static func defaults() -> UserDefaults? {
-    guard let id = resolve() else { return nil }
-    return UserDefaults(suiteName: id)
-  }
+  private static let sharedDefaults: UserDefaults? = resolved.flatMap { UserDefaults(suiteName: $0) }
+
+  static func defaults() -> UserDefaults? { sharedDefaults }
 
   static func candidates() -> [String] {
     var ids: [String] = []

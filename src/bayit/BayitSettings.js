@@ -5,7 +5,7 @@
  * settings (jobs, rates, deductions...) stay inside the salary app; a row
  * here leads to them.
  */
-import React from "react";
+import React, { useState } from "react";
 import { Modal, View, ScrollView, TouchableOpacity, StyleSheet, Image, Alert, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Text from "../shared/i18n/Text";
@@ -14,10 +14,18 @@ import { darkTheme as T, themedStyles } from "../shared/theme.js";
 import { t, isRTL, appName } from "../shared/i18n";
 import { SALARY_ICON_URI } from "../apps/salary/salaryIcon.js";
 import { SALARY_APP_ID } from "./Launcher.js";
-import { nativeSelfTest } from "../shared/widgetBridge.js";
+import { nativeSelfTest, probeWidgets } from "../shared/widgetBridge.js";
 
-/** Checks this build's phone parts (widgets, Siri, share menu, Live Activities…) and shows the result. */
-function runSelfTest() {
+/**
+ * Checks this build's phone parts (widgets, Siri, share menu, Live
+ * Activities…) and shows the result. On iPhone it first asks every widget
+ * for new content and watches for 8 seconds which steps the widget part
+ * reports, so a widget that never starts or gets stuck shows where.
+ */
+async function runSelfTest(setBusy) {
+  setBusy(true);
+  const live = await probeWidgets(8);
+  setBusy(false);
   const rows = nativeSelfTest();
   if (!rows) {
     Alert.alert(t("בדיקת הטלפון"), t("הבדיקה צריכה גרסה חדשה של {0}.", appName()));
@@ -25,6 +33,9 @@ function runSelfTest() {
   }
   // `always` rows (what the widgets last did) show their note even when fine.
   const lines = rows.map((r) => `${r.ok ? "✓" : "✗"} ${r.name}${r.note && (!r.ok || r.always) ? ` (${r.note})` : ""}`);
+  if (live !== null) {
+    lines.unshift(live ? `✓ Widget live (8s):\n${live}` : "✗ Widget live (8s): the widget part did not start", "");
+  }
   Alert.alert(t("בדיקת הטלפון"), lines.join("\n"));
 }
 
@@ -85,6 +96,7 @@ export default function BayitSettings({
   onOpenIpa,
 }) {
   const insets = useSafeAreaInsets();
+  const [testing, setTesting] = useState(false);
   const themeMode = fullConfig.themeMode || "system";
   const language = fullConfig.language === "en" ? "en" : "he";
   const startApp = fullConfig.startApp || null;
@@ -172,11 +184,13 @@ export default function BayitSettings({
           </View>
 
           <View style={[styles.card, { marginTop: 16 }]}>
-            <TouchableOpacity style={styles.row} onPress={runSelfTest} testID="bayit-self-test">
+            <TouchableOpacity style={styles.row} onPress={() => !testing && runSelfTest(setTesting)} testID="bayit-self-test">
               <Ionicons name="pulse-outline" size={22} color={T.accent} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.rowLabel}>{t("בדיקת הטלפון")}</Text>
-                <Text style={styles.sub}>{t("ווידג׳טים, Siri, תפריט השיתוף, פעילות חיה וגישה ישירה לטלפון")}</Text>
+                <Text style={styles.sub}>
+                  {testing ? t("בודק את הווידג׳טים…") : t("ווידג׳טים, Siri, תפריט השיתוף, פעילות חיה וגישה ישירה לטלפון")}
+                </Text>
               </View>
             </TouchableOpacity>
           </View>

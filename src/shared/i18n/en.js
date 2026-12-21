@@ -1408,6 +1408,7 @@ export default {
   "בדיקת הטלפון": "Phone check",
   "הבדיקה צריכה גרסה חדשה של {0}.": "The check needs a newer version of {0}.",
   "ווידג׳טים, Siri, תפריט השיתוף, פעילות חיה וגישה ישירה לטלפון": "Widgets, Siri, the share menu, Live Activities and direct phone access",
+  "בודק את הווידג׳טים…": "Checking the widgets…",
   "אין אפליקציה שמקבלת את זה": "No app takes this",
   "אפליקציה מקבלת דברים מתפריט השיתוף כשהיא מבקשת זאת (api.share.accept).": "An app takes things from the share menu when it asks for them (api.share.accept).",
   "לאיזו אפליקציה לשלוח?": "Send to which app?",

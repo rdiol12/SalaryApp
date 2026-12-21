@@ -111,13 +111,16 @@ struct SalaryEntry: TimelineEntry {
 
 struct SalaryProvider: TimelineProvider {
   func placeholder(in context: Context) -> SalaryEntry {
-    SalaryEntry(date: Date(), state: .ready(.preview))
+    WidgetLog.step("salary.placeholder")
+    return SalaryEntry(date: Date(), state: .ready(.preview))
   }
 
   func getSnapshot(in context: Context, completion: @escaping (SalaryEntry) -> Void) {
+    WidgetLog.step("salary.start")
     let started = Date()
     let state = currentState()
     WidgetLog.note("שעות ושכר snapshot", state.logName, since: started)
+    WidgetLog.step("salary.done")
     if context.isPreview, !state.isReady {
       completion(placeholder(in: context))
     } else {
@@ -126,9 +129,11 @@ struct SalaryProvider: TimelineProvider {
   }
 
   func getTimeline(in context: Context, completion: @escaping (Timeline<SalaryEntry>) -> Void) {
+    WidgetLog.step("salary.start")
     let now = Date()
     let state = currentState()
     WidgetLog.note("שעות ושכר", state.logName, since: now)
+    WidgetLog.step("salary.done")
     var dates = [now]
     // Redraw when the target or the alert hour is reached on a running shift.
     if case .ready(let s) = state, s.clockStart != nil {
@@ -144,7 +149,9 @@ struct SalaryProvider: TimelineProvider {
 
   private func currentState() -> WidgetState {
     if SalarySharedGroup.resolve() == nil { return .noGroup }
+    WidgetLog.step("salary.read")
     guard let s = WidgetSnapshot.load() else { return .noData }
+    WidgetLog.step("salary.data")
     return .ready(s)
   }
 }
@@ -733,6 +740,11 @@ extension WidgetSnapshot {
 
 @main
 struct SalaryWidgets: WidgetBundle {
+  /// The first thing the extension runs: tells בית's phone check it started.
+  init() {
+    WidgetLog.step("launch")
+  }
+
   var body: some Widget {
     SalaryWidget()
     ShiftLiveActivity()

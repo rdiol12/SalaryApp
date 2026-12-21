@@ -197,6 +197,20 @@ export function nativeSelfTest() {
   }
 }
 
+/**
+ * iPhone: reloads every widget and listens `seconds` for the steps the widget
+ * extension reports live ("launch +120ms\nsalary.start +300ms…"). Resolves
+ * "" when it never started, or null on builds without the probe.
+ */
+export async function probeWidgets(seconds = 8) {
+  if (Platform.OS !== "ios" || !has("probeWidgets")) return null;
+  try {
+    return String((await Native.probeWidgets(seconds)) ?? "");
+  } catch {
+    return null;
+  }
+}
+
 /** iPhone: this build can serve a file on the phone itself, for Safari (one-tap profiles). */
 export const canServeFile = () => Platform.OS === "ios" && has("serveFile");
 

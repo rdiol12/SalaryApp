@@ -182,6 +182,53 @@ enum BayitSystem {
     return String(data: data, encoding: .utf8) ?? "[]"
   }
 
+  // MARK: Live widget probe
+
+  /// Every step the widget extension reports (targets/widget/WidgetLog.swift step()).
+  private static let widgetSteps = [
+    "launch", "list.start", "list.done",
+    "salary.placeholder", "salary.start", "salary.read", "salary.data", "salary.done",
+    "apps.start", "apps.done", "slot.start", "slot.done",
+    "group.candidates", "group.lookup", "group.found", "group.none",
+  ]
+  private static let probeLock = NSLock()
+  private static var probeSeen: [(String, Int)] = []
+  private static var probeStart = Date()
+
+  /// Asks every widget for new content and listens for `seconds` to which
+  /// steps the extension reports. Answers "launch +120ms, salary.start +300ms, …"
+  /// in order, or "" when the extension reported nothing at all.
+  static func probeWidgets(seconds: Double, done: @escaping (String) -> Void) {
+    let center = CFNotificationCenterGetDarwinNotifyCenter()
+    let observer = UnsafeRawPointer(bitPattern: 0xB417)!
+    probeLock.lock()
+    probeSeen = []
+    probeStart = Date()
+    probeLock.unlock()
+    for name in widgetSteps {
+      CFNotificationCenterAddObserver(
+        center, observer,
+        { _, _, cfName, _, _ in
+          guard let raw = cfName?.rawValue else { return }
+          let full = raw as String
+          let step = full.replacingOccurrences(of: "com.salarypro.widgetstep.", with: "")
+          BayitSystem.probeLock.lock()
+          let ms = Int(Date().timeIntervalSince(BayitSystem.probeStart) * 1000)
+          if BayitSystem.probeSeen.count < 60 { BayitSystem.probeSeen.append((step, ms)) }
+          BayitSystem.probeLock.unlock()
+        },
+        "com.salarypro.widgetstep.\(name)" as CFString, nil, .deliverImmediately)
+    }
+    WidgetCenter.shared.reloadAllTimelines()
+    DispatchQueue.main.asyncAfter(deadline: .now() + seconds) {
+      CFNotificationCenterRemoveEveryObserver(center, observer)
+      probeLock.lock()
+      let text = probeSeen.map { "\($0.0) +\($0.1)ms" }.joined(separator: "\n")
+      probeLock.unlock()
+      done(text)
+    }
+  }
+
   /// What the widgets have to show, and what they last did (targets/widget/WidgetLog.swift).
   private static func widgetRows() -> [[String: Any]] {
     var rows: [[String: Any]] = []

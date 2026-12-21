@@ -49,7 +49,26 @@ struct ShiftLiveActivity: Widget {
           .widgetURL(WidgetLink.openApp)
       }
     } dynamicIsland: { context in
-      DynamicIsland {
+      if context.attributes.jobName == ShiftActivityAttributes.testJobName {
+        // The phone check's test: plain text only, nothing of the real timer.
+        return DynamicIsland {
+          DynamicIslandExpandedRegion(.center) { Text("בדיקה ✓") }
+        } compactLeading: {
+          Text("✓")
+        } compactTrailing: {
+          Text("בדיקה")
+        } minimal: {
+          Text("✓")
+        }
+      }
+      return ShiftIsland.real(context)
+    }
+  }
+}
+
+enum ShiftIsland {
+  static func real(_ context: ActivityViewContext<ShiftActivityAttributes>) -> DynamicIsland {
+    return DynamicIsland {
         DynamicIslandExpandedRegion(.leading) {
           HStack(spacing: 8) {
             AppBadge(size: 30)
@@ -89,7 +108,7 @@ struct ShiftLiveActivity: Widget {
       }
       .keylineTint(ShiftStyle.blue)
       .widgetURL(WidgetLink.openApp)
-    }
+
   }
 }
 

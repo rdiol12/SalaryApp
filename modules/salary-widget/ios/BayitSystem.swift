@@ -282,6 +282,7 @@ enum BayitSystem {
   private static func liveActivityTest() -> String {
     #if canImport(ActivityKit)
     if #available(iOS 16.2, *) {
+      ShiftActivity.endOldTests()
       let last = UserDefaults.standard.string(forKey: ShiftActivity.lastKey) ?? "never asked"
       let all = Activity<ShiftActivityAttributes>.activities.filter { $0.attributes.jobName != ShiftActivity.testName }
       let states = all.map { "\($0.activityState)" }.joined(separator: ", ")
@@ -299,14 +300,9 @@ enum BayitSystem {
           pushType: nil)
         ShiftActivity.watch(activity, as: "test")
         // An app's own activity isn't shown while the app is open, so the test
-        // stays on the lock screen for 30 seconds: ended now (nothing has to
-        // run later), dismissed by iOS at that time.
-        Task {
-          await activity.end(
-            ActivityContent(state: state, staleDate: nil),
-            dismissalPolicy: .after(Date().addingTimeInterval(30)))
-        }
-        return head + "\nLive Activity: test started (lock the phone now, it stays 30s)"
+        // stays until בית is opened again a minute or more later
+        // (ShiftActivity.endOldTests).
+        return head + "\nLive Activity: test started (lock the phone now and look; it goes away when you open בית again after a minute)"
       } catch {
         return head + "\nLive Activity: failed: \(error)"
       }

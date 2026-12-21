@@ -226,7 +226,17 @@ enum ShiftActivity {
     }
   }
 
+  /// Ends the phone check's test activities that are over a minute old.
+  static func endOldTests() {
+    for activity in Activity<ShiftActivityAttributes>.activities
+    where activity.attributes.jobName == testName
+      && activity.content.state.clockStart.timeIntervalSinceNow < -60 {
+      Task { await activity.end(nil, dismissalPolicy: .immediate) }
+    }
+  }
+
   static func set(_ json: String?) -> Bool {
+    endOldTests()
     // An activity that ended or was swiped away can stay in the list for a
     // while; updating it shows nothing, so only live ones count.
     // (The phone check's own test activity is left alone.)

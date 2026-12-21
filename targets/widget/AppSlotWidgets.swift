@@ -2,9 +2,9 @@
 // next to the one "אפליקציות בית" widget that can show any app.
 //
 // A widget extension can't add widget kinds while it runs, so it has sixteen
-// places (BayitApp1 … BayitApp16). בית gives every app one place and keeps
-// it (an app that didn't make a widget shows its icon and name, and a tap
-// opens it; appWidgets.js basicEntry) (src/bayit/engine/appSystem.js assignSlots), and writes
+// places (BayitApp1 … BayitApp16). בית gives every app that made its own
+// widget one place and keeps it (src/bayit/engine/appSystem.js assignSlots;
+// apps without a widget stay out of the list), and writes
 // which app is where to the App Group ("appIndex" → slots). Each place takes
 // its name from that app. Places without an app are left out of the list
 // (and of the widget group: see AppSlots.shownCount).
@@ -29,7 +29,10 @@ enum AppSlots {
       let data = json.data(using: .utf8),
       let index = try? JSONDecoder().decode(Index.self, from: data)
     else { return [:] }
-    return index.slots ?? [:]
+    // Only apps with a widget of their own have a place (older builds of
+    // בית gave one to every app).
+    let own = Set((AppWidgetFeed.load()?.apps ?? []).filter { $0.basic != true }.map { $0.id })
+    return (index.slots ?? [:]).filter { own.contains($0.key) }
   }
 
   /// The app id in this place, or nil.
@@ -49,21 +52,20 @@ enum AppSlots {
   }
 
   /// How many places are in the phone's widget list: every place up to the
-  /// last one with an app, plus one more (kept as "the next app").
+  /// last one with an app. With no such app there are none.
   ///
   /// The places after that are left out of the bundle altogether (see
   /// SalaryWidgetsMain). A place must never be a widget with no sizes
   /// (`supportedFamilies([])`): one such widget makes iOS drop every widget
   /// and Live Activity of the extension, which is what builds 1.12 to 1.18 did.
   static func shownCount() -> Int {
-    let last = slots().values.filter { (1...count).contains($0) }.max() ?? 0
-    return min(count, last + 1)
+    min(count, slots().values.filter { (1...count).contains($0) }.max() ?? 0)
   }
 
   static func configuration(_ slot: Int) -> some WidgetConfiguration {
     let app = app(slot)
     let name = app.map { [$0.emoji, $0.name].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ") } ?? "בית"
-    // A place with no app (or whose app has no widget yet) is "the next app".
+    // A place whose app was deleted, until another app takes it.
     let spare = app == nil
     return StaticConfiguration(kind: "BayitApp\(slot)", provider: AppSlotProvider(slot: slot)) { entry in
       AppSlotView(entry: entry)

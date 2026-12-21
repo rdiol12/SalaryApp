@@ -200,14 +200,34 @@ enum ShiftActivity {
     let alertAt: Date?
   }
 
+  /// What the last call did, for בית's phone check ("בדיקת הטלפון").
+  static let lastKey = "shiftActivity.last"
+
+  private static func note(_ text: String) {
+    let time = DateFormatter()
+    time.dateFormat = "HH:mm:ss"
+    UserDefaults.standard.set("\(time.string(from: Date())) \(text)", forKey: lastKey)
+  }
+
   static func set(_ json: String?) -> Bool {
-    let running = Activity<ShiftActivityAttributes>.activities
-    guard let json = json, let data = json.data(using: .utf8), let payload = decode(data) else {
+    // An activity that ended or was swiped away can stay in the list for a
+    // while; updating it shows nothing, so only live ones count.
+    let all = Activity<ShiftActivityAttributes>.activities
+    let running = all.filter { $0.activityState != .ended && $0.activityState != .dismissed }
+    end(all.filter { a in !running.contains { $0.id == a.id } })
+    guard let json = json else {
       end(running)
+      note("no shift running (ended \(running.count))")
+      return true
+    }
+    guard let data = json.data(using: .utf8), let payload = decode(data) else {
+      end(running)
+      note("could not read the shift: \(json.prefix(160))")
       return true
     }
     guard ActivityAuthorizationInfo().areActivitiesEnabled else {
       end(running)
+      note("Live Activities are off in Settings")
       return false
     }
 
@@ -224,6 +244,9 @@ enum ShiftActivity {
       end(running.filter { $0.id != current.id })
       if current.content.state != state {
         Task { await current.update(ActivityContent(state: state, staleDate: nil)) }
+        note("updated")
+      } else {
+        note("running, nothing to change")
       }
       return true
     }
@@ -233,9 +256,11 @@ enum ShiftActivity {
         attributes: attributes,
         content: ActivityContent(state: state, staleDate: nil),
         pushType: nil)
+      note("started")
       return true
     } catch {
       NSLog("SalaryWidgetBridge: could not start the shift Live Activity: \(error)")
+      note("could not start: \(error)")
       return false
     }
   }

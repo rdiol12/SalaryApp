@@ -15,13 +15,13 @@ const DEBOUNCE_MS = 400;
  * On iOS it also shows a clocked-in shift as a Live Activity on the lock
  * screen and in the Dynamic Island, and ends it on clock-out.
  */
-export default function useWidgetSync({ ready, fullConfig, shiftsByJob, clockStart, clockJobId, getCard }) {
+export default function useWidgetSync({ ready, fullConfig, shiftsByJob, clockStart, clockJobId, clockMode = null, getCard }) {
   const latest = useRef({});
-  latest.current = { fullConfig, shiftsByJob, clockStart, clockJobId, getCard };
+  latest.current = { fullConfig, shiftsByJob, clockStart, clockJobId, clockMode, getCard };
   const timer = useRef(null);
 
   const push = () => {
-    const { fullConfig: c, shiftsByJob: s, clockStart: start, clockJobId: jobId, getCard: cardOf } = latest.current;
+    const { fullConfig: c, shiftsByJob: s, clockStart: start, clockJobId: jobId, clockMode: mode, getCard: cardOf } = latest.current;
     try {
       let card = null;
       try {
@@ -29,7 +29,7 @@ export default function useWidgetSync({ ready, fullConfig, shiftsByJob, clockSta
       } catch (e) {
         card = null; // a broken card never stops the widget update
       }
-      const snapshot = buildWidgetSnapshot(c, s, start, new Date(), jobId, { card });
+      const snapshot = buildWidgetSnapshot(c, s, start, new Date(), jobId, { card, clockMode: mode });
       setWidgetSnapshot(snapshot);
       // Salary is one of the apps in the "אפליקציות בית" widget too.
       setBuiltInWidget("salary", salaryWidgetEntry(snapshot, { name: t("שכר") }));
@@ -49,7 +49,7 @@ export default function useWidgetSync({ ready, fullConfig, shiftsByJob, clockSta
     clearTimeout(timer.current);
     timer.current = setTimeout(push, DEBOUNCE_MS);
     return () => clearTimeout(timer.current);
-  }, [ready, fullConfig, shiftsByJob, clockMs, clockJobId]);
+  }, [ready, fullConfig, shiftsByJob, clockMs, clockJobId, clockMode]);
 
   useEffect(() => {
     if (!ready || !isWidgetSupported()) return;

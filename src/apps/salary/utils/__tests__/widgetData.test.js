@@ -182,6 +182,17 @@ describe("buildWidgetSnapshot", () => {
     const snap = buildWidgetSnapshot(twoJobs, { main: { "2026-12-03": planned } }, start, NOW, "main");
     expect(snap.todayHours).toBe(0);
   });
+
+  test("the add / replace choice at clock-in decides about the day's shift", () => {
+    // ron: 08:00-16:00 saved, a new shift at 17:42. The widget said 8:00:19
+    // and the app 0:00:09. Now the worker picks, and both follow it.
+    const start = new Date(2026, 11, 3, 17, 42);
+    const day = { main: { "2026-12-03": { ...work(8), startTime: "08:00", endTime: "16:00" } } };
+    const add = buildWidgetSnapshot(twoJobs, day, start, NOW, "main", { clockMode: "add" });
+    expect(add.todayHours).toBe(8);
+    const replace = buildWidgetSnapshot(twoJobs, day, start, NOW, "main", { clockMode: "replace" });
+    expect(replace.todayHours).toBe(0);
+  });
 });
 
 describe("countsBeforeClock", () => {
@@ -201,6 +212,14 @@ describe("countsBeforeClock", () => {
     expect(countsBeforeClock(shift("08:00", "16:00"), "b", start, "a")).toBe(false);
     expect(countsBeforeClock(shift("15:00", "18:00"), "b", start, "a")).toBe(false);
     expect(countsBeforeClock(shift("22:00", "06:00"), "b", start, "a")).toBe(false);
+  });
+
+  test("the clock-in choice wins for the clocked job only", () => {
+    expect(countsBeforeClock(shift("08:00", "16:00"), "a", start, "a", "add")).toBe(true);
+    expect(countsBeforeClock(shift("06:00", "12:00"), "a", start, "a", "replace")).toBe(false);
+    // Another job's shift keeps the usual rule.
+    expect(countsBeforeClock(shift("06:00", "12:00"), "b", start, "a", "replace")).toBe(true);
+    expect(countsBeforeClock(shift("08:00", "16:00"), "b", start, "a", "add")).toBe(false);
   });
 
   test("without times only another job's shift counts", () => {

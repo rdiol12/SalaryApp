@@ -514,7 +514,12 @@ export default function App() {
     };
     const existing = shiftsByJobRef.current?.[jobId]?.[clockData.date];
     let toSave = clocked;
-    if (existing && !replace) {
+    // The worker already chose at clock-in (startClock): no second question.
+    if (existing && clockData.mode === "add" && isTimedShift(existing.type)) {
+      toSave = mergeShifts(existing, clocked);
+    } else if (existing && clockData.mode === "replace") {
+      toSave = clocked;
+    } else if (existing && !replace) {
       const canMerge = isTimedShift(existing.type);
       const choice = await askChoice(
         tr("כבר יש משמרת ביום הזה"),
@@ -552,6 +557,35 @@ export default function App() {
     }
   };
 
+  // Starts the shift clock. When the job already has a shift today, asks
+  // first: add the new shift to it (the timer, in the app and on the
+  // widget, counts on from its hours) or replace it (the timer starts from
+  // zero). The answer is kept with the clock, so clock-out doesn't ask again.
+  const startClock = async (jobId) => {
+    const id = jobId || config.jobId;
+    const today = formatDateLocal(new Date());
+    const existing = shiftsByJobRef.current?.[id]?.[today];
+    let opts = {};
+    if (existing && isTimedShift(existing.type) && Number(existing.totalHours) > 0) {
+      const range = existing.startTime ? ` ${existing.startTime}-${existing.endTime}` : "";
+      const choice = await askChoice(
+        tr("כבר יש משמרת היום"),
+        tr("{0}{1} ({2} ש')\nלהוסיף את המשמרת החדשה אליה, או להחליף אותה?", existing.type, range, Number(existing.totalHours).toFixed(2)),
+        [
+          { key: "cancel", text: tr("ביטול"), style: "cancel" },
+          { key: "add", text: tr("הוסף למשמרת הקיימת") },
+          { key: "replace", text: tr("החלף את הקיימת"), style: "destructive" },
+        ],
+      );
+      if (choice === "cancel") return;
+      opts = choice === "add"
+        ? { mode: "add", baseHours: Number(existing.totalHours) || 0 }
+        : { mode: "replace" };
+    }
+    if (id !== config.jobId) setActiveJob(id);
+    await clock.clockIn(id, opts);
+  };
+
   // The shift alerts (N hours, daily target) run here, from the stored data
   // of the job being clocked, not inside a salary screen.
   const shiftAlerts = useShiftAlerts({ clock, fullConfig, shiftsByJob, activeJobId: config.jobId });
@@ -561,11 +595,7 @@ export default function App() {
     clock,
     jobs: getJobs(fullConfig),
     activeJobId: config.jobId,
-    onStart: async (jobId) => {
-      const id = jobId || config.jobId;
-      if (id !== config.jobId) setActiveJob(id);
-      await clock.clockIn(id);
-    },
+    onStart: (jobId) => startClock(jobId),
     onEnd: async ({ at = null, replace = false } = {}) => {
       const result = await clock.clockOut(at);
       if (result) handleClockShiftEnd(result, { show: true, replace });
@@ -580,6 +610,7 @@ export default function App() {
     shiftsByJob,
     clockStart: clock.clockedIn ? clock.startTime : null,
     clockJobId: clock.jobId,
+    clockMode: clock.clockedIn ? clock.mode : null,
     // A number card marked "show on the widget", for this month (not the
     // month on screen).
     getCard: () =>
@@ -634,11 +665,7 @@ export default function App() {
     openPayslip: () => setModals((m) => ({ ...m, payslip: true })),
     openAbout: () => setModals((m) => ({ ...m, about: true })),
     openMenu: () => setDrawerOpen(true),
-    startShift: async ({ jobId } = {}) => {
-      const id = jobId || config.jobId;
-      if (id !== config.jobId) setActiveJob(id);
-      await clock.clockIn(id);
-    },
+    startShift: ({ jobId } = {}) => startClock(jobId),
     endShift: async () => {
       const result = await clock.clockOut();
       if (result) handleClockShiftEnd(result, { show: true });
@@ -1146,6 +1173,7 @@ export default function App() {
             <ShiftClockBar
               clock={clock}
               onShiftEnd={handleClockShiftEnd}
+              onStart={startClock}
               config={config}
               alerts={shiftAlerts}
             />

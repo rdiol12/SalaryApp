@@ -20,7 +20,7 @@ import { t } from "../../../shared/i18n";
  * main app's useShiftAlerts (src/bayit/services), which schedules the
  * notifications; the bar only shows them.
  */
-export default function ShiftClockBar({ clock, onShiftEnd, config, alerts }) {
+export default function ShiftClockBar({ clock, onShiftEnd, onStart, config, alerts }) {
   const {
     clockedIn,
     startTime,
@@ -71,7 +71,9 @@ export default function ShiftClockBar({ clock, onShiftEnd, config, alerts }) {
     } catch {}
 
     if (!clockedIn) {
-      await clockIn(config?.jobId);
+      // onStart asks first when the day already has a shift (add or replace).
+      if (onStart) await onStart(config?.jobId);
+      else await clockIn(config?.jobId);
     } else {
       const result = await clockOut();
       if (result) {

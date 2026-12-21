@@ -8,6 +8,11 @@ const STORAGE_KEY = "active_shift_clock";
  * home screen quick actions (long-press on the app icon) share it.
  * `jobId` is the job the running shift belongs to (null for clocks started
  * before jobs were tracked: those go to the active job).
+ *
+ * `mode` is what the worker chose when the day already had a shift:
+ * "add" (the new shift joins it, and the timer counts on from its hours,
+ * `baseHours`) or "replace" (the timer starts from zero and the shift is
+ * saved over it). null when the day was empty: clock-out asks then.
  */
 export default function useShiftClock() {
   const [loaded, setLoaded] = useState(false);
@@ -15,6 +20,8 @@ export default function useShiftClock() {
   const [startTime, setStartTime] = useState(null); // Date object
   const [jobId, setJobId] = useState(null);
   const [elapsed, setElapsed] = useState(0); // seconds
+  const [mode, setMode] = useState(null); // "add" | "replace" | null
+  const [baseHours, setBaseHours] = useState(0);
   const intervalRef = useRef(null);
 
   // Load from AsyncStorage on mount
@@ -26,6 +33,8 @@ export default function useShiftClock() {
           const start = new Date(data.startTime);
           setStartTime(start);
           setJobId(data.jobId || null);
+          setMode(data.mode || null);
+          setBaseHours(Number(data.baseHours) || 0);
           setClockedIn(true);
           setElapsed(Math.floor((Date.now() - start.getTime()) / 1000));
         }
@@ -46,12 +55,16 @@ export default function useShiftClock() {
     return () => clearInterval(intervalRef.current);
   }, [clockedIn, startTime]);
 
-  const clockIn = useCallback(async (forJobId = null) => {
+  const clockIn = useCallback(async (forJobId = null, opts = {}) => {
     const now = new Date();
-    const data = { startTime: now.toISOString(), jobId: forJobId || null };
+    const m = opts?.mode === "add" || opts?.mode === "replace" ? opts.mode : null;
+    const base = m === "add" ? Math.max(0, Number(opts?.baseHours) || 0) : 0;
+    const data = { startTime: now.toISOString(), jobId: forJobId || null, mode: m, baseHours: base };
     await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data));
     setStartTime(now);
     setJobId(forJobId || null);
+    setMode(m);
+    setBaseHours(base);
     setClockedIn(true);
     setElapsed(0);
   }, []);
@@ -78,34 +91,42 @@ export default function useShiftClock() {
     const dateStr = `${y}-${m}-${d}`;
 
     const shiftJobId = jobId;
+    const shiftMode = mode;
     await AsyncStorage.removeItem(STORAGE_KEY);
     setClockedIn(false);
     setStartTime(null);
     setJobId(null);
+    setMode(null);
+    setBaseHours(0);
     setElapsed(0);
 
     return {
       jobId: shiftJobId,
+      mode: shiftMode,
       date: dateStr,
       startTime: startStr,
       endTime: endStr,
       totalHours: totalHours.toFixed(2),
     };
-  }, [startTime, jobId]);
+  }, [startTime, jobId, mode]);
 
   const cancel = useCallback(async () => {
     await AsyncStorage.removeItem(STORAGE_KEY);
     setClockedIn(false);
     setStartTime(null);
     setJobId(null);
+    setMode(null);
+    setBaseHours(0);
     setElapsed(0);
   }, []);
 
-  // Format elapsed seconds to HH:MM:SS
+  // HH:MM:SS. When the shift was added to one already on the day, the
+  // timer counts on from that shift's hours, as the widget does.
   const formatElapsed = () => {
-    const h = Math.floor(elapsed / 3600);
-    const m = Math.floor((elapsed % 3600) / 60);
-    const s = elapsed % 60;
+    const total = elapsed + Math.round(baseHours * 3600);
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
     const pad = (n) => String(n).padStart(2, "0");
     return `${pad(h)}:${pad(m)}:${pad(s)}`;
   };
@@ -115,6 +136,8 @@ export default function useShiftClock() {
     clockedIn,
     startTime,
     jobId,
+    mode,
+    baseHours,
     elapsed,
     formatElapsed,
     clockIn,

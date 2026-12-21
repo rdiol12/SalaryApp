@@ -4,7 +4,10 @@ Every change to בית (Bayit, formerly SalaryApp), newest first, grouped by wha
 Each line links to its pull request. Builds are numbered by hand since PR 81,
 so a change reaches the phone in the first build made after it merged.
 
-## December 20, 2026
+## December 21, 2026
+
+### Widgets
+- iPhone: בית's widgets are back in the home screen and lock screen widget lists. The widget and the app each had an App Intents type with the same name, which iOS couldn't tell apart. Needs the new build
 
 ### iPhone apps (.ipa) inside בית
 - More for .ipa apps: each one has its own tile on בית's home screen and can get a phone home screen icon with its own picture; an installed app opens straight from its tile or icon. Inside an app a small "‹ בית" button (drag it anywhere, or hide it) comes back. Each app gets its own settings, apart from בית's. Frameworks with a name בית already has are renamed automatically instead of clashing. Cordova web apps get the basic plugins (device, clipboard, status bar, splash screen…). Long-press an app for: details (name, version, id, a new icon), a hex view for any file, export as .ipa to share, and its data (back up to a file, restore, reset). Needs the new build ([#136](https://github.com/rdiol12/SalaryApp/pull/136))

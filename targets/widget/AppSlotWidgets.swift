@@ -32,14 +32,6 @@ enum AppSlots {
     slots().first { $0.value == slot }?.key
   }
 
-  /// The first place with no app yet: it stays in the widget list as
-  /// "the next app", so an app that gets a widget after this install has a
-  /// place waiting there, and shows in it at once.
-  static func firstFree() -> Int? {
-    let used = Set(slots().values)
-    return (1...8).first { !used.contains($0) }
-  }
-
   static func app(_ slot: Int) -> AppWidgetFeed.App? {
     guard let id = appId(slot) else { return nil }
     return AppWidgetFeed.load()?.apps.first { $0.id == id }
@@ -52,9 +44,16 @@ enum AppSlots {
   }
 
   static func configuration(_ slot: Int) -> some WidgetConfiguration {
-    let app = app(slot)
+    // iOS builds the widget list from this for all eight places, so read
+    // the App Group once here instead of three times.
+    let used = slots()
+    let app = used.first { $0.value == slot }.flatMap { place in
+      AppWidgetFeed.load()?.apps.first { $0.id == place.key }
+    }
     let name = app.map { [$0.emoji, $0.name].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ") } ?? "בית"
-    let spare = app == nil && firstFree() == slot
+    // The first place with no app stays in the list as "the next app".
+    let firstFree = (1...8).first { !Set(used.values).contains($0) }
+    let spare = app == nil && firstFree == slot
     return StaticConfiguration(kind: "BayitApp\(slot)", provider: AppSlotProvider(slot: slot)) { entry in
       AppSlotView(entry: entry)
     }

@@ -738,36 +738,21 @@ extension WidgetSnapshot {
 
 // MARK: - Widget
 
-/// Where the extension starts. It picks the widget group with as many app
-/// places as are in use, because a group can't leave a widget out by itself
-/// and a hidden widget (no sizes) makes iOS drop all the others.
+/// The extension's widgets: one fixed, flat list, the same on every launch.
+///
+/// Don't make this list depend on data, and don't hide a widget by giving
+/// it no sizes (`supportedFamilies([])`): the first cost the shift's Live
+/// Activity (builds 1.9 to 1.9.2 picked a list per launch) and stopped all
+/// widgets when the list changed (1.9.1); the second stopped all widgets
+/// (1.12 to 1.18). The per-app entries (AppSlotWidgets.swift) are out of the
+/// list for that reason; "אפליקציות בית" shows any app.
 @main
-enum SalaryWidgetsMain {
-  static func main() {
-    // The first thing the extension runs: tells בית's phone check it started.
+struct SalaryWidgets: WidgetBundle {
+  /// The first thing the extension runs: tells בית's phone check it started.
+  init() {
     WidgetLog.step("launch")
-    switch AppSlots.shownCount() {
-    case 1: SalaryWidgets<AppSlotsUpTo1>.main()
-    case 2: SalaryWidgets<AppSlotsUpTo2>.main()
-    case 3: SalaryWidgets<AppSlotsUpTo3>.main()
-    case 4: SalaryWidgets<AppSlotsUpTo4>.main()
-    case 5: SalaryWidgets<AppSlotsUpTo5>.main()
-    case 6: SalaryWidgets<AppSlotsUpTo6>.main()
-    case 7: SalaryWidgets<AppSlotsUpTo7>.main()
-    case 8: SalaryWidgets<AppSlotsUpTo8>.main()
-    case 9: SalaryWidgets<AppSlotsUpTo9>.main()
-    case 10: SalaryWidgets<AppSlotsUpTo10>.main()
-    case 11: SalaryWidgets<AppSlotsUpTo11>.main()
-    case 12: SalaryWidgets<AppSlotsUpTo12>.main()
-    case 13: SalaryWidgets<AppSlotsUpTo13>.main()
-    case 14: SalaryWidgets<AppSlotsUpTo14>.main()
-    case 15: SalaryWidgets<AppSlotsUpTo15>.main()
-    default: SalaryWidgets<AppSlotsUpTo16>.main()
-    }
   }
-}
 
-struct SalaryWidgets<Slots: WidgetBundle>: WidgetBundle {
   var body: some Widget {
     SalaryWidget()
     ShiftLiveActivity()
@@ -777,8 +762,6 @@ struct SalaryWidgets<Slots: WidgetBundle>: WidgetBundle {
     if #available(iOSApplicationExtension 17.0, *) {
       BayitAppsWidget()
     }
-    // Each app's own entry in the widget list (AppSlotWidgets.swift).
-    Slots().body
   }
 }
 

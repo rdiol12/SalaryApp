@@ -747,6 +747,7 @@ enum SalaryWidgetsMain {
     // The first thing the extension runs: tells בית's phone check it started.
     WidgetLog.step("launch")
     switch AppSlots.shownCount() {
+    case 0: SalaryWidgetsOnly.main()
     case 1: SalaryWidgets<AppSlotsUpTo1>.main()
     case 2: SalaryWidgets<AppSlotsUpTo2>.main()
     case 3: SalaryWidgets<AppSlotsUpTo3>.main()
@@ -763,6 +764,18 @@ enum SalaryWidgetsMain {
     case 14: SalaryWidgets<AppSlotsUpTo14>.main()
     case 15: SalaryWidgets<AppSlotsUpTo15>.main()
     default: SalaryWidgets<AppSlotsUpTo16>.main()
+    }
+  }
+}
+
+/// בית's own widgets, when no app has a place in the widget list.
+struct SalaryWidgetsOnly: WidgetBundle {
+  var body: some Widget {
+    SalaryWidget()
+    ShiftLiveActivity()
+    AppLiveActivity()
+    if #available(iOSApplicationExtension 17.0, *) {
+      BayitAppsWidget()
     }
   }
 }

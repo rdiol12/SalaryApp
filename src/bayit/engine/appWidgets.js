@@ -237,7 +237,7 @@ export function basicEntry(app) {
  * apps with their stores in `stores` (by id); `extra` are entries built
  * elsewhere (the salary app's). Built-in ones come first, then the apps
  * with their own widget, then every other app with a basic one
- * (basicEntry), so each app is in the phone's widget list.
+ * (basicEntry), so the "אפליקציות בית" widget can show any app.
  */
 export function widgetFeed({ apps = [], stores = {}, extra = [] } = {}) {
   const out = [];

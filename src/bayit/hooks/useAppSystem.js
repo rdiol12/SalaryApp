@@ -11,7 +11,8 @@ import { SALARY_APP_ID } from "../Launcher.js";
 import { t } from "../../shared/i18n";
 
 const RECENT_KEY = "recent_apps";
-const SLOTS_KEY = "widget_slots";
+// "2": places are only for apps with their own widget, handed out afresh.
+const SLOTS_KEY = "widget_slots_v2";
 const DEBOUNCE_MS = 600;
 
 let recent = [];
@@ -59,8 +60,11 @@ export default function useAppSystem({ ready, fullConfig }) {
       const apps = getMiniApps(c);
       const index = appIndex(apps, [{ id: SALARY_APP_ID, name: t("שכר"), emoji: "💰", color: "#3E8ED0" }]);
 
-      // Each app with a widget keeps its own place in the phone's widget list.
-      const withWidget = widgetFeed({ apps, stores: c.miniAppData || {}, extra: builtInWidgets() }).apps.map((a) => a.id);
+      // Each app that made its own widget keeps its own place in the phone's
+      // widget list. Apps without one (icon and name only) stay out of the list.
+      const withWidget = widgetFeed({ apps, stores: c.miniAppData || {}, extra: builtInWidgets() })
+        .apps.filter((a) => !a.basic)
+        .map((a) => a.id);
       const nextSlots = assignSlots(slots.current, withWidget);
       if (JSON.stringify(nextSlots) !== JSON.stringify(slots.current)) {
         slots.current = nextSlots;

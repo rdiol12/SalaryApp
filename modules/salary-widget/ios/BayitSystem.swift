@@ -283,7 +283,7 @@ enum BayitSystem {
     #if canImport(ActivityKit)
     if #available(iOS 16.2, *) {
       let last = UserDefaults.standard.string(forKey: ShiftActivity.lastKey) ?? "never asked"
-      let all = Activity<ShiftActivityAttributes>.activities
+      let all = Activity<ShiftActivityAttributes>.activities.filter { $0.attributes.jobName != ShiftActivity.testName }
       let states = all.map { "\($0.activityState)" }.joined(separator: ", ")
       let head = "Shift timer: last \(last)"
       guard ActivityAuthorizationInfo().areActivitiesEnabled else { return head + "\nLive Activity: turned off in Settings" }
@@ -293,7 +293,7 @@ enum BayitSystem {
         timerStart: now, clockStart: now, targetAt: nil, alertHours: nil, alertAt: nil)
       do {
         let activity = try Activity.request(
-          attributes: ShiftActivityAttributes(jobName: "בדיקה"),
+          attributes: ShiftActivityAttributes(jobName: ShiftActivity.testName),
           content: ActivityContent(state: state, staleDate: nil),
           pushType: nil)
         // An app's own activity isn't shown while the app is open, so the test

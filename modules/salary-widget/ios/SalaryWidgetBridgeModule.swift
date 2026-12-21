@@ -202,6 +202,7 @@ enum ShiftActivity {
 
   /// What the last call did, for בית's phone check ("בדיקת הטלפון").
   static let lastKey = "shiftActivity.last"
+  static let testName = "בדיקת הטלפון"
 
   private static func note(_ text: String) {
     let time = DateFormatter()
@@ -212,7 +213,8 @@ enum ShiftActivity {
   static func set(_ json: String?) -> Bool {
     // An activity that ended or was swiped away can stay in the list for a
     // while; updating it shows nothing, so only live ones count.
-    let all = Activity<ShiftActivityAttributes>.activities
+    // (The phone check's own test activity is left alone.)
+    let all = Activity<ShiftActivityAttributes>.activities.filter { $0.attributes.jobName != ShiftActivity.testName }
     let running = all.filter { $0.activityState != .ended && $0.activityState != .dismissed }
     end(all.filter { a in !running.contains { $0.id == a.id } })
     guard let json = json else {

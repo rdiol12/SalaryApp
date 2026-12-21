@@ -285,7 +285,8 @@ enum BayitSystem {
       let last = UserDefaults.standard.string(forKey: ShiftActivity.lastKey) ?? "never asked"
       let all = Activity<ShiftActivityAttributes>.activities.filter { $0.attributes.jobName != ShiftActivity.testName }
       let states = all.map { "\($0.activityState)" }.joined(separator: ", ")
-      let head = "Shift timer: last \(last)"
+      let seen = (UserDefaults.standard.stringArray(forKey: ShiftActivity.statesKey) ?? []).joined(separator: " · ")
+      let head = "Shift timer: last \(last)" + (seen.isEmpty ? "" : "\nTimer states: \(seen)")
       guard ActivityAuthorizationInfo().areActivitiesEnabled else { return head + "\nLive Activity: turned off in Settings" }
       if !all.isEmpty { return head + "\nLive Activity: \(all.count) now (\(states))" }
       let now = Date()
@@ -296,6 +297,7 @@ enum BayitSystem {
           attributes: ShiftActivityAttributes(jobName: ShiftActivity.testName),
           content: ActivityContent(state: state, staleDate: nil),
           pushType: nil)
+        ShiftActivity.watch(activity, as: "test")
         // An app's own activity isn't shown while the app is open, so the test
         // stays on the lock screen for 30 seconds: ended now (nothing has to
         // run later), dismissed by iOS at that time.

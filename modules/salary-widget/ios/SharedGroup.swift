@@ -30,12 +30,21 @@ enum SalarySharedGroup {
   static func resolve() -> String? { resolved }
 
   private static let resolved: String? = {
-    for id in candidates() where FileManager.default.containerURL(
+    trace?("group.candidates")
+    let ids = candidates()
+    trace?("group.lookup")
+    for id in ids where FileManager.default.containerURL(
       forSecurityApplicationGroupIdentifier: id) != nil {
+      trace?("group.found")
       return id
     }
+    trace?("group.none")
     return nil
   }()
+
+  /// Set by the widget extension (WidgetLog.swift) to report each step of
+  /// the lookup live to בית's phone check. Nil in the app.
+  static var trace: ((String) -> Void)?
 
   private static let sharedDefaults: UserDefaults? = resolved.flatMap { UserDefaults(suiteName: $0) }
 

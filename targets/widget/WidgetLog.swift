@@ -8,6 +8,19 @@ import Foundation
 
 enum WidgetLog {
   static let key = "widgetLog"
+
+  /// Reports a step live to בית, without the App Group: a Darwin
+  /// notification "com.salarypro.widgetstep.<name>", which בית's phone check
+  /// listens for (BayitSystem.probeWidgets). So even a widget that gets
+  /// stuck reading the App Group shows how far it got.
+  static func step(_ name: String) {
+    if SalarySharedGroup.trace == nil {
+      SalarySharedGroup.trace = { step($0) }
+    }
+    CFNotificationCenterPostNotification(
+      CFNotificationCenterGetDarwinNotifyCenter(),
+      CFNotificationName("com.salarypro.widgetstep.\(name)" as CFString), nil, nil, true)
+  }
   private static let keep = 30
   private static let lock = NSLock()
 

@@ -171,18 +171,22 @@ struct AppsProvider: AppIntentTimelineProvider {
   }
 
   func snapshot(for configuration: PickBayitAppIntent, in context: Context) async -> AppsEntry {
+    WidgetLog.step("apps.start")
     let started = Date()
     let entry = AppsEntry(date: Date(), state: state(for: configuration))
     WidgetLog.note("אפליקציות בית snapshot", entry.state.logName, since: started)
+    WidgetLog.step("apps.done")
     if context.isPreview, case .noApps = entry.state { return placeholder(in: context) }
     return entry
   }
 
   func timeline(for configuration: PickBayitAppIntent, in context: Context) async -> Timeline<AppsEntry> {
     // בית reloads this widget whenever an app or its data changes.
+    WidgetLog.step("apps.start")
     let started = Date()
     let entry = AppsEntry(date: Date(), state: state(for: configuration))
     WidgetLog.note("אפליקציות בית", entry.state.logName, since: started)
+    WidgetLog.step("apps.done")
     return Timeline(entries: [entry], policy: .after(Date().addingTimeInterval(3600)))
   }
 

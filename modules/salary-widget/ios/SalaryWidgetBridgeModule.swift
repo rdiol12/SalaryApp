@@ -141,6 +141,12 @@ public class SalaryWidgetBridgeModule: Module {
       BayitSystem.selfTest()
     }
 
+    /// Reloads every widget and answers which steps the widget extension
+    /// reported in the next `seconds` ("" = it never started).
+    AsyncFunction("probeWidgets") { (seconds: Double, promise: Promise) in
+      BayitSystem.probeWidgets(seconds: seconds) { promise.resolve($0) }
+    }
+
     /// The App Group in use, or nil: shows whether the widget can get data.
     Function("getAppGroup") { () -> String? in
       SalarySharedGroup.resolve()

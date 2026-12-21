@@ -184,8 +184,8 @@ describe("buildWidgetSnapshot", () => {
   });
 
   test("the add / replace choice at clock-in decides about the day's shift", () => {
-    // ron: 08:00-16:00 saved, a new shift at 17:42. The widget said 8:00:19
-    // and the app 0:00:09. Now the worker picks, and both follow it.
+    // ron: 08:00-16:00 saved, a new shift at 17:42. The worker picks at
+    // clock-in; today's hours (and the target) follow the choice.
     const start = new Date(2026, 11, 3, 17, 42);
     const day = { main: { "2026-12-03": { ...work(8), startTime: "08:00", endTime: "16:00" } } };
     const add = buildWidgetSnapshot(twoJobs, day, start, NOW, "main", { clockMode: "add" });

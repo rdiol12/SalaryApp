@@ -90,8 +90,8 @@ const minutesOf = (hhmm) => {
  * and the timer showed 8 hours too many.
  *
  * When the worker chose at clock-in what to do with the clocked job's shift
- * already on the day (clockMode), that choice decides: "add" counts it, so
- * the timer runs on from its hours, and "replace" leaves it out.
+ * already on the day (clockMode), that choice decides: "add" counts it in
+ * today's hours, and "replace" leaves it out.
  */
 export const countsBeforeClock = (shift, jobId, clockStart, clockJobId, clockMode = null) => {
   if (!clockStart) return true;

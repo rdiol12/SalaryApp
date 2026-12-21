@@ -558,9 +558,10 @@ export default function App() {
   };
 
   // Starts the shift clock. When the job already has a shift today, asks
-  // first: add the new shift to it (the timer, in the app and on the
-  // widget, counts on from its hours) or replace it (the timer starts from
-  // zero). The answer is kept with the clock, so clock-out doesn't ask again.
+  // first: add the new shift to it or replace it. The answer is kept with
+  // the clock, so clock-out doesn't ask again (not even from the lock
+  // screen's stop button), and the widget's "today" hours and target follow
+  // it. The timers show the running shift only either way.
   const startClock = async (jobId) => {
     const id = jobId || config.jobId;
     const today = formatDateLocal(new Date());
@@ -578,9 +579,7 @@ export default function App() {
         ],
       );
       if (choice === "cancel") return;
-      opts = choice === "add"
-        ? { mode: "add", baseHours: Number(existing.totalHours) || 0 }
-        : { mode: "replace" };
+      opts = { mode: choice === "add" ? "add" : "replace" };
     }
     if (id !== config.jobId) setActiveJob(id);
     await clock.clockIn(id, opts);

@@ -278,7 +278,7 @@ enum BayitSystem {
     return "id \(id) · groups \(groups.isEmpty ? "none" : groups.joined(separator: ",")) · profile \(profile ? "yes" : "no")"
   }
 
-  /// Starts a Live Activity for 5 seconds and says how that went.
+  /// Shows a test Live Activity on the lock screen for 30 seconds and says how that went.
   private static func liveActivityTest() -> String {
     #if canImport(ActivityKit)
     if #available(iOS 16.2, *) {
@@ -296,10 +296,15 @@ enum BayitSystem {
           attributes: ShiftActivityAttributes(jobName: "בדיקה"),
           content: ActivityContent(state: state, staleDate: nil),
           pushType: nil)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
-          Task { await activity.end(nil, dismissalPolicy: .immediate) }
+        // An app's own activity isn't shown while the app is open, so the test
+        // stays on the lock screen for 30 seconds: ended now (nothing has to
+        // run later), dismissed by iOS at that time.
+        Task {
+          await activity.end(
+            ActivityContent(state: state, staleDate: nil),
+            dismissalPolicy: .after(Date().addingTimeInterval(30)))
         }
-        return head + "\nLive Activity: test started (look at the island for 5s)"
+        return head + "\nLive Activity: test started (lock the phone now, it stays 30s)"
       } catch {
         return head + "\nLive Activity: failed: \(error)"
       }

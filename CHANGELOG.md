@@ -7,6 +7,7 @@ so a change reaches the phone in the first build made after it merged.
 ## December 21, 2026
 
 ### Widgets
+- While a shift is running, the timer on the widgets (home screen, lock screen, Android) and on the lock screen shift timer counts only the running shift, like the clock in the app. It used to add the hours already saved that day, so a second shift started at 8:00:00. Needs the new build ([#155](https://github.com/rdiol12/SalaryApp/pull/155))
 - iPhone: the widgets stopped again in the build with the shorter widget list (1.9.1), so that change is taken back: the widget part is the same as in build 1.9, where the widgets ran. Every app has an entry in the widget list again, for now. Needs the new build ([#154](https://github.com/rdiol12/SalaryApp/pull/154))
 - "בדיקת הטלפון": the test timer is drawn as plain text ("הטיימר מצויר ✓") and the widget log gets a "טיימר משמרת" line each time iOS asks for the timer's drawing, to find why the shift timer stays blank. Needs the new build ([#154](https://github.com/rdiol12/SalaryApp/pull/154))
 - "בדיקת הטלפון" now says what the last attempt to show the shift timer on the lock screen did (started, updated, no shift, or the error iOS gave), to find why the timer is missing. A timer that already ended is no longer updated in place of starting a new one. Needs the new build ([#152](https://github.com/rdiol12/SalaryApp/pull/152))

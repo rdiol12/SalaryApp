@@ -210,6 +210,22 @@ enum ShiftActivity {
     UserDefaults.standard.set("\(time.string(from: Date())) \(text)", forKey: lastKey)
   }
 
+  /// What iOS did with each activity after it started (active, ended,
+  /// dismissed…), newest last, for the phone check.
+  static let statesKey = "shiftActivity.states"
+
+  static func watch(_ activity: Activity<ShiftActivityAttributes>, as name: String) {
+    Task {
+      for await state in activity.activityStateUpdates {
+        let time = DateFormatter()
+        time.dateFormat = "HH:mm:ss"
+        var lines = UserDefaults.standard.stringArray(forKey: statesKey) ?? []
+        lines.append("\(time.string(from: Date())) \(name) \(state)")
+        UserDefaults.standard.set(Array(lines.suffix(8)), forKey: statesKey)
+      }
+    }
+  }
+
   static func set(_ json: String?) -> Bool {
     // An activity that ended or was swiped away can stay in the list for a
     // while; updating it shows nothing, so only live ones count.
@@ -254,10 +270,11 @@ enum ShiftActivity {
     }
     end(running)
     do {
-      _ = try Activity.request(
+      let activity = try Activity.request(
         attributes: attributes,
         content: ActivityContent(state: state, staleDate: nil),
         pushType: nil)
+      watch(activity, as: "shift")
       note("started")
       return true
     } catch {

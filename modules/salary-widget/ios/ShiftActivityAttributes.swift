@@ -12,8 +12,8 @@ import ActivityKit
 @available(iOS 16.1, *)
 struct ShiftActivityAttributes: ActivityAttributes {
   public struct ContentState: Codable, Hashable {
-    /// Counting up from here gives today's hours: the shift start minus the
-    /// hours already logged earlier today (the same as the widget's timer).
+    /// The timer counts up from here: the running shift's start (ron,
+    /// 2026-12-21: only the running shift, not hours saved earlier today).
     var timerStart: Date
     /// When the running shift was clocked in.
     var clockStart: Date

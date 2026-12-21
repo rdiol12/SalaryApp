@@ -6,7 +6,7 @@ describe("buildShiftActivity", () => {
     expect(buildShiftActivity(null)).toBeNull();
   });
 
-  it("counts today's earlier hours into the timer like the widget", () => {
+  it("counts only the running shift, not hours saved earlier today", () => {
     const a = buildShiftActivity(
       {
         clockStart: "2026-12-19T12:00:00.000Z",
@@ -18,7 +18,7 @@ describe("buildShiftActivity", () => {
     );
     expect(a).toEqual({
       jobName: "מסעדה",
-      timerStart: "2026-12-19T10:30:00.000Z",
+      timerStart: "2026-12-19T12:00:00.000Z",
       clockStart: "2026-12-19T12:00:00.000Z",
       targetAt: "2026-12-19T18:30:00.000Z",
       alertHours: 9,

@@ -217,8 +217,8 @@ class SalaryWidgetProvider : AppWidgetProvider() {
       v.setViewVisibility(ids.dot, if (start != null) View.VISIBLE else View.GONE)
       v.setTextViewText(ids.label, if (start != null) "במשמרת" else idle)
       if (start != null) {
-        // Counts up from the shift start, plus hours already logged today.
-        val countFrom = start.time - (logged * 3_600_000).toLong()
+        // Counts the running shift only, like the clock in the app.
+        val countFrom = start.time
         val base = SystemClock.elapsedRealtime() - (System.currentTimeMillis() - countFrom)
         v.setChronometer(ids.timer, base, null, true)
         v.setViewVisibility(ids.timer, View.VISIBLE)

@@ -84,9 +84,63 @@ struct BayitAppQuery: EntityStringQuery {
   }
 }
 
+/// What a home screen shortcut keeps: the app's label as plain text
+/// ("💰 שכר"). Shortcuts keeps text as is, so running the shortcut never
+/// looks the app up again (a saved app entity was looked up on every run,
+/// and when that came back empty Shortcuts asked for the app each time).
+private func appLabels() -> [(label: String, app: BayitIndex.App)] {
+  var seen: [String: Int] = [:]
+  return BayitIndex.load().map { app in
+    let base = (app.emoji ?? "").isEmpty ? app.name : "\(app.emoji!) \(app.name)"
+    seen[base, default: 0] += 1
+    let n = seen[base]!
+    return (n > 1 ? "\(base) (\(n))" : base, app)
+  }
+}
+
+/// The app a label stands for: its label, its id, or its name.
+private func appIdFor(_ text: String) -> String {
+  let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+  let list = appLabels()
+  if let hit = list.first(where: { $0.label == t }) { return hit.app.id }
+  if let hit = list.first(where: { $0.app.id == t }) { return hit.app.id }
+  if let hit = list.first(where: { $0.app.name == t }) { return hit.app.id }
+  if t == "שכר" || t.lowercased() == "salary" { return "salary" }
+  return t
+}
+
+@available(iOS 16.0, *)
+struct BayitAppLabels: DynamicOptionsProvider {
+  func results() async throws -> [String] {
+    appLabels().map { $0.label }
+  }
+}
+
+/// The action for home screen icons: pick the app once, it stays picked.
+@available(iOS 16.0, *)
+struct OpenBayitAppByNameIntent: AppIntent {
+  static var title: LocalizedStringResource = "פתיחת אפליקציה בבית"
+  static var description = IntentDescription("פותח אפליקציה מתוך בית. מתאים לאייקון במסך הבית.")
+  static var openAppWhenRun: Bool = true
+
+  @Parameter(title: "אפליקציה", optionsProvider: BayitAppLabels())
+  var app: String
+
+  static var parameterSummary: some ParameterSummary {
+    Summary("פתיחת \(\.$app)")
+  }
+
+  @MainActor
+  func perform() async throws -> some IntentResult {
+    openInBayit(appLink(appIdFor(app)))
+    return .result()
+  }
+}
+
+/// For Siri ("פתח את מים בבית"): the app as an entity Siri can match by name.
 @available(iOS 16.0, *)
 struct OpenBayitAppIntent: AppIntent {
-  static var title: LocalizedStringResource = "פתיחת אפליקציה בבית"
+  static var title: LocalizedStringResource = "פתיחת אפליקציה בבית (סירי)"
   static var description = IntentDescription("פותח אפליקציה מתוך בית.")
   static var openAppWhenRun: Bool = true
 

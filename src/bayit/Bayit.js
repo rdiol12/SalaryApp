@@ -110,7 +110,9 @@ import { themeOverrideOf, fontFamilyFor } from "./engine/miniAppTheme.js";
 import { readMiniAppFiles, writeMiniAppFiles, keepImage, readOutsideFile } from "./engine/miniAppFiles.js";
 import { loadAllAppDbs, allAppDbs, restoreAppDbs } from "./engine/appDb.js";
 import { copyOpenedFile } from "../shared/widgetBridge.js";
-import useMiniAppLinks from "./hooks/useMiniAppLinks.js";
+import useMiniAppLinks, { peekStartLink } from "./hooks/useMiniAppLinks.js";
+import { appIdOfQuickAction } from "./engine/appSystem.js";
+import { initialQuickAction } from "../apps/salary/utils/quickActions.js";
 import useAppWidgets from "./hooks/useAppWidgets.js";
 import useAppSystem, { noteAppOpened } from "./hooks/useAppSystem.js";
 import { appIndex, appsForShare, pickedShareApp } from "./engine/appSystem.js";
@@ -130,6 +132,15 @@ import * as IpaFS from "expo-file-system/legacy";
 import { SALARY_ICON_BASE64, SALARY_ICON_URI } from "../apps/salary/salaryIcon.js";
 import AppSplash from "./AppSplash.js";
 import { APP_ICON_BASE64 } from "./engine/appIconBase64.js";
+
+/** An app picked from the long-press menu of בית's icon, at launch. */
+const safeQuickActionApp = () => {
+  try {
+    return appIdOfQuickAction(initialQuickAction()) || null;
+  } catch {
+    return null;
+  }
+};
 
 /** Time in the background after which the app lock asks again. */
 const LOCK_AFTER_MS = 60 * 1000;
@@ -201,7 +212,12 @@ export default function App() {
     const finish = (url) => {
       if (done) return;
       done = true;
-      const id = miniAppIdFromUrl(url);
+      // A home screen icon: its link, or the link a Shortcuts icon left
+      // ("פתיחת אפליקציה בבית"), or an app on the long-press menu.
+      const id =
+        miniAppIdFromUrl(url) ||
+        miniAppIdFromUrl(peekStartLink()) ||
+        safeQuickActionApp();
       if (id === SALARY_APP_ID) setHomeOpen(false);
       else if (id) setLinkApp(id);
       setLaunchLink(id || null);

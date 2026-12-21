@@ -88,9 +88,16 @@ const minutesOf = (hhmm) => {
  * running one (a planned 08:00-16:00, or the clocked job's own entry, which
  * the clock merges or replaces on clock-out) would otherwise be added on top
  * and the timer showed 8 hours too many.
+ *
+ * When the worker chose at clock-in what to do with the clocked job's shift
+ * already on the day (clockMode), that choice decides: "add" counts it in
+ * today's hours, and "replace" leaves it out.
  */
-export const countsBeforeClock = (shift, jobId, clockStart, clockJobId) => {
+export const countsBeforeClock = (shift, jobId, clockStart, clockJobId, clockMode = null) => {
   if (!clockStart) return true;
+  const sameJob = clockJobId == null || jobId === clockJobId;
+  if (sameJob && clockMode === "add") return true;
+  if (sameJob && clockMode === "replace") return false;
   const start = new Date(clockStart);
   const clockMin = start.getHours() * 60 + start.getMinutes();
   const s = minutesOf(shift.startTime);
@@ -131,6 +138,8 @@ export function buildShiftActivity(snapshot, jobName = "") {
  * @param now current time
  * @param clockJobId job the running shift belongs to
  * @param extra.card  a number card the user put on the widget ({ label, value } text)
+ * @param extra.clockMode "add" | "replace" | null: what the running shift does
+ *   to the clocked job's shift already on the day (see countsBeforeClock)
  */
 export function buildWidgetSnapshot(
   fullConfig,
@@ -158,7 +167,7 @@ export function buildWidgetSnapshot(
     const shiftsMap = shiftsByJob?.[job.id] || {};
     const today = shiftsMap[todayStr];
     const jobToday =
-      today && isWorkShift(today) && countsBeforeClock(today, job.id, clockStart, clockJobId)
+      today && isWorkShift(today) && countsBeforeClock(today, job.id, clockStart, clockJobId, extra?.clockMode || null)
         ? Number(today.totalHours || 0)
         : 0;
     todayHours += jobToday;

@@ -8,6 +8,11 @@ const STORAGE_KEY = "active_shift_clock";
  * home screen quick actions (long-press on the app icon) share it.
  * `jobId` is the job the running shift belongs to (null for clocks started
  * before jobs were tracked: those go to the active job).
+ *
+ * `mode` is what the worker chose when the day already had a shift:
+ * "add" (the new shift is added to it on clock-out) or "replace" (it is
+ * saved over it). null when the day was empty: clock-out asks then. The
+ * timer always shows the running shift only (ron's choice, 2026-12-21).
  */
 export default function useShiftClock() {
   const [loaded, setLoaded] = useState(false);
@@ -15,6 +20,7 @@ export default function useShiftClock() {
   const [startTime, setStartTime] = useState(null); // Date object
   const [jobId, setJobId] = useState(null);
   const [elapsed, setElapsed] = useState(0); // seconds
+  const [mode, setMode] = useState(null); // "add" | "replace" | null
   const intervalRef = useRef(null);
 
   // Load from AsyncStorage on mount
@@ -26,6 +32,7 @@ export default function useShiftClock() {
           const start = new Date(data.startTime);
           setStartTime(start);
           setJobId(data.jobId || null);
+          setMode(data.mode || null);
           setClockedIn(true);
           setElapsed(Math.floor((Date.now() - start.getTime()) / 1000));
         }
@@ -46,12 +53,14 @@ export default function useShiftClock() {
     return () => clearInterval(intervalRef.current);
   }, [clockedIn, startTime]);
 
-  const clockIn = useCallback(async (forJobId = null) => {
+  const clockIn = useCallback(async (forJobId = null, opts = {}) => {
     const now = new Date();
-    const data = { startTime: now.toISOString(), jobId: forJobId || null };
+    const m = opts?.mode === "add" || opts?.mode === "replace" ? opts.mode : null;
+    const data = { startTime: now.toISOString(), jobId: forJobId || null, mode: m };
     await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data));
     setStartTime(now);
     setJobId(forJobId || null);
+    setMode(m);
     setClockedIn(true);
     setElapsed(0);
   }, []);
@@ -78,26 +87,30 @@ export default function useShiftClock() {
     const dateStr = `${y}-${m}-${d}`;
 
     const shiftJobId = jobId;
+    const shiftMode = mode;
     await AsyncStorage.removeItem(STORAGE_KEY);
     setClockedIn(false);
     setStartTime(null);
     setJobId(null);
+    setMode(null);
     setElapsed(0);
 
     return {
       jobId: shiftJobId,
+      mode: shiftMode,
       date: dateStr,
       startTime: startStr,
       endTime: endStr,
       totalHours: totalHours.toFixed(2),
     };
-  }, [startTime, jobId]);
+  }, [startTime, jobId, mode]);
 
   const cancel = useCallback(async () => {
     await AsyncStorage.removeItem(STORAGE_KEY);
     setClockedIn(false);
     setStartTime(null);
     setJobId(null);
+    setMode(null);
     setElapsed(0);
   }, []);
 
@@ -115,6 +128,7 @@ export default function useShiftClock() {
     clockedIn,
     startTime,
     jobId,
+    mode,
     elapsed,
     formatElapsed,
     clockIn,

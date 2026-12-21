@@ -46,8 +46,6 @@ struct AppWidgetFeed: Decodable {
     var link: String? = nil
     let sizes: Sizes
     var lock: Lock? = nil
-    /// True for an app with no widget of its own (icon and name only).
-    var basic: Bool? = nil
 
     func items(for family: WidgetFamily) -> [Item] {
       switch family {

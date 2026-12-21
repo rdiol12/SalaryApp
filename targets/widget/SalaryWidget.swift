@@ -744,8 +744,9 @@ extension WidgetSnapshot {
 /// it no sizes (`supportedFamilies([])`): the first cost the shift's Live
 /// Activity (builds 1.9 to 1.9.2 picked a list per launch) and stopped all
 /// widgets when the list changed (1.9.1); the second stopped all widgets
-/// (1.12 to 1.18). The per-app places (AppSlotWidgets.swift) are therefore
-/// always all here. A widget group holds at most ten entries.
+/// (1.12 to 1.18). The per-app entries (AppSlotWidgets.swift) stay out of the
+/// list: even as four fixed entries (PR 159) they made the shift's Live
+/// Activity disappear again. "אפליקציות בית" shows any app.
 @main
 struct SalaryWidgets: WidgetBundle {
   /// The first thing the extension runs: tells בית's phone check it started.
@@ -762,11 +763,6 @@ struct SalaryWidgets: WidgetBundle {
     if #available(iOSApplicationExtension 17.0, *) {
       BayitAppsWidget()
     }
-    // The apps' own places in the widget list (AppSlotWidgets.swift).
-    BayitApp1()
-    BayitApp2()
-    BayitApp3()
-    BayitApp4()
   }
 }
 

@@ -61,13 +61,22 @@ struct AppWidgetFeed: Decodable {
 
   static let key = SalarySharedGroup.appWidgetsKey
 
+  /// The feed בית last wrote. The widget list asks for it once per place
+  /// (sixteen), so it is decoded again only when בית has written a new one.
   static func load() -> AppWidgetFeed? {
-    guard
-      let json = SalarySharedGroup.defaults()?.string(forKey: key),
-      let data = json.data(using: .utf8)
-    else { return nil }
-    return try? JSONDecoder().decode(AppWidgetFeed.self, from: data)
+    guard let json = SalarySharedGroup.defaults()?.string(forKey: key) else { return nil }
+    cacheLock.lock()
+    defer { cacheLock.unlock() }
+    if json == cachedJSON { return cachedFeed }
+    let feed = json.data(using: .utf8).flatMap { try? JSONDecoder().decode(AppWidgetFeed.self, from: $0) }
+    cachedJSON = json
+    cachedFeed = feed
+    return feed
   }
+
+  private static let cacheLock = NSLock()
+  private static var cachedJSON: String?
+  private static var cachedFeed: AppWidgetFeed?
 
   static let preview = AppWidgetFeed(rtl: true, apps: [
     App(id: "preview", name: "מים", emoji: "💧", color: "#3E8ED0",

@@ -14,7 +14,7 @@ import { darkTheme as T, themedStyles } from "../shared/theme.js";
 import { t, isRTL, appName } from "../shared/i18n";
 import { SALARY_ICON_URI } from "../apps/salary/salaryIcon.js";
 import { SALARY_APP_ID } from "./Launcher.js";
-import { nativeSelfTest, probeWidgets } from "../shared/widgetBridge.js";
+import { nativeSelfTest, probeWidgets, widgetDiagnostics } from "../shared/widgetBridge.js";
 
 /**
  * Checks this build's phone parts (widgets, Siri, share menu, Live
@@ -25,6 +25,7 @@ import { nativeSelfTest, probeWidgets } from "../shared/widgetBridge.js";
 async function runSelfTest(setBusy) {
   setBusy(true);
   const live = await probeWidgets(8);
+  const facts = await widgetDiagnostics();
   setBusy(false);
   const rows = nativeSelfTest();
   if (!rows) {
@@ -35,6 +36,9 @@ async function runSelfTest(setBusy) {
   const lines = rows.map((r) => `${r.ok ? "✓" : "✗"} ${r.name}${r.note && (!r.ok || r.always) ? ` (${r.note})` : ""}`);
   if (live !== null) {
     lines.unshift(live ? `✓ Widget live (8s):\n${live}` : "✗ Widget live (8s): the widget part did not start", "");
+  }
+  if (facts) {
+    lines.unshift(facts, "");
   }
   Alert.alert(t("בדיקת הטלפון"), lines.join("\n"));
 }

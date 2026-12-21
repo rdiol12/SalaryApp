@@ -147,6 +147,12 @@ public class SalaryWidgetBridgeModule: Module {
       BayitSystem.probeWidgets(seconds: seconds) { promise.resolve($0) }
     }
 
+    /// How the installed widget extension is signed, which widgets are on
+    /// screens, and a 5 second test Live Activity (text, one fact per line).
+    AsyncFunction("widgetDiagnostics") { (promise: Promise) in
+      BayitSystem.widgetDiagnostics { promise.resolve($0) }
+    }
+
     /// The App Group in use, or nil: shows whether the widget can get data.
     Function("getAppGroup") { () -> String? in
       SalarySharedGroup.resolve()

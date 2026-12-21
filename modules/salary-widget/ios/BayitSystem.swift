@@ -282,9 +282,12 @@ enum BayitSystem {
   private static func liveActivityTest() -> String {
     #if canImport(ActivityKit)
     if #available(iOS 16.2, *) {
-      let running = Activity<ShiftActivityAttributes>.activities.count
-      guard ActivityAuthorizationInfo().areActivitiesEnabled else { return "Live Activity: turned off in Settings" }
-      if running > 0 { return "Live Activity: \(running) running now" }
+      let last = UserDefaults.standard.string(forKey: ShiftActivity.lastKey) ?? "never asked"
+      let all = Activity<ShiftActivityAttributes>.activities
+      let states = all.map { "\($0.activityState)" }.joined(separator: ", ")
+      let head = "Shift timer: last \(last)"
+      guard ActivityAuthorizationInfo().areActivitiesEnabled else { return head + "\nLive Activity: turned off in Settings" }
+      if !all.isEmpty { return head + "\nLive Activity: \(all.count) now (\(states))" }
       let now = Date()
       let state = ShiftActivityAttributes.ContentState(
         timerStart: now, clockStart: now, targetAt: nil, alertHours: nil, alertAt: nil)
@@ -296,9 +299,9 @@ enum BayitSystem {
         DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
           Task { await activity.end(nil, dismissalPolicy: .immediate) }
         }
-        return "Live Activity: test started (look at the island for 5s)"
+        return head + "\nLive Activity: test started (look at the island for 5s)"
       } catch {
-        return "Live Activity: failed: \(error)"
+        return head + "\nLive Activity: failed: \(error)"
       }
     }
     #endif

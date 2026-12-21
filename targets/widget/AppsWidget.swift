@@ -97,7 +97,7 @@ struct BayitAppChoice: AppEntity {
   let emoji: String
 
   static var typeDisplayRepresentation: TypeDisplayRepresentation = "אפליקציה"
-  static var defaultQuery = BayitAppQuery()
+  static var defaultQuery = BayitAppChoiceQuery()
 
   var displayRepresentation: DisplayRepresentation {
     DisplayRepresentation(title: "\(emoji.isEmpty ? "" : emoji + " ")\(name)")
@@ -111,8 +111,14 @@ struct BayitAppChoice: AppEntity {
 }
 
 /// The apps in the feed: whatever בית last wrote, so new apps appear by themselves.
+///
+/// Its name must differ from every App Intents type in the app itself
+/// (targets/intents/BayitIntents.swift has its own BayitAppQuery). iOS reads
+/// the app's and the widget's App Intents as one set; when both had a
+/// BayitAppQuery (build 1.12 on), no בית widget showed in the home screen or
+/// lock screen lists.
 @available(iOSApplicationExtension 17.0, *)
-struct BayitAppQuery: EntityQuery {
+struct BayitAppChoiceQuery: EntityQuery {
   func entities(for identifiers: [String]) async throws -> [BayitAppChoice] {
     let apps = AppWidgetFeed.load()?.apps ?? []
     return apps.filter { identifiers.contains($0.id) }.map(BayitAppChoice.init)

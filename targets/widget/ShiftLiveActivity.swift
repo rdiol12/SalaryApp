@@ -32,11 +32,22 @@ enum ShiftStyle {
 struct ShiftLiveActivity: Widget {
   var body: some WidgetConfiguration {
     ActivityConfiguration(for: ShiftActivityAttributes.self) { context in
-      ShiftLockScreenView(context: context)
-        .environment(\.layoutDirection, .rightToLeft)
-        .activityBackgroundTint(ShiftStyle.blueDeep)
-        .activitySystemActionForegroundColor(.white)
-        .widgetURL(WidgetLink.openApp)
+      // Shows in בית's phone check that iOS asked for the drawing.
+      let _ = WidgetLog.note("טיימר משמרת", context.attributes.jobName == ShiftActivityAttributes.testJobName ? "test" : "ok", since: Date())
+      if context.attributes.jobName == ShiftActivityAttributes.testJobName {
+        // The phone check's test: plain text only.
+        Text("בדיקת הטלפון: הטיימר מצויר ✓")
+          .font(.system(size: 17, weight: .bold))
+          .foregroundColor(.white)
+          .padding(20)
+          .activityBackgroundTint(ShiftStyle.blueDeep)
+      } else {
+        ShiftLockScreenView(context: context)
+          .environment(\.layoutDirection, .rightToLeft)
+          .activityBackgroundTint(ShiftStyle.blueDeep)
+          .activitySystemActionForegroundColor(.white)
+          .widgetURL(WidgetLink.openApp)
+      }
     } dynamicIsland: { context in
       DynamicIsland {
         DynamicIslandExpandedRegion(.leading) {

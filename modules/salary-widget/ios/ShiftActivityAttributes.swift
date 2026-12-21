@@ -26,5 +26,10 @@ struct ShiftActivityAttributes: ActivityAttributes {
 
   /// The job the shift is clocked in for ("" with a single job).
   var jobName: String
+
+  /// The job name of the test activity that בית's phone check starts. The
+  /// widget draws that one as plain text, to tell a drawing problem in the
+  /// real timer from one in iOS.
+  static let testJobName = "בדיקת הטלפון"
 }
 #endif

@@ -202,7 +202,7 @@ enum ShiftActivity {
 
   /// What the last call did, for בית's phone check ("בדיקת הטלפון").
   static let lastKey = "shiftActivity.last"
-  static let testName = "בדיקת הטלפון"
+  static let testName = ShiftActivityAttributes.testJobName
 
   private static func note(_ text: String) {
     let time = DateFormatter()

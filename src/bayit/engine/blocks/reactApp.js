@@ -30,6 +30,7 @@ import ReactTree from "../react/ReactTree.js";
 import { loadAppDb, saveAppDb, usesAppDb } from "../appDb.js";
 import { t, isRTL } from "../../../shared/i18n";
 import { applyTree } from "../react/treePatch.js";
+import { activeAppId } from "../activeApp.js";
 
 export const EXAMPLE_REACT = `import { useState } from "react";
 import { View, Text, Pressable, TextInput, StyleSheet } from "react-native";
@@ -335,10 +336,14 @@ export function ReactAppBlock({ code, height, engine, data: screenData = null, b
   }, [host, code, modulesKey, mini?.packagesAt, restarts]);
 
   // The phone's "back": the app goes one screen back if it can (see appBack).
+  const miniIdRef = useRef(null);
+  miniIdRef.current = mini?.id || null;
   useEffect(() => {
     const ask = () =>
       new Promise((resolve) => {
         if (!session.current) return resolve(false);
+        // Only the app on screen goes back (others stay open, hidden).
+        if ((miniIdRef.current || null) !== activeAppId()) return resolve(false);
         const id = ++backSeq;
         backWaiting.current.set(id, resolve);
         session.current.send({ type: "navBack", id });

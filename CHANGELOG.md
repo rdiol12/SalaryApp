@@ -4,6 +4,11 @@ Every change to בית (Bayit, formerly SalaryApp), newest first, grouped by wha
 Each line links to its pull request. Builds are numbered by hand since PR 81,
 so a change reaches the phone in the first build made after it merged.
 
+## December 22, 2026
+
+### Apps inside בית
+- Several apps can be open at once. Leaving an app (its handle, its chevron, the salary app's home button) keeps it open, just as it was left: its page, typed text, scroll and anything it was running. Up to 4 apps you built stay open, plus the salary app; opening a fifth closes the one used longest ago. A new "אפליקציות פתוחות" switcher (the button next to settings on בית's home screen, or a long press on an app's handle, chevron or the salary app's home button) shows each open app as a card with a picture of its screen. Tap a card to go back to that app, swipe it up or tap its ✕ to close it, or "סגירת הכל". The pictures need the new build; until then the cards show the app's icon. .ipa apps still run one at a time (an iOS limit) ([#PR](https://github.com/rdiol12/SalaryApp/pulls))
+
 ## December 21, 2026
 
 ### Widgets

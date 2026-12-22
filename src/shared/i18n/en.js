@@ -1296,6 +1296,13 @@ export default {
   "לפתוח במסך הבית": "Open on the home screen",
   "כן, לפתוח ישר": "Yes, open it right away",
   "כל האפליקציות שלך במקום אחד": "All your apps in one place",
+  // The open apps switcher (src/bayit/OpenApps.js).
+  "אפליקציות פתוחות": "Open apps",
+  "אין אפליקציות פתוחות": "No open apps",
+  "סגירת הכל": "Close all",
+  "סגירת {0}": "Close {0}",
+  "פתיחת {0}": "Open {0}",
+  "מחליקים כרטיס למעלה כדי לסגור אותו": "Swipe a card up to close it",
   "אפליקציה": "App",
   "חדשה או עריכה": "New or edit",
   "לפתוח ישר כש{0} נפתח": "Open it right away when {0} opens",

@@ -92,7 +92,7 @@ import { t as tr, setLanguage, detectLanguage, appName } from "../shared/i18n";
 import { ScriptHostProvider, useScriptHost } from "./engine/scripts/ScriptHost.js";
 import { ScriptTriggers } from "./engine/scripts/triggers.js";
 import { runScriptWith } from "./engine/blocks/script.js";
-import MiniAppScreen, { useMiniAppEngine } from "./engine/MiniAppScreen.js";
+import { useMiniAppEngine } from "./engine/MiniAppScreen.js";
 import MiniAppsManager, { importPicked, HomeScreenSheet } from "./engine/MiniAppsManager.js";
 import {
   getMiniApps,
@@ -117,7 +117,9 @@ import useAppWidgets from "./hooks/useAppWidgets.js";
 import useAppSystem, { noteAppOpened } from "./hooks/useAppSystem.js";
 import { appIndex, appsForShare, pickedShareApp } from "./engine/appSystem.js";
 import { giveShareTo } from "./engine/shareInbox.js";
-import { setLaunch } from "./engine/appExtras.js";
+import { setLaunch, hasLaunch } from "./engine/appExtras.js";
+import { RunningApp, AppSwitcher, withOpened, snapView } from "./OpenApps.js";
+import { setActiveAppId } from "./engine/activeApp.js";
 import { isKnownBlockType } from "./engine/registry.js";
 import { runPhoneAction } from "./engine/phoneActions.js";
 import { scheduleAppNotification, notificationsAllowed, mayShowNotification, askNotificationsText, saveAppNotificationIcon } from "./engine/appNotifications.js";
@@ -195,7 +197,20 @@ export default function App() {
 
   // A mini app open full screen (from "My apps" or its home screen icon).
   // Its own look replaces the app's while it is open.
+  // (The app on screen. Others may be open behind it: openIds.)
   const [openMiniId, setOpenMiniId] = useState(null);
+  setActiveAppId(openMiniId);
+  // Every app open now, the salary app included, oldest first. The ones not
+  // on screen stay mounted, hidden, as they were left (OpenApps.js), until
+  // they are closed in the open apps switcher.
+  const [openIds, setOpenIds] = useState([]);
+  // A picture of each open app's screen, for its card in the switcher.
+  const [appSnaps, setAppSnaps] = useState({});
+  const [switcherOpen, setSwitcherOpen] = useState(false);
+  // Bumped to start an open app over (it was opened with something new to read).
+  const [appRuns, setAppRuns] = useState({});
+  const salaryViewRef = useRef(null);
+  const resetSalaryView = useRef(null);
   // Bayit's home screen (Launcher): every app as a tile. It covers the
   // salary app, which stays mounted under it so its month, tab and open
   // sheets are kept when the user comes back.
@@ -237,12 +252,42 @@ export default function App() {
   const openSalary = () => {
     setOpenMiniId(null);
     setHomeOpen(false);
+    setSwitcherOpen(false);
   };
-  // Closing an app goes back to the home screen.
+  // The salary app is on screen: it counts as open (for the switcher).
+  useEffect(() => {
+    if (!homeOpen && !openMiniId) setOpenIds((ids) => (ids[ids.length - 1] === SALARY_APP_ID ? ids : withOpened(ids, SALARY_APP_ID)));
+  }, [homeOpen, openMiniId]);
+  // Leaving an app goes back to the home screen; the app stays open.
   const closeMini = () => {
     setOpenMiniId(null);
     setHomeOpen(true);
   };
+  // From the salary app to the home screen (or the switcher), with a
+  // picture of where it was left.
+  const leaveSalary = async (toSwitcher) => {
+    const uri = await snapView(salaryViewRef);
+    if (uri) setAppSnaps((m) => ({ ...m, [SALARY_APP_ID]: uri }));
+    if (toSwitcher) setSwitcherOpen(true);
+    else setHomeOpen(true);
+  };
+  // Closing an app for real (the switcher, or the app ended itself).
+  const quitApp = (id) => {
+    setOpenIds((ids) => ids.filter((x) => x !== id));
+    setAppSnaps(({ [id]: _, ...rest }) => rest);
+    if (id === SALARY_APP_ID) {
+      // It stays mounted under the home screen: back to its first screen.
+      setModals((m) => Object.fromEntries(Object.keys(m).map((k) => [k, false])));
+      setDisplayDate(new Date());
+      resetSalaryView.current?.();
+      setHomeOpen(true);
+    } else if (openMiniIdRef.current === id) {
+      setOpenMiniId(null);
+      setHomeOpen(true);
+    }
+  };
+  const openMiniIdRef = useRef(openMiniId);
+  openMiniIdRef.current = openMiniId;
   const openMini = openMiniId ? findMiniApp(fullConfig, openMiniId) : null;
   const miniOverride = openMini ? themeOverrideOf(openMini.theme, openMini.id) : null;
   if (miniOverride) miniOverride.fontFamily = fontFamilyFor(miniOverride.font, Platform.OS);
@@ -322,6 +367,12 @@ export default function App() {
     const start = config.defaultView || "calendar";
     if ((config.enabledModules || {})[start] !== false && layout.pages[start]) setViewMode(start);
   }, [settingsLoaded, safeMode.ready]);
+  // Closing the salary app in the switcher: back on its start screen.
+  resetSalaryView.current = () => {
+    const start = config.defaultView || "calendar";
+    if ((config.enabledModules || {})[start] !== false && layout.pages[start]) setViewMode(start);
+    setAllJobsView(false);
+  };
   // Lets the calendar grid claim horizontal swipes (month change) first;
   // swipes elsewhere on the calendar page switch tabs like other pages.
   const calendarMonthPanRef = useRef(null);
@@ -702,7 +753,7 @@ export default function App() {
     // Mini apps. setStore only means something inside one (MiniAppScreen).
     setStore: () => {},
     openMiniApp: ({ id }) => openMiniAppById(id),
-    closeMiniApp: () => closeMini(),
+    closeMiniApp: () => openMiniIdRef.current && quitApp(openMiniIdRef.current),
   });
   const engine = {
     data: buildDataContext({
@@ -748,19 +799,20 @@ export default function App() {
 
   // ---- Mini apps ----
   const miniApps = getMiniApps(fullConfig);
-  const [miniPageId, setMiniPageId] = useState(null);
   const [miniManager, setMiniManager] = useState(null); // { appId? } while open
   const [miniEditId, setMiniEditId] = useState(null); // mini app whose screens are being edited
-  const openMiniLayout = openMini ? miniAppLayout(openMini, isKnownBlockType).layout : null;
   function openMiniAppById(id) {
     const app = findMiniApp(fullConfigRef.current, id);
     if (!app) {
       if (id) Alert.alert("", tr("האפליקציה הזו לא נמצאה. אולי היא נמחקה."));
       return;
     }
-    const { layout: l } = miniAppLayout(app, isKnownBlockType);
-    const start = app.behavior?.startPage;
-    setMiniPageId(start && l.pages[start] ? start : l.tabs[0]);
+    // Already open: found as it was left, unless it was opened with
+    // something new to read (a share, a widget button, another app), which
+    // it reads as it starts.
+    if (hasLaunch(id)) setAppRuns((m) => ({ ...m, [id]: (m[id] || 0) + 1 }));
+    setOpenIds((ids) => withOpened(ids, id));
+    setSwitcherOpen(false);
     setOpenMiniId(id);
     noteAppOpened(id);
   }
@@ -790,45 +842,6 @@ export default function App() {
     ]);
   };
   const saveMiniStore = (id, store) => updateFullConfig((c) => setMiniAppStore(c, id, store));
-  const miniEngine = useMiniAppEngine({
-    engine,
-    app: openMini,
-    layout: openMiniLayout,
-    store: openMini ? getMiniAppStore(fullConfig, openMini.id) : null,
-    onSaveStore: (store) => openMini && saveMiniStore(openMini.id, store),
-    onSetPermission: (key, value) =>
-      openMini && changeMiniApp(openMini.id, (a) => ({ ...a, permissions: { ...(a.permissions || {}), [key]: value } })),
-    // api.widget.set / clear: the app's home screen widget is part of the app.
-    onSetWidget: (widget) =>
-      openMini &&
-      JSON.stringify(openMini.widget || null) !== JSON.stringify(widget || null) &&
-      changeMiniApp(openMini.id, (a) => {
-        const next = { ...a };
-        if (widget) next.widget = widget;
-        else delete next.widget;
-        return next;
-      }),
-    // api.badge / api.actions / api.share.accept: saved with the app (appSystem.js).
-    onUpdateApp: (patch) => {
-      if (!openMini) return;
-      const apply = (a) => {
-        const next = { ...a };
-        for (const k of ["badge", "actions", "receives"]) {
-          if (!(k in patch)) continue;
-          const v = patch[k];
-          if (!v || (Array.isArray(v) && !v.length)) delete next[k];
-          else next[k] = v;
-        }
-        return next;
-      };
-      // Apps set these every time they start: save only a real change.
-      if (JSON.stringify(apply(openMini)) === JSON.stringify(openMini)) return;
-      changeMiniApp(openMini.id, apply);
-    },
-    onClose: closeMini,
-    pageId: miniPageId,
-    setPageId: setMiniPageId,
-  });
   // The mini app whose screens are open in the layout editor, and an
   // engine for its test runs.
   const editMini = miniEditId ? findMiniApp(fullConfig, miniEditId) : null;
@@ -1146,7 +1159,7 @@ export default function App() {
         <BottomSheetModalProvider>
           {/* Not flattened away (Android), so the floating tab bar's zIndex
               stays inside this view and the bottom sheets draw above it. */}
-          <SafeAreaView style={styles.container} collapsable={false}>
+          <SafeAreaView ref={salaryViewRef} style={styles.container} collapsable={false}>
             <StatusBar style={T.statusBar} />
 
             <Header
@@ -1154,7 +1167,8 @@ export default function App() {
               title={currentPage?.title}
               setViewMode={setViewMode}
               onOpenMenu={() => setDrawerOpen(true)}
-              onHome={() => setHomeOpen(true)}
+              onHome={() => leaveSalary(false)}
+              onHomeLongPress={() => leaveSalary(true)}
             />
 
             <JobSwitcher
@@ -1409,6 +1423,8 @@ export default function App() {
                   askAddToHomeOnce(id);
                 }}
                 onManageApps={() => setMiniManager({})}
+                openCount={openIds.length}
+                onOpenSwitcher={() => setSwitcherOpen(true)}
                 // בית's own settings; the salary app's settings are inside it.
                 onOpenSettings={() => setBayitSettings(true)}
                 onAddToHome={(id) => addToHomeFor(id)}
@@ -1423,21 +1439,54 @@ export default function App() {
                 }
               />
             ) : null}
-            {openMini && openMiniLayout && miniEngine ? (
-              <MiniAppScreen
-                app={openMini}
-                layout={openMiniLayout}
-                miniEngine={miniEngine}
-                pageId={openMiniLayout.pages[miniPageId] ? miniPageId : openMiniLayout.tabs[0]}
-                setPageId={setMiniPageId}
-                onClose={closeMini}
-                onEdit={() => {
-                  const id = openMini.id;
-                  closeMini();
-                  setMiniManager({ appId: id });
-                }}
-              />
-            ) : null}
+            {/* Every open app the user built; only the one on screen shows. */}
+            {openIds.map((id) => {
+              if (id === SALARY_APP_ID) return null;
+              const app = findMiniApp(fullConfig, id);
+              if (!app) return null;
+              return (
+                <RunningApp
+                  key={`${id}:${appRuns[id] || 0}`}
+                  app={app}
+                  engine={engine}
+                  store={getMiniAppStore(fullConfig, id)}
+                  active={openMiniId === id}
+                  onSaveStore={(store) => saveMiniStore(id, store)}
+                  onChangeApp={(change) => changeMiniApp(id, change)}
+                  onHome={closeMini}
+                  onQuit={() => quitApp(id)}
+                  onEdit={() => {
+                    quitApp(id);
+                    setMiniManager({ appId: id });
+                  }}
+                  onSwitcher={() => setSwitcherOpen(true)}
+                  onSnap={(uri) => setAppSnaps((m) => ({ ...m, [id]: uri }))}
+                />
+              );
+            })}
+            <AppSwitcher
+              visible={switcherOpen}
+              items={openIds
+                .slice()
+                .reverse()
+                .map((id) => {
+                  if (id === SALARY_APP_ID) return { id, name: tr("שכר"), iconUri: SALARY_ICON_URI, snap: appSnaps[id], note: salaryNote() };
+                  const app = findMiniApp(fullConfig, id);
+                  return app ? { id, name: app.name || tr("אפליקציה"), emoji: app.emoji, color: app.color, snap: appSnaps[id] } : null;
+                })
+                .filter(Boolean)}
+              onOpen={(id) => (id === SALARY_APP_ID ? openSalary() : openMiniAppById(id))}
+              onCloseApp={quitApp}
+              onCloseAll={() => {
+                [...openIds].forEach(quitApp);
+                setSwitcherOpen(false);
+              }}
+              onDismiss={() => setSwitcherOpen(false)}
+              onHome={() => {
+                setSwitcherOpen(false);
+                closeMini();
+              }}
+            />
             <NotifyIconKeeper apps={miniApps} />
             <BayitSettings
               visible={bayitSettings}
@@ -1508,7 +1557,7 @@ export default function App() {
               onAddApps={(apps) => updateFullConfig((c) => apps.reduce((acc, a) => saveMiniApp(acc, a), c))}
               onDeleteApp={(id) => {
                 const app = miniApps.find((a) => a.id === id);
-                if (openMiniId === id) setOpenMiniId(null);
+                quitApp(id);
                 updateFullConfig((c) => removeMiniApp(c, id));
                 deleteAppFiles(app || { id });
               }}

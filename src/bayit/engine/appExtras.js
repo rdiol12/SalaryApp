@@ -283,6 +283,8 @@ const MAX_INBOX = 50;
 export function setLaunch(appId, launch) {
   if (appId) launches[appId] = launch;
 }
+/** True when the app has a launch waiting (it was opened with something to read). */
+export const hasLaunch = (appId) => !!appId && appId in launches;
 export function takeLaunch(appId) {
   const v = launches[appId] ?? null;
   delete launches[appId];

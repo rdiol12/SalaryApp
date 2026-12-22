@@ -86,6 +86,8 @@ export default function Launcher({
   ipaApps = [],
   onOpenIpaApp,
   onIpaMore,
+  openCount = 0,
+  onOpenSwitcher,
 }) {
   const insets = useSafeAreaInsets();
 
@@ -135,6 +137,26 @@ export default function Launcher({
           <Text style={styles.title}>{appName()}</Text>
           <Text style={styles.subtitle}>{t("כל האפליקציות שלך במקום אחד")}</Text>
         </View>
+        {/* The apps open now (OpenApps.js): switch between them or close them. */}
+        {onOpenSwitcher ? (
+          <TouchableOpacity
+            onPress={() => {
+              tap();
+              onOpenSwitcher();
+            }}
+            hitSlop={10}
+            style={[styles.headerBtn, { marginHorizontal: 10 }]}
+            accessibilityLabel={t("אפליקציות פתוחות")}
+            testID="bayit-open-apps"
+          >
+            <Ionicons name="albums-outline" size={21} color={T.text} />
+            {openCount > 0 ? (
+              <View style={styles.openCount}>
+                <Text style={styles.countText}>{String(openCount)}</Text>
+              </View>
+            ) : null}
+          </TouchableOpacity>
+        ) : null}
         <TouchableOpacity
           onPress={onOpenSettings}
           hitSlop={10}
@@ -295,6 +317,18 @@ const styles = themedStyles(() =>
       justifyContent: "center",
     },
     countText: { color: "#fff", fontSize: 12, fontWeight: "800" },
+    openCount: {
+      position: "absolute",
+      top: -4,
+      right: -4,
+      minWidth: 18,
+      height: 18,
+      borderRadius: 9,
+      paddingHorizontal: 4,
+      backgroundColor: T.accent,
+      alignItems: "center",
+      justifyContent: "center",
+    },
     startMark: {
       position: "absolute",
       bottom: -3,

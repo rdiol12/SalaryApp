@@ -8,7 +8,7 @@ import { BlurView } from "expo-blur";
 import { darkTheme as T, themedStyles } from "../../../shared/theme.js";
 import { t } from "../../../shared/i18n";
 
-export default function Header({ viewMode, title, setViewMode, onOpenMenu, onHome }) {
+export default function Header({ viewMode, title, setViewMode, onOpenMenu, onHome, onHomeLongPress }) {
   // The page's title from the UI engine's layout; the fixed titles stay as
   // a fallback.
   const getTitle = () => {
@@ -59,6 +59,9 @@ export default function Header({ viewMode, title, setViewMode, onOpenMenu, onHom
                 triggerHaptic();
                 onHome();
               }}
+              // בית's open apps switcher.
+              onLongPress={onHomeLongPress}
+              delayLongPress={350}
               style={styles.settingsBtn}
               activeOpacity={0.6}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}

@@ -22,6 +22,7 @@ import { darkTheme as T, flip } from "../../shared/theme.js";
 import { t, isRTL } from "../../shared/i18n";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import { EDGE, backSwipeTarget, swipedBack } from "./react/AppParts.js";
+import { AppIdContext } from "./activeApp.js";
 
 export function useMiniAppEngine({ engine, app, layout, store, onSaveStore, onSetPermission, onSetWidget, onUpdateApp, onClose, pageId, setPageId }) {
   // Kept current during render (not in an effect), so blocks that run
@@ -91,12 +92,14 @@ export function useMiniAppEngine({ engine, app, layout, store, onSaveStore, onSe
  * the app, and pulling it down drags the whole app away with the finger.
  * (It used to be an X in the corner, like a web page's.)
  */
-function CloseHandle({ top, onClose, gesture }) {
+function CloseHandle({ top, onClose, onLongPress, gesture }) {
   return (
     <GestureDetector gesture={gesture}>
       <View collapsable={false} style={{ position: "absolute", top, alignSelf: "center", zIndex: 5, paddingHorizontal: 50, paddingBottom: 10 }}>
         <TouchableOpacity
           onPress={onClose}
+          onLongPress={onLongPress}
+          delayLongPress={350}
           hitSlop={{ top: 10, bottom: 14, left: 30, right: 30 }}
           accessibilityRole="button"
           accessibilityLabel={t("חזרה לבית")}
@@ -109,7 +112,16 @@ function CloseHandle({ top, onClose, gesture }) {
   );
 }
 
-export default function MiniAppScreen({ app, layout, miniEngine, pageId, setPageId, onClose, onEdit }) {
+/**
+ * Several apps can be open at once (src/bayit/OpenApps.js). Only the
+ * `active` one is shown; the others stay mounted, hidden, just as they were
+ * left. Leaving (the handle, the chevron, a swipe) only hides the app: it
+ * keeps running until it is closed in the open apps switcher.
+ * onLeave runs as the app starts to leave (a picture for the switcher is
+ * taken then, from viewRef); onSwitcher opens the switcher (long press on
+ * the handle or the chevron).
+ */
+export default function MiniAppScreen({ app, layout, miniEngine, pageId, setPageId, onClose, onEdit, active = true, onLeave, onSwitcher, viewRef }) {
   const insets = useSafeAreaInsets();
   const tabs = miniAppTabs(layout, app.tabsShown);
   const page = layout.pages[pageId] || layout.pages[tabs[0]?.id] || null;
@@ -118,14 +130,21 @@ export default function MiniAppScreen({ app, layout, miniEngine, pageId, setPage
   const showHeader = behavior.header !== false;
 
   // Opens and closes like an app does: it grows in, and shrinks away.
+  // Again each time it comes back from the background.
   const shown = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    Animated.timing(shown, { toValue: 1, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
-  }, [shown]);
   const closing = useRef(false);
+  const drag = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
+  useEffect(() => {
+    if (!active) return;
+    closing.current = false;
+    drag.setValue({ x: 0, y: 0 });
+    shown.setValue(0);
+    Animated.timing(shown, { toValue: 1, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  }, [active, shown, drag]);
   const close = () => {
     if (closing.current) return;
     closing.current = true;
+    onLeave?.();
     Animated.timing(shown, { toValue: 0, duration: 180, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(() => onClose());
   };
   // "Back" (Android's button): one screen back inside the app, and out of it
@@ -136,21 +155,22 @@ export default function MiniAppScreen({ app, layout, miniEngine, pageId, setPage
   const backRef = useRef(back);
   backRef.current = back;
   useEffect(() => {
+    if (!active) return undefined;
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
       backRef.current();
       return true;
     });
     return () => sub.remove();
-  }, []);
+  }, [active]);
 
   const { width, height } = useWindowDimensions();
-  const drag = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
   const live = useRef({});
-  live.current = { width, height, onClose };
+  live.current = { width, height, onClose, onLeave };
   const native = Platform.OS !== "web";
   const leave = (to) => {
     if (closing.current) return;
     closing.current = true;
+    live.current.onLeave?.();
     Animated.timing(drag, { toValue: to, duration: 190, easing: Easing.out(Easing.cubic), useNativeDriver: native }).start(() => live.current.onClose());
   };
   const settle = () => Animated.spring(drag, { toValue: { x: 0, y: 0 }, bounciness: 0, speed: 20, useNativeDriver: native }).start();
@@ -207,9 +227,13 @@ export default function MiniAppScreen({ app, layout, miniEngine, pageId, setPage
 
   return (
     <Animated.View
+      ref={viewRef}
+      collapsable={false}
+      pointerEvents={active ? "auto" : "none"}
       style={[
         StyleSheet.absoluteFill,
         { backgroundColor: T.bg, paddingTop: insets.top, zIndex: 1500, elevation: 15 },
+        active ? null : { display: "none" },
         { opacity: shown, transform: [{ translateX: drag.x }, { translateY: drag.y }, { scale: shown.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }] },
       ]}
     >
@@ -237,20 +261,22 @@ export default function MiniAppScreen({ app, layout, miniEngine, pageId, setPage
               <Ionicons name="color-wand-outline" size={22} color={T.accent} />
             </TouchableOpacity>
           ) : null}
-          <TouchableOpacity onPress={close} hitSlop={10} accessibilityLabel={t("חזרה לבית")}>
+          <TouchableOpacity onPress={close} onLongPress={onSwitcher} delayLongPress={350} hitSlop={10} accessibilityLabel={t("חזרה לבית")}>
             <Ionicons name="chevron-down" size={26} color={T.textSecondary} />
           </TouchableOpacity>
         </View>
       ) : behavior.closeButton === false ? null : (
-        <CloseHandle top={insets.top} onClose={close} gesture={handlePan} />
+        <CloseHandle top={insets.top} onClose={close} onLongPress={onSwitcher} gesture={handlePan} />
       )}
       <GestureDetector gesture={edgePan}>
         <View style={{ flex: 1 }} collapsable={false}>
-          <EngineContext.Provider value={miniEngine}>
-            <TabBarContext.Provider value={showTabs}>
-              <PageView page={page} />
-            </TabBarContext.Provider>
-          </EngineContext.Provider>
+          <AppIdContext.Provider value={app.id}>
+            <EngineContext.Provider value={miniEngine}>
+              <TabBarContext.Provider value={showTabs}>
+                <PageView page={page} />
+              </TabBarContext.Provider>
+            </EngineContext.Provider>
+          </AppIdContext.Provider>
         </View>
       </GestureDetector>
       <FloatingButton isVisible={!!page?.fab} onPress={() => miniEngine.runAction(page?.fab)} />

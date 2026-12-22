@@ -17,6 +17,7 @@ import { Ionicons } from "@expo/vector-icons";
 import Reanimated, { useAnimatedStyle } from "react-native-reanimated";
 import SwipeSheet from "../../../shared/components/SwipeSheet.js";
 import { darkTheme as T } from "../../../shared/theme.js";
+import { AppIdContext, activeAppId } from "../activeApp.js";
 
 /**
  * header: what stays above the scrolling part (from <SheetHeader>); dragging
@@ -171,8 +172,13 @@ export const fromEdge = (x0, width, rtl) => (rtl ? x0 > width - EDGE : x0 < EDGE
 export const swipedBack = (moved, speed, width) => moved > width * 0.33 || (moved > 24 && speed > 0.5);
 
 // The screens that a swipe back can move right now: the last is on top.
+// Several apps can be open at once; only the one on screen is asked.
 const swipeTargets = [];
-export const backSwipeTarget = () => swipeTargets[swipeTargets.length - 1] || null;
+export const backSwipeTarget = () => {
+  const on = activeAppId();
+  for (let i = swipeTargets.length - 1; i >= 0; i--) if ((swipeTargets[i].appId || null) === on) return swipeTargets[i];
+  return null;
+};
 
 /**
  * The screens of a <Stack>. Every open screen stays alive (so going back
@@ -225,10 +231,12 @@ export function AppStackScreen({ role = "top", swipe, animate, rtl, style, onBac
   // did not get the moves on the phone.)
   const live = useRef({});
   live.current = { onBack };
+  const appId = useContext(AppIdContext);
   const canSwipe = !!swipe && role === "top";
   useEffect(() => {
     if (!canSwipe) return undefined;
     const target = {
+      appId,
       // p: how far the screen is off, 0 to 1.
       move: (p) => away.setValue(Math.max(0, Math.min(1, p))),
       end: (done) =>

@@ -24,6 +24,11 @@ export const useScriptHost = () => useContext(ScriptHostContext);
 
 let nextId = 1;
 
+// A message waiting for the sandbox to be ready: its text, or a function
+// that makes it when it is sent (a page's start, so it carries the page's
+// latest values).
+const textOf = (t) => (typeof t === "function" ? t() : t);
+
 // One app's own sandbox WebView.
 function OwnFrame({ sid, own, onMessage }) {
   const setRef = useCallback(
@@ -63,9 +68,15 @@ export function ScriptHostProvider({ children }) {
     }
     if (msg?.ready) {
       ready.current = true;
-      queue.current.splice(0).forEach((t) => frame.current?.post(t));
+      const queued = queue.current.splice(0);
+      // Pages whose start was still waiting here start now, with the values
+      // they have now (not the ones from when they were opened).
+      const starting = new Set(queued.map((t) => t.startOf).filter(Boolean));
+      queued.forEach((t) => frame.current?.post(textOf(t)));
       // A reloaded sandbox lost its running pages: start them again.
-      sessions.current.forEach((s) => s.restart?.());
+      sessions.current.forEach((s, sid) => {
+        if (!starting.has(sid)) s.restart?.();
+      });
       return;
     }
     if (msg?.session) {
@@ -127,7 +138,7 @@ export function ScriptHostProvider({ children }) {
     if (msg?.ready) {
       const again = f.ready;
       f.ready = true;
-      f.queue.splice(0).forEach((t) => f.frame?.post(t));
+      f.queue.splice(0).forEach((t) => f.frame?.post(textOf(t)));
       // The WebView's process was restarted by the phone: start the app again.
       if (again) sessions.current.get(sid)?.restart?.();
       return;
@@ -152,19 +163,42 @@ export function ScriptHostProvider({ children }) {
         own.current.set(sid, { frame: null, ready: false, queue: [] });
         setOwnFrames((l) => [...l, sid]);
       }
+      // The start message is made when it is sent, from the page's latest
+      // values: a page opened before the sandbox was ready, or started again
+      // after the sandbox reloaded, gets the values it has now. (A start
+      // with the values from when the page was opened showed the salary
+      // screens without shifts that had loaded in the meantime.)
+      let latest = start;
+      const startText = () => JSON.stringify({ ...latest, session: sid, type: "start" });
+      const sendStart = () => {
+        const later = Object.assign(startText, { startOf: sid });
+        if (isOwn) {
+          const f = own.current.get(sid);
+          if (!f) return;
+          if (f.ready && f.frame) f.frame.post(startText());
+          else f.queue.push(later);
+        } else if (ready.current) frame.current?.post(startText());
+        else queue.current.push(later);
+      };
       let started = false;
       const entry = {
         onMessage,
         restart: () => {
-          if (started) send({ ...start, session: sid, type: "start" });
+          if (started) sendStart();
         },
       };
       sessions.current.set(sid, entry);
-      send({ ...start, session: sid, type: "start" });
+      sendStart();
       started = true;
       return {
         own: isOwn,
-        send: (msg) => send({ ...msg, session: sid }),
+        send: (msg) => {
+          if (msg?.type === "data") {
+            latest = { ...latest, data: msg.data };
+            if (msg.appStore !== undefined) latest.appStore = msg.appStore;
+          }
+          send({ ...msg, session: sid });
+        },
         stop: () => {
           // A closing app may still save its database: only that gets
           // through, for a moment.

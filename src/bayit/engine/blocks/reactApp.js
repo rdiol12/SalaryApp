@@ -102,6 +102,9 @@ export function ReactAppBlock({ code, height, engine, data: screenData = null, b
   const session = useRef(null);
   const engineRef = useRef(engine);
   engineRef.current = engine;
+  // The latest values, for a page that starts a moment after this render.
+  const screenDataRef = useRef(screenData);
+  screenDataRef.current = screenData;
   // The store as the sandbox last sent it, so it isn't sent straight back.
   const sentStore = useRef(null);
   const modulesKey = JSON.stringify(mini?.modules || []);
@@ -279,7 +282,9 @@ export function ReactAppBlock({ code, height, engine, data: screenData = null, b
         {
           code: String(code || ""),
           modules: mini?.modules || [],
-          data: screenData || (engine ? scriptDataOf(engine) : {}),
+          // Read now, not when the effect ran: values that changed while
+          // the app's files were read (the shifts, at launch) must be in it.
+          data: screenDataRef.current || (engineRef.current ? scriptDataOf(engineRef.current) : {}),
           appStore: store,
           os: Platform.OS,
           window: Dimensions.get("window"),

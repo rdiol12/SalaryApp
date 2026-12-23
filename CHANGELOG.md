@@ -4,6 +4,12 @@ Every change to בית (Bayit, formerly SalaryApp), newest first, grouped by wha
 Each line links to its pull request. Builds are numbered by hand since PR 81,
 so a change reaches the phone in the first build made after it merged.
 
+## December 23, 2026
+
+### Salary app
+- The salary screens sometimes opened empty, with no shifts, until the app was closed and opened again. The screens started before the shifts finished loading and kept the empty list they started with. They now start with the shifts as they are when the screen actually starts, and pick up shifts that load later. Needs the new build
+- A job could lose its shifts as the app opened. A shift saved in the first moment after launch (a shift ended from the widget, the lock screen timer or the app icon's menu, or a script that runs when the app opens) was saved as that job's whole list, over every shift stored for it. Such a change now waits until the job's shifts are read and is added to them. The widget, the app icon's menu and scripts also wait for the shifts before they act. Needs the new build
+
 ## December 22, 2026
 
 ### Apps inside בית

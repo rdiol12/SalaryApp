@@ -48,7 +48,16 @@ export default function useShifts(config, fullConfig = config) {
   const jobIds = getJobs(fullConfig).map((j) => j.id);
   const jobIdsKey = jobIds.join("|");
 
+  // Jobs whose stored shifts were asked for, and jobs whose stored shifts
+  // are in shiftsByJob (only those may be changed and saved).
   const loadedRef = useRef(new Set());
+  const readyRef = useRef(new Set());
+  // Changes made to a job before its stored shifts were read (a shift ended
+  // from the widget or the lock screen as the app opens, a script that runs
+  // when the app opens). They wait, and are made on top of the stored
+  // shifts once those are read. Saving them right away would have saved
+  // that one change as the job's whole list, over every stored shift.
+  const waitingRef = useRef({});
 
   useEffect(() => {
     // Load only jobs not loaded yet, so a new job never overwrites shifts
@@ -57,24 +66,59 @@ export default function useShifts(config, fullConfig = config) {
     if (missing.length) loadShifts(missing);
   }, [jobIdsKey]);
 
-  const loadShifts = async (ids) => {
+  const readJob = async (id) => {
+    const raw = await AsyncStorage.getItem(shiftsStorageKey(id));
+    return raw ? JSON.parse(raw) : {};
+  };
+
+  const loadShifts = async (ids, retry = true) => {
     ids.forEach((id) => loadedRef.current.add(id));
-    try {
-      const entries = await Promise.all(
-        ids.map(async (id) => {
-          const raw = await AsyncStorage.getItem(shiftsStorageKey(id));
-          return [id, raw ? JSON.parse(raw) : {}];
-        }),
-      );
-      setShiftsByJob((prev) => ({ ...Object.fromEntries(entries), ...prev }));
-    } catch (e) {
-      console.error("Error loading shifts", e);
-      Alert.alert(
-        t("שגיאה בטעינת נתונים"),
-        t("לא הצלחנו לטעון את המשמרות השמורות."),
-        [{ text: t("אישור"), style: "default" }],
-      );
+    const results = await Promise.all(
+      ids.map((id) =>
+        readJob(id).then(
+          (data) => ({ id, data }),
+          (error) => ({ id, error }),
+        ),
+      ),
+    );
+    const got = {};
+    const failed = [];
+    results.forEach(({ id, data, error }) => {
+      // Removed or restored while it was being read.
+      if (!loadedRef.current.has(id) || readyRef.current.has(id)) return;
+      if (error) {
+        console.error("Error loading shifts", id, error);
+        loadedRef.current.delete(id);
+        failed.push(id);
+        return;
+      }
+      let next = data && typeof data === "object" ? data : {};
+      const waiting = waitingRef.current[id] || [];
+      delete waitingRef.current[id];
+      waiting.forEach((fn) => {
+        next = fn(next);
+      });
+      if (waiting.length) saveShifts(id, next);
+      readyRef.current.add(id);
+      got[id] = next;
+    });
+    if (Object.keys(got).length) {
+      // The stored shifts win: nothing changes a job before it is read.
+      setShiftsByJob((prev) => ({ ...prev, ...got }));
     }
+    if (!failed.length) return;
+    // Reading can fail for a moment as the phone wakes the app: try again
+    // once before telling the worker. Nothing is saved over a job that
+    // was not read.
+    if (retry) {
+      setTimeout(() => loadShifts(failed, false), 700);
+      return;
+    }
+    Alert.alert(
+      t("שגיאה בטעינת נתונים"),
+      t("לא הצלחנו לטעון את המשמרות השמורות."),
+      [{ text: t("אישור"), style: "default" }],
+    );
   };
 
   const saveShifts = async (jobId, data) => {
@@ -86,15 +130,30 @@ export default function useShifts(config, fullConfig = config) {
     }
   };
 
-  // Updates the active job's shifts and saves them.
-  const updateActive = useCallback((fn) => {
-    const jobId = activeRef.current;
+  // Changes one job's shifts and saves them; before the job's stored shifts
+  // are read, the change waits for them (see waitingRef).
+  const changeJob = useCallback((jobId, fn) => {
+    if (!readyRef.current.has(jobId)) {
+      (waitingRef.current[jobId] = waitingRef.current[jobId] || []).push(fn);
+      if (!loadedRef.current.has(jobId)) loadShifts([jobId]);
+      return;
+    }
     setShiftsByJob((prev) => {
       const next = fn(prev[jobId] || {});
       saveShifts(jobId, next);
       return { ...prev, [jobId]: next };
     });
   }, []);
+
+  // Updates the active job's shifts and saves them.
+  const updateActive = useCallback(
+    (fn) => changeJob(activeRef.current, fn),
+    [changeJob],
+  );
+
+  // Every job of the config has its stored shifts read (shiftsByJob is set
+  // when one is, so this is up to date on each render).
+  const loaded = jobIds.every((id) => readyRef.current.has(id));
 
   const shifts = shiftsByJob[activeJobId] || {};
 
@@ -130,15 +189,11 @@ export default function useShifts(config, fullConfig = config) {
   /** Saves a shift to a given job, active or not (used by the shift clock). */
   const saveShiftForJob = useCallback((jobId, date, data) => {
     const id = jobId || activeRef.current;
-    setShiftsByJob((prev) => {
-      const next = { ...(prev[id] || {}), [date]: data };
-      saveShifts(id, next);
-      return { ...prev, [id]: next };
-    });
+    changeJob(id, (prev) => ({ ...prev, [date]: data }));
     triggerHaptic(() =>
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium),
     );
-  }, []);
+  }, [changeJob]);
 
   const handleDeleteShift = useCallback((date) => {
     updateActive((prev) => {
@@ -193,8 +248,11 @@ export default function useShifts(config, fullConfig = config) {
     setShiftsByJob((prev) => {
       const next = { ...prev };
       Object.entries(byJob || {}).forEach(([jobId, data]) => {
-        // Restored data wins over whatever is still in storage.
+        // Restored data wins over whatever is still in storage, and over
+        // changes that were waiting for it.
         loadedRef.current.add(jobId);
+        readyRef.current.add(jobId);
+        delete waitingRef.current[jobId];
         next[jobId] = data || {};
         saveShifts(jobId, next[jobId]);
       });
@@ -208,7 +266,11 @@ export default function useShifts(config, fullConfig = config) {
    */
   const recolorShifts = useCallback((color, match) => {
     setShiftsByJob((prev) => {
-      const { byJob } = colorShifts(prev, color, match);
+      // Only jobs whose stored shifts were read.
+      const read = Object.fromEntries(
+        Object.entries(prev).filter(([jobId]) => readyRef.current.has(jobId)),
+      );
+      const { byJob } = colorShifts(read, color, match);
       Object.entries(byJob).forEach(([jobId, data]) => saveShifts(jobId, data));
       return { ...prev, ...byJob };
     });
@@ -222,6 +284,8 @@ export default function useShifts(config, fullConfig = config) {
       ids.forEach((id) => {
         delete next[id];
         loadedRef.current.delete(id);
+        readyRef.current.delete(id);
+        delete waitingRef.current[id];
         AsyncStorage.removeItem(shiftsStorageKey(id)).catch(() => {});
       });
       return next;
@@ -229,6 +293,7 @@ export default function useShifts(config, fullConfig = config) {
   }, []);
 
   return {
+    loaded,
     shifts,
     shiftsByJob,
     calculateEarned,

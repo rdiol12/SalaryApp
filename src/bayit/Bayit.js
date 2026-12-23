@@ -170,6 +170,7 @@ export default function App() {
     restoreConfig,
   } = useSettings();
   const {
+    loaded: shiftsLoaded,
     shifts,
     shiftsByJob,
     calculateEarned,
@@ -641,7 +642,7 @@ export default function App() {
   const shiftAlerts = useShiftAlerts({ clock, fullConfig, shiftsByJob, activeJobId: config.jobId });
 
   useShiftShortcuts({
-    ready: settingsLoaded && clock.loaded && onboardingDone === true,
+    ready: settingsLoaded && shiftsLoaded && clock.loaded && onboardingDone === true,
     clock,
     jobs: getJobs(fullConfig),
     activeJobId: config.jobId,
@@ -655,7 +656,7 @@ export default function App() {
   // Home screen widget: today's hours, month pay, and start/end shift
   // buttons that open the app through the same path as the quick actions.
   useWidgetSync({
-    ready: settingsLoaded && clock.loaded && onboardingDone === true,
+    ready: settingsLoaded && shiftsLoaded && clock.loaded && onboardingDone === true,
     fullConfig,
     shiftsByJob,
     clockStart: clock.clockedIn ? clock.startTime : null,
@@ -1152,7 +1153,7 @@ export default function App() {
           useHost={useScriptHost}
           fireRef={scriptEvents}
           getState={() => ({ layout, engine, run: runScriptWith })}
-          ready={settingsLoaded && safeMode.ready && !safeMode.safeMode && clock.loaded && onboardingDone === true}
+          ready={settingsLoaded && shiftsLoaded && safeMode.ready && !safeMode.safeMode && clock.loaded && onboardingDone === true}
           clockedIn={clock.clockedIn}
           monthKey={formatDateLocal(new Date()).slice(0, 7)}
         />

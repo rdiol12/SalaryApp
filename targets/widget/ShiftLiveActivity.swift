@@ -118,7 +118,7 @@ enum ShiftIsland {
     return DynamicIsland {
         DynamicIslandExpandedRegion(.leading) {
           HStack(spacing: 8) {
-            AppBadge(size: 30, tone: .dark)
+            AppBadge(size: 30, tone: .dark, island: true)
             VStack(alignment: .leading, spacing: 2) {
               Text(ShiftText.job(context.attributes))
                 .font(.system(size: 14, weight: .bold, design: .rounded))
@@ -142,14 +142,14 @@ enum ShiftIsland {
             .padding(.top, 4)
         }
       } compactLeading: {
-        AppBadge(size: 22, tone: .dark)
+        AppBadge(size: 22, tone: .dark, island: true)
       } compactTrailing: {
         ShiftTimer(state: context.state)
           .font(.system(size: 14, weight: .semibold, design: .rounded).monospacedDigit())
           .foregroundColor(ShiftTone.dark.green)
           .frame(maxWidth: 64)
       } minimal: {
-        AppBadge(size: 22, tone: .dark)
+        AppBadge(size: 22, tone: .dark, island: true)
       }
       .keylineTint(ShiftTone.dark.green)
       .widgetURL(WidgetLink.openApp)
@@ -168,9 +168,11 @@ enum ShiftText {
 struct AppBadge: View {
   let size: CGFloat
   var tone: ShiftTone = .auto
+  /// In the Dynamic Island: drawn with shapes (the PNG showed empty there).
+  var island: Bool = false
 
   var body: some View {
-    BayitAppIcon.salary(size: size)
+    BayitAppIcon.salary(size: size, drawn: island)
   }
 }
 

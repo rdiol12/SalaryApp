@@ -1094,7 +1094,7 @@ export default function App() {
   useAppSystem({ ready: settingsLoaded && miniFilesLoaded, fullConfig });
 
   // The "אפליקציות בית" widget: every app's own widget, kept up to date by בית.
-  useAppWidgets({ ready: settingsLoaded && miniFilesLoaded, fullConfig });
+  useAppWidgets({ ready: settingsLoaded && miniFilesLoaded, fullConfig, ipaApps: ipaList, iconUri: absUri });
 
   // The salary tile's line on the home screen: this month's net so far.
   const salaryNote = () => {

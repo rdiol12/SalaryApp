@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { AppState } from "react-native";
 import { widgetFeed } from "../engine/appWidgets.js";
 import { getMiniApps } from "../engine/miniApps.js";
-import { setAppWidgets } from "../../shared/widgetBridge.js";
+import { setAppWidgets, setAppIcons } from "../../shared/widgetBridge.js";
 import { builtInWidgets, onBuiltInWidgets } from "../../shared/appWidgetEntries.js";
 import { isRTL } from "../../shared/i18n";
 
@@ -14,15 +14,27 @@ const DEBOUNCE_MS = 500;
  * hands it to the phone. The apps don't need to be open or do anything:
  * בית fills their {{slots}} from their stores itself.
  */
-export default function useAppWidgets({ ready, fullConfig }) {
+export default function useAppWidgets({ ready, fullConfig, ipaApps = [], iconUri = null }) {
   const latest = useRef(fullConfig);
   latest.current = fullConfig;
+  const ipaRef = useRef(ipaApps);
+  ipaRef.current = ipaApps;
+  const lastIcons = useRef(null);
   const timer = useRef(null);
 
   const push = () => {
     try {
       const c = latest.current || {};
-      const feed = widgetFeed({ apps: getMiniApps(c), stores: c.miniAppData || {}, extra: builtInWidgets() });
+      const ipa = ipaRef.current || [];
+      // The .ipa apps' icon pictures first, so the widget finds them.
+      if (iconUri) {
+        const icons = {};
+        for (const a of ipa) if (a?.id && a.icon) icons[`ipa-${a.id}`] = iconUri(a.icon);
+        // A new picture keeps its path, so its stamp is part of the key.
+        const key = JSON.stringify([icons, ipa.map((a) => a?.iconStamp || 0)]);
+        if (key !== lastIcons.current && setAppIcons(icons)) lastIcons.current = key;
+      }
+      const feed = widgetFeed({ apps: getMiniApps(c), stores: c.miniAppData || {}, extra: builtInWidgets(), ipa });
       setAppWidgets({ ...feed, rtl: isRTL() });
     } catch (e) {
       console.warn("widget: could not build the apps feed", e);
@@ -37,7 +49,7 @@ export default function useAppWidgets({ ready, fullConfig }) {
     if (!ready) return undefined;
     later();
     return () => clearTimeout(timer.current);
-  }, [ready, fullConfig?.miniApps, fullConfig?.miniAppData]);
+  }, [ready, fullConfig?.miniApps, fullConfig?.miniAppData, ipaApps]);
 
   useEffect(() => {
     if (!ready) return undefined;

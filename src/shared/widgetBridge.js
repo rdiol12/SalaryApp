@@ -36,6 +36,22 @@ export function setAppWidgets(feed) {
   }
 }
 
+/**
+ * iPhone: each app's icon picture for the widgets, lock screen and Live
+ * Activities ({ appId: "file:///…png" }, the .ipa apps). The phone copies
+ * them where the widget can read them and drops the ones not listed.
+ * False on builds without it.
+ */
+export function setAppIcons(icons) {
+  if (typeof Native?.setAppIcons !== "function") return false;
+  try {
+    return !!Native.setAppIcons(JSON.stringify(icons || {}));
+  } catch (e) {
+    console.warn("widget: could not save app icons", e);
+    return false;
+  }
+}
+
 /** The App Group the widget reads from, or null when signing gave none. */
 export function getWidgetAppGroup() {
   if (!Native) return null;

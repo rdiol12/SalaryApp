@@ -139,3 +139,22 @@ describe("app widgets", () => {
     expect(salaryWidgetEntry(null)).toBeNull();
   });
 });
+
+describe("ipa apps in the widget feed", () => {
+  const { ipaWidgetEntry, widgetFeed: feedOf } = require("../appWidgets.js");
+
+  test("an .ipa app shows its own icon picture and opens from the widget", () => {
+    const e = ipaWidgetEntry({ id: "abc", name: "Notes", icon: "ipa/abc/icon.png" });
+    expect(e.id).toBe("ipa-abc");
+    expect(e.icon).toBe("ipa-abc");
+    expect(e.link).toBe("salarypro://app?id=ipa-abc");
+    expect(e.sizes.small[0]).toEqual({ type: "icon" });
+    expect(ipaWidgetEntry({ id: "n", name: "x" }).icon).toBeUndefined();
+    expect(ipaWidgetEntry({})).toBeNull();
+  });
+
+  test("the feed lists .ipa apps after the apps built in בית", () => {
+    const feed = feedOf({ apps: [{ id: "m2", name: "b", emoji: "📦" }], ipa: [{ id: "abc", name: "Notes" }] });
+    expect(feed.apps.map((a) => a.id)).toEqual(["m2", "ipa-abc"]);
+  });
+});

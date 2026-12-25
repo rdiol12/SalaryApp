@@ -1,8 +1,9 @@
-// An app's own icon, as the בית home screen draws it: its picture (salary)
-// or its emoji on a rounded square of its color. Used by the home screen
+// An app's own icon, as the בית home screen draws it: its picture (salary,
+// .ipa apps) or its emoji on a rounded square of its color. Used by the home screen
 // and lock screen widgets and by the Live Activities (lock screen and
 // Dynamic Island), so every app shows itself the same way everywhere.
 import SwiftUI
+import UIKit
 import WidgetKit
 
 struct BayitAppIcon: View {
@@ -21,7 +22,7 @@ struct BayitAppIcon: View {
     let shape = RoundedRectangle(cornerRadius: size * 0.225, style: .continuous)
     if drawn && picture == "salary" {
       SalaryIconDrawn(size: size)
-    } else if let image = BayitIconPictures.picture(picture, points: size) {
+    } else if let image = BayitIconPictures.picture(picture, points: size) ?? Self.file(picture) {
       Image(uiImage: image)
         .resizable()
         .interpolation(.high)
@@ -65,6 +66,13 @@ struct SalaryIconDrawn: View {
 }
 
 extension BayitAppIcon {
+  /// An icon picture בית copied into the App Group (.ipa apps; see
+  /// modules/salary-widget/ios/BayitAppIconFiles.swift), or nil.
+  static func file(_ id: String?) -> UIImage? {
+    guard let id = id, !id.isEmpty, let url = SalarySharedGroup.appIconURL(id) else { return nil }
+    return UIImage(contentsOfFile: url.path)
+  }
+
   /// The salary app's icon. drawn: shapes instead of the PNG (the Dynamic Island).
   static func salary(size: CGFloat, drawn: Bool = false) -> BayitAppIcon {
     BayitAppIcon(emoji: "💰", color: "#3E8ED0", picture: "salary", size: size, drawn: drawn)

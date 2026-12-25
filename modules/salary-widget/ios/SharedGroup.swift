@@ -19,6 +19,26 @@ enum SalarySharedGroup {
   static let snapshotKey = "widgetSnapshot"
   /// Every app's widget, one feed (the "אפליקציות בית" widget).
   static let appWidgetsKey = "appWidgets"
+  /// Each app's icon picture (.ipa apps), as AppIcons/<app id>.png in the
+  /// group's folder. בית writes them (BayitAppIconFiles.swift), the widgets,
+  /// lock screen and Live Activities read them.
+  static let appIconsFolder = "AppIcons"
+
+  /// Where the icon picture of app `id` is kept, or nil without a group.
+  static func appIconURL(_ id: String) -> URL? {
+    guard let group = resolve(),
+      let base = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
+    else { return nil }
+    return base.appendingPathComponent(appIconsFolder, isDirectory: true).appendingPathComponent(appIconFileName(id))
+  }
+
+  /// The file name for app `id`: letters, digits, - and _ only.
+  static func appIconFileName(_ id: String) -> String {
+    let safe = id.unicodeScalars.map { s -> String in
+      (CharacterSet.alphanumerics.contains(s) && s.isASCII) || s == "-" || s == "_" ? String(s) : "_"
+    }.joined()
+    return (safe.isEmpty ? "app" : safe) + ".png"
+  }
 
   /// The App Group both sides can open, or nil when signing granted none.
   ///

@@ -210,6 +210,30 @@ export function widgetEntry(app, data = {}) {
 }
 
 /**
+ * An iPhone app from an .ipa file (engine/ipaApps.js): like basicEntry, with
+ * its own icon picture. בית copies the picture where the widget can read it
+ * (widgetBridge.setAppIcons, under the same id). Null without an id.
+ */
+export function ipaWidgetEntry(app) {
+  if (!app?.id) return null;
+  const id = `ipa-${app.id}`;
+  const name = short(app.name, 30) || "App";
+  const items = [{ type: "icon" }, { type: "text", text: name }, { type: "text", text: t("נגיעה לפתיחה"), muted: true }];
+  const entry = {
+    id,
+    name,
+    emoji: "",
+    color: "#3E8ED0",
+    iconColor: "#111111",
+    link: miniAppLink(id),
+    sizes: { small: items, medium: items, large: items },
+    basic: true,
+  };
+  if (app.icon) entry.icon = id;
+  return entry;
+}
+
+/**
  * The widget of an app that didn't make one: its icon and name, and a tap
  * opens it. So every app shows itself in the phone's widget list, like an
  * app installed by itself. Null when the app has no id.
@@ -242,7 +266,7 @@ export function basicEntry(app) {
  * with their own widget, then every other app with a basic one
  * (basicEntry), so each app is in the phone's widget list.
  */
-export function widgetFeed({ apps = [], stores = {}, extra = [] } = {}) {
+export function widgetFeed({ apps = [], stores = {}, extra = [], ipa = [] } = {}) {
   const out = [];
   const has = (id) => out.some((e) => e.id === id);
   for (const e of extra) if (e && e.id) out.push(e);
@@ -256,6 +280,10 @@ export function widgetFeed({ apps = [], stores = {}, extra = [] } = {}) {
   }
   for (const app of plain) {
     const entry = basicEntry(app);
+    if (entry && !has(entry.id)) out.push(entry);
+  }
+  for (const app of ipa) {
+    const entry = ipaWidgetEntry(app);
     if (entry && !has(entry.id)) out.push(entry);
   }
   return { v: 1, apps: out.slice(0, MAX_APPS) };

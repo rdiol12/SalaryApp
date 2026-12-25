@@ -78,6 +78,12 @@ public class SalaryWidgetBridgeModule: Module {
       return true
     }
 
+    /// Each app's icon picture for the widgets ({ appId: "file:///…png" }),
+    /// see BayitAppIconFiles.swift.
+    Function("setAppIcons") { (json: String) -> Bool in
+      BayitAppIconFiles.save(json)
+    }
+
     /// Shows, updates or ends the running shift's Live Activity. Pass the
     /// activity as JSON ({ jobName, timerStart, clockStart, targetAt,
     /// alertHours, alertAt }, dates as ISO strings) while a shift is clocked

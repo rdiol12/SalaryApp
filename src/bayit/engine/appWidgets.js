@@ -21,7 +21,8 @@
  *     lock: { label, value, progress },   // lock screen (iPhone)
  *   }
  * Items:
- *   { type: "title", text }                    small title with the app's emoji
+ *   { type: "title", text }                    small title with the app's icon
+ *   { type: "icon" }                           the app's icon, big
  *   { type: "value", text, color }             one big number or word
  *   { type: "text", text, color, muted }       a line of text
  *   { type: "stats", items: [{ label, value }] }   up to 3 side by side
@@ -36,7 +37,7 @@ import { t } from "../../shared/i18n";
 const miniAppLink = (id) => `salarypro://app?id=${encodeURIComponent(id)}`;
 
 export const WIDGET_SIZES = ["small", "medium", "large"];
-export const ITEM_TYPES = ["title", "value", "text", "stats", "list", "progress", "button", "spacer"];
+export const ITEM_TYPES = ["title", "icon", "value", "text", "stats", "list", "progress", "button", "spacer"];
 export const MAX_ITEMS = { small: 5, medium: 7, large: 12 };
 const MAX_TEXT = 60;
 const MAX_ROWS = { stats: 3, list: 6 };
@@ -55,7 +56,7 @@ const actionName = (v) => {
 function cleanItem(item) {
   if (!isObject(item) || !ITEM_TYPES.includes(item.type)) return null;
   const out = { type: item.type };
-  if (item.type === "spacer") return out;
+  if (item.type === "spacer" || item.type === "icon") return out;
   if (item.type === "stats" || item.type === "list") {
     const rows = (Array.isArray(item.items) ? item.items : [])
       .filter(isObject)
@@ -167,7 +168,7 @@ function resolveItems(items, data, appId) {
       if (it.label != null) out.label = short(fillSlots(it.label, data));
       return out;
     }
-    if (it.type === "spacer") return it;
+    if (it.type === "spacer" || it.type === "icon") return it;
     const out = { ...it, text: short(fillSlots(it.text, data)) };
     if (it.type === "button") {
       out.url = it.url || linkFor(appId, it.action);
@@ -196,6 +197,7 @@ export function widgetEntry(app, data = {}) {
     name: short(app.name, 30) || "App",
     emoji: short(app.emoji, 8),
     color: w.color || color(app.color) || "#3E8ED0",
+    iconColor: color(app.color) || "#3E8ED0",
     link: miniAppLink(app.id),
     sizes,
   };
@@ -217,7 +219,7 @@ export function basicEntry(app) {
   const name = short(app.name, 30) || "App";
   const emoji = short(app.emoji, 8);
   const items = [
-    { type: "value", text: emoji || name.slice(0, 1) },
+    { type: "icon" },
     { type: "text", text: name },
     { type: "text", text: t("נגיעה לפתיחה"), muted: true },
   ];
@@ -226,6 +228,7 @@ export function basicEntry(app) {
     name,
     emoji,
     color: color(app.color) || "#3E8ED0",
+    iconColor: color(app.color) || "#3E8ED0",
     link: miniAppLink(app.id),
     sizes: { small: items, medium: items, large: items },
     basic: true,

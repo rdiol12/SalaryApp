@@ -42,6 +42,10 @@ struct AppWidgetFeed: Decodable {
     let name: String
     var emoji: String? = nil
     var color: String? = nil
+    /// The icon's own background ("#RRGGBB"); color is the widget's accent.
+    var iconColor: String? = nil
+    /// A picture in BayitIconPictures.swift ("salary") instead of the emoji.
+    var icon: String? = nil
     var background: String? = nil
     var link: String? = nil
     let sizes: Sizes
@@ -210,8 +214,8 @@ struct AppWidgetItemView: View {
     let tint = Color(hex: item.color) ?? accent
     switch item.type {
     case "title":
-      HStack(spacing: 4) {
-        if let e = app.emoji, !e.isEmpty { Text(e).font(.system(size: 13)) }
+      HStack(spacing: 5) {
+        BayitAppIcon(app: app, size: 18)
         Text(item.text ?? app.name)
           .font(.system(size: 13, weight: .semibold))
           .foregroundColor(Color(hex: item.color) ?? Palette.muted)
@@ -271,6 +275,8 @@ struct AppWidgetItemView: View {
       } else if let s = item.url, let url = URL(string: s) {
         Link(destination: url) { buttonLabel(tint) }
       }
+    case "icon":
+      BayitAppIcon(app: app, size: family == .systemSmall ? 44 : 52)
     case "spacer":
       Spacer(minLength: 0)
     default:
@@ -365,26 +371,42 @@ struct AppLockView: View {
 
   var body: some View {
     let label = app.lock?.label ?? app.name
-    let value = app.lock?.value ?? (app.emoji ?? "")
+    let value = app.lock?.value ?? ""
     switch family {
     case .accessoryInline:
-      Text("\(label) \(value)")
+      // One line of text: the emoji stands for the icon here.
+      Text([app.emoji ?? "", label, value].filter { !$0.isEmpty }.joined(separator: " "))
     case .accessoryCircular:
       if let p = app.lock?.progress {
-        Gauge(value: min(max(p, 0), 1)) { Text(app.emoji ?? "") } currentValueLabel: {
+        Gauge(value: min(max(p, 0), 1)) { BayitAppIcon(app: app, size: 12) } currentValueLabel: {
           Text(value).minimumScaleFactor(0.5)
         }
         .gaugeStyle(.accessoryCircular)
+      } else if value.isEmpty {
+        // No lock screen value: the app's icon.
+        ZStack {
+          AccessoryWidgetBackground()
+          BayitAppIcon(app: app, size: 30)
+        }
       } else {
         ZStack {
           AccessoryWidgetBackground()
-          Text(value).font(.system(size: 14, weight: .bold)).minimumScaleFactor(0.5).padding(4)
+          VStack(spacing: 1) {
+            BayitAppIcon(app: app, size: 14)
+            Text(value).font(.system(size: 13, weight: .bold)).minimumScaleFactor(0.5).lineLimit(1)
+          }
+          .padding(4)
         }
       }
     default:
       VStack(alignment: .leading, spacing: 1) {
-        Text("\(app.emoji ?? "") \(label)").font(.system(size: 13, weight: .semibold)).lineLimit(1)
-        Text(value).font(.system(size: 20, weight: .bold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.6)
+        HStack(spacing: 4) {
+          BayitAppIcon(app: app, size: 15)
+          Text(label).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+        }
+        if !value.isEmpty {
+          Text(value).font(.system(size: 20, weight: .bold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.6)
+        }
         if let p = app.lock?.progress {
           ProgressView(value: min(max(p, 0), 1))
         }

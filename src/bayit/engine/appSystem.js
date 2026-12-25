@@ -116,6 +116,8 @@ export function activityPayload(app, activity) {
     emoji: short(app.emoji, 8),
     color: (activity.color && HEX.test(activity.color) ? activity.color : null) || (HEX.test(app.color || "") ? app.color : "#3E8ED0"),
     link: appLink(app.id),
+    // The app's own icon color: color above is the activity's tint.
+    iconColor: HEX.test(app.color || "") ? app.color : "#3E8ED0",
     title: activity.title || "",
     subtitle: activity.subtitle || null,
     value: activity.value || null,

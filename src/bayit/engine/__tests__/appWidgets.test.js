@@ -55,12 +55,20 @@ describe("app widgets", () => {
   test("an entry has every size filled, with button links", () => {
     const e = widgetEntry(water, { cups: 5, goal: 8 });
     expect(e.color).toBe("#34C759");
+    expect(e.iconColor).toBe("#34C759");
     expect(e.link).toBe("salarypro://app?id=m1");
     expect(e.sizes.small[1]).toEqual({ type: "value", text: "5 כוסות" });
     expect(e.sizes.medium[2]).toEqual({ type: "progress", value: 0.625, label: "יעד 8" });
     expect(e.sizes.large[3]).toEqual({ type: "button", text: "+ כוס", url: "salarypro://app?id=m1&action=add" });
     expect(e.lock).toEqual({ label: "מים", value: "5/8", progress: 0.625 });
     expect(widgetEntry({ id: "x", name: "x" }, {})).toBeNull();
+  });
+
+  test("an app's widget can show its icon, and the icon keeps the app's color", () => {
+    const e = widgetEntry({ id: "i1", name: "i", emoji: "⭐", color: "#FF9500", widget: { color: "#000000", items: [{ type: "icon", text: "x" }] } });
+    expect(e.sizes.small[0]).toEqual({ type: "icon" });
+    expect(e.color).toBe("#000000");
+    expect(e.iconColor).toBe("#FF9500");
   });
 
   test("the feed lists every app: built-in first, own widgets, then basic ones", () => {
@@ -76,7 +84,9 @@ describe("app widgets", () => {
     const basic = feed.apps[2];
     expect(basic.link).toBe("salarypro://app?id=m2");
     expect(basic.basic).toBe(true);
-    expect(basic.sizes.small[0]).toEqual({ type: "value", text: "📦" });
+    expect(basic.sizes.small[0]).toEqual({ type: "icon" });
+    expect(basic.emoji).toBe("📦");
+    expect(basic.iconColor).toBe("#3E8ED0");
     expect(basic.sizes.large[1]).toEqual({ type: "text", text: "בלי" });
   });
 
@@ -120,6 +130,8 @@ describe("app widgets", () => {
       actions: [{ title: "התחל משמרת", url: "salarypro://shift?action=shift-start" }],
     });
     expect(e.id).toBe("salary");
+    // Its own picture, drawn by the widget (targets/widget/BayitIconPictures.swift).
+    expect(e.icon).toBe("salary");
     expect(e.sizes.small[1]).toEqual({ type: "value", text: "6:30" });
     expect(e.sizes.medium[1].text).toBe("₪8,240");
     expect(e.sizes.medium.at(-1)).toEqual({ type: "button", text: "התחל משמרת", url: "salarypro://shift?action=shift-start" });

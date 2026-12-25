@@ -85,6 +85,7 @@ describe("Live Activity", () => {
     const p = activityPayload({ id: "run 1", name: "ריצה", emoji: "🏃", color: "#FF9500" }, cleanActivity({ title: "t", button: { label: "b", action: "stop" } }));
     expect(p.appId).toBe("run 1");
     expect(p.color).toBe("#FF9500");
+    expect(p.iconColor).toBe("#FF9500");
     expect(p.link).toBe("salarypro://app?id=run%201");
     expect(p.buttonLink).toBe("salarypro://app?id=run%201&action=stop");
     expect(p.timerStart).toBeNull();

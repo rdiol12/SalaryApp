@@ -285,6 +285,7 @@ struct SmallView: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 3) {
       HStack(spacing: 4) {
+        BayitAppIcon.salary(size: 16)
         if snapshot.clockStart != nil {
           Circle().fill(Palette.green).frame(width: 7, height: 7)
         }
@@ -326,6 +327,7 @@ struct MediumView: View {
       HStack(alignment: .top, spacing: 12) {
         VStack(alignment: .leading, spacing: 3) {
           HStack(spacing: 4) {
+            BayitAppIcon.salary(size: 18)
             if snapshot.clockStart != nil {
               Circle().fill(Palette.green).frame(width: 7, height: 7)
             }
@@ -467,6 +469,7 @@ struct LargeView: View {
       HStack(alignment: .firstTextBaseline) {
         VStack(alignment: .leading, spacing: 2) {
           HStack(spacing: 4) {
+            BayitAppIcon.salary(size: 18)
             if snapshot.clockStart != nil {
               Circle().fill(Palette.green).frame(width: 7, height: 7)
             }
@@ -563,6 +566,7 @@ struct LockRectangularView: View {
     let today = snapshot.isFor(now) ? snapshot.todayHours : 0
     VStack(alignment: .leading, spacing: 1) {
       HStack(spacing: 4) {
+        BayitAppIcon.salary(size: 15)
         Text(snapshot.clockStart != nil ? "במשמרת" : "היום")
           .font(.system(size: 13, weight: .semibold))
         if let start = snapshot.clockStart {

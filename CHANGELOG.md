@@ -7,7 +7,7 @@ so a change reaches the phone in the first build made after it merged.
 ## December 25, 2026
 
 ### Widgets
-- iPhone: the salary icon in the Dynamic Island showed as an empty square while the shift timer ran (the lock screen showed it fine). The island now draws the icon itself (the blue square, white circle and ₪) instead of using the picture. Needs the new build (PR_LINK)
+- iPhone: the salary icon in the Dynamic Island showed as an empty square while the shift timer ran (the lock screen showed it fine). The island now draws the icon itself (the blue square, white circle and ₪) instead of using the picture. Needs the new build ([#165](https://github.com/rdiol12/SalaryApp/pull/165))
 - Every app shows its own icon, the one on its tile in בית, wherever it appears outside the app: the "אפליקציות בית" widget (next to the title, and big on the widget of an app that has no widget of its own), its lock screen widgets, and an app's Live Activity on the lock screen and in the Dynamic Island. The salary app shows its ₪ icon there and on its own "שעות ושכר" widget, lock screen widget and shift timer, where a wallet symbol used to be. Apps you built show their emoji on their color, as on בית's home screen. An app's widget can also show its icon with `{ type: "icon" }`. Needs the new build ([#164](https://github.com/rdiol12/SalaryApp/pull/164))
 
 ## December 23, 2026

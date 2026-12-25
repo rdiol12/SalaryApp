@@ -4,6 +4,11 @@ Every change to בית (Bayit, formerly SalaryApp), newest first, grouped by wha
 Each line links to its pull request. Builds are numbered by hand since PR 81,
 so a change reaches the phone in the first build made after it merged.
 
+## December 25, 2026
+
+### Widgets
+- Every app shows its own icon, the one on its tile in בית, wherever it appears outside the app: the "אפליקציות בית" widget (next to the title, and big on the widget of an app that has no widget of its own), its lock screen widgets, and an app's Live Activity on the lock screen and in the Dynamic Island. The salary app shows its ₪ icon there and on its own "שעות ושכר" widget, lock screen widget and shift timer, where a wallet symbol used to be. Apps you built show their emoji on their color, as on בית's home screen. An app's widget can also show its icon with `{ type: "icon" }`. Needs the new build (PR_LINK)
+
 ## December 23, 2026
 
 ### Salary app

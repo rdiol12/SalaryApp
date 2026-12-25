@@ -360,6 +360,7 @@ enum AppActivity {
     let timerEnd: Date?
     let buttonLabel: String?
     let buttonLink: String?
+    let iconColor: String?
   }
 
   static func set(appId: String, json: String?) -> Bool {
@@ -380,7 +381,7 @@ enum AppActivity {
       }
       return true
     }
-    let attributes = AppActivityAttributes(appId: p.appId, name: p.name, emoji: p.emoji, link: p.link)
+    let attributes = AppActivityAttributes(appId: p.appId, name: p.name, emoji: p.emoji, link: p.link, iconColor: p.iconColor)
     do {
       _ = try Activity.request(attributes: attributes, content: ActivityContent(state: state, staleDate: nil), pushType: nil)
       return true

@@ -31,5 +31,9 @@ struct AppActivityAttributes: ActivityAttributes {
   var emoji: String
   /// salarypro://app?id=..
   var link: String
+  /// The app's icon color ("#RRGGBB"), so the lock screen and the Dynamic
+  /// Island show the app's own icon. Optional: activities started by an
+  /// older build don't have it.
+  var iconColor: String? = nil
 }
 #endif

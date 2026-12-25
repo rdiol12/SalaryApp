@@ -302,6 +302,9 @@ export function salaryWidgetEntry(snapshot, { name = "שכר" } = {}) {
     name: short(name, 30),
     emoji: "💰",
     color: "#3E8ED0",
+    iconColor: "#3E8ED0",
+    // Its own picture (targets/widget/BayitIconPictures.swift), not the emoji.
+    icon: "salary",
     link: "salarypro://open?view=stats",
     sizes: { small, medium, large },
     lock: { label: netLabel, value: net },

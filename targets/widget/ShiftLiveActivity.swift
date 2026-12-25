@@ -142,16 +142,14 @@ enum ShiftIsland {
             .padding(.top, 4)
         }
       } compactLeading: {
-        Image(systemName: ShiftStyle.payIcon)
-          .foregroundColor(ShiftTone.dark.accent)
+        AppBadge(size: 22, tone: .dark)
       } compactTrailing: {
         ShiftTimer(state: context.state)
           .font(.system(size: 14, weight: .semibold, design: .rounded).monospacedDigit())
           .foregroundColor(ShiftTone.dark.green)
           .frame(maxWidth: 64)
       } minimal: {
-        Image(systemName: ShiftStyle.payIcon)
-          .foregroundColor(ShiftTone.dark.accent)
+        AppBadge(size: 22, tone: .dark)
       }
       .keylineTint(ShiftTone.dark.green)
       .widgetURL(WidgetLink.openApp)
@@ -166,20 +164,13 @@ enum ShiftText {
   }
 }
 
-/// The pay symbol on a soft blue rounded square, like the icon chips in the app.
+/// The salary app's own icon, the one on its tile in בית (BayitAppIconView.swift).
 struct AppBadge: View {
   let size: CGFloat
   var tone: ShiftTone = .auto
 
   var body: some View {
-    RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
-      .fill(tone.accentLight)
-      .frame(width: size, height: size)
-      .overlay(
-        Image(systemName: ShiftStyle.payIcon)
-          .font(.system(size: size * 0.5, weight: .semibold))
-          .foregroundColor(tone.accent)
-      )
+    BayitAppIcon.salary(size: size)
   }
 }
 

@@ -1,5 +1,5 @@
 // A Live Activity for any app inside בית (AppActivityAttributes.swift): the
-// app's emoji and name, a title, a value, a progress bar and/or a timer the
+// app's icon and name, a title, a value, a progress bar and/or a timer the
 // system counts, and one button that opens the app with an action.
 // The app starts, updates and ends it with api.liveActivity.*.
 import ActivityKit
@@ -29,17 +29,15 @@ struct AppActivityTimer: View {
   }
 }
 
+/// The app's own icon (BayitAppIconView.swift): its emoji on its color, or
+/// the activity's tint for activities started before the color was sent.
 struct AppActivityBadge: View {
-  let emoji: String
-  let tint: Color
+  let attributes: AppActivityAttributes
+  let tint: String
   var size: CGFloat = 34
 
   var body: some View {
-    ZStack {
-      RoundedRectangle(cornerRadius: size * 0.28, style: .continuous).fill(tint)
-      Text(emoji.isEmpty ? "📱" : emoji).font(.system(size: size * 0.55))
-    }
-    .frame(width: size, height: size)
+    BayitAppIcon(emoji: attributes.emoji, color: attributes.iconColor ?? tint, size: size)
   }
 }
 
@@ -69,7 +67,7 @@ struct AppActivityLockView: View {
     let state = context.state
     VStack(alignment: .leading, spacing: 8) {
       HStack(spacing: 10) {
-        AppActivityBadge(emoji: context.attributes.emoji, tint: state.tint)
+        AppActivityBadge(attributes: context.attributes, tint: state.color)
         VStack(alignment: .leading, spacing: 1) {
           Text(context.attributes.name)
             .font(.system(size: 12, weight: .semibold))
@@ -115,7 +113,7 @@ struct AppLiveActivity: Widget {
       return DynamicIsland {
         DynamicIslandExpandedRegion(.leading) {
           HStack(spacing: 8) {
-            AppActivityBadge(emoji: context.attributes.emoji, tint: state.tint, size: 30)
+            AppActivityBadge(attributes: context.attributes, tint: state.color, size: 30)
             VStack(alignment: .leading, spacing: 1) {
               Text(context.attributes.name).font(.system(size: 12)).foregroundColor(.gray).lineLimit(1)
               Text(state.title).font(.system(size: 14, weight: .bold)).foregroundColor(.white).lineLimit(1)
@@ -142,7 +140,7 @@ struct AppLiveActivity: Widget {
           }
         }
       } compactLeading: {
-        Text(context.attributes.emoji.isEmpty ? "📱" : context.attributes.emoji)
+        AppActivityBadge(attributes: context.attributes, tint: state.color, size: 22)
       } compactTrailing: {
         if AppActivityTimer.shows(state) {
           AppActivityTimer(state: state)
@@ -153,7 +151,7 @@ struct AppLiveActivity: Widget {
           ProgressView(value: min(max(p, 0), 1)).progressViewStyle(.circular).tint(state.tint)
         }
       } minimal: {
-        Text(context.attributes.emoji.isEmpty ? "📱" : context.attributes.emoji)
+        AppActivityBadge(attributes: context.attributes, tint: state.color, size: 22)
       }
       .widgetURL(URL(string: context.attributes.link))
       .keylineTint(state.tint)
